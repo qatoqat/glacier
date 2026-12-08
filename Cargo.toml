@@ -1,6 +1,6 @@
 [package]
 name = "glacier"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "Minimal native Club Penguin private-server client built on Ruffle"
@@ -39,6 +39,9 @@ flate2 = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
 
 [[bin]]
 name = "glacier-captcha"

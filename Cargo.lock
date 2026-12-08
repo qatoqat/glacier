@@ -1734,7 +1734,7 @@ dependencies = [
 
 [[package]]
 name = "glacier"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -1766,6 +1766,7 @@ dependencies = [
  "tungstenite",
  "url",
  "wgpu",
+ "windows-sys 0.61.2",
  "winit",
 ]
 

@@ -6,6 +6,8 @@ import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.Selection;
@@ -21,6 +23,13 @@ import android.view.inputmethod.InputMethodManager;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.spec.GCMParameterSpec;
 
 /** Runs the game (libglacier.so) on the whole screen, with the on-screen keyboard and sign-in page. */
 public class Main extends NativeActivity {
@@ -58,6 +67,38 @@ public class Main extends NativeActivity {
         } catch (UnsatisfiedLinkError e) {
             // A normal build.
         }
+    }
+
+    /** The key in Android's key store that the saves' key is encrypted with. */
+    private static final String KEY = "saves";
+    private static final String CIPHER = "AES/GCM/NoPadding";
+    private static final int NONCE = 12;
+
+    private byte[] protect(byte[] data) throws GeneralSecurityException, IOException {
+        KeyStore store = keyStore();
+        if (!store.containsAlias(KEY)) {
+            KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            generator.init(new KeyGenParameterSpec.Builder(KEY, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
+            generator.generateKey();
+        }
+        Cipher cipher = Cipher.getInstance(CIPHER);
+        cipher.init(Cipher.ENCRYPT_MODE, store.getKey(KEY, null));
+        byte[] sealed = cipher.doFinal(data);
+        return ByteBuffer.allocate(NONCE + sealed.length).put(cipher.getIV()).put(sealed).array();
+    }
+
+    private byte[] unprotect(byte[] data) throws GeneralSecurityException, IOException {
+        if (data.length < NONCE) throw new GeneralSecurityException("too short");
+        Cipher cipher = Cipher.getInstance(CIPHER);
+        cipher.init(Cipher.DECRYPT_MODE, keyStore().getKey(KEY, null), new GCMParameterSpec(128, data, 0, NONCE));
+        return cipher.doFinal(data, NONCE, data.length - NONCE);
+    }
+
+    private static KeyStore keyStore() throws GeneralSecurityException, IOException {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        return store;
     }
 
     /** What the field holds before anything is typed: Backspace takes of it what the game's field had. */

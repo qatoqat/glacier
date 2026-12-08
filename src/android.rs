@@ -3,7 +3,7 @@
 pub mod hint;
 
 use crate::app::UserEvent;
-use jni::objects::{JClass, JObject, JString, JValue};
+use jni::objects::{JByteArray, JClass, JObject, JString, JValue};
 use jni::sys::jint;
 use jni::{JNIEnv, JavaVM};
 use ruffle_core::focus_tracker;
@@ -62,26 +62,48 @@ fn send(event: UserEvent) {
     }
 }
 
-/// Calls one of the activity's methods (Main.java), all of which return nothing.
-fn call(method: &str, signature: &str, args: impl for<'a> FnOnce(&mut JNIEnv<'a>) -> jni::errors::Result<Vec<jni::objects::JValueOwned<'a>>>) {
+/// Runs `with` on the activity (Main.java); an exception there becomes an error.
+fn activity<T>(with: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<T>) -> jni::errors::Result<T> {
     let app = app();
-    let done = (|| {
-        // SAFETY: both pointers are the running app's own and stay valid; the activity is borrowed
-        // (JObject doesn't free it).
-        let (vm, activity) = unsafe { (JavaVM::from_raw(app.vm_as_ptr().cast())?, JObject::from_raw(app.activity_as_ptr().cast())) };
-        let mut env = vm.attach_current_thread()?;
-        let args = args(&mut env)?;
+    // SAFETY: both pointers are the running app's own and stay valid; the activity is borrowed
+    // (JObject doesn't free it).
+    let (vm, activity) = unsafe { (JavaVM::from_raw(app.vm_as_ptr().cast())?, JObject::from_raw(app.activity_as_ptr().cast())) };
+    let mut env = vm.attach_current_thread()?;
+    let done = with(&mut env, &activity);
+    if done.is_err() && env.exception_check()? {
+        env.exception_describe()?;
+        env.exception_clear()?;
+    }
+    done
+}
+
+/// Calls one of the activity's methods that return nothing.
+fn call(method: &str, signature: &str, args: impl for<'a> FnOnce(&mut JNIEnv<'a>) -> jni::errors::Result<Vec<jni::objects::JValueOwned<'a>>>) {
+    let done = activity(|env, activity| {
+        let args = args(env)?;
         let args: Vec<JValue> = args.iter().map(|arg| arg.borrow()).collect();
-        let called = env.call_method(&activity, method, signature, &args);
-        if called.is_err() {
-            env.exception_describe()?;
-            env.exception_clear()?;
-        }
-        called.map(drop)
-    })();
+        env.call_method(activity, method, signature, &args).map(drop)
+    });
     if let Err(e) = done {
         tracing::warn!("{method}: {e}");
     }
+}
+
+/// Encrypts with a key that never leaves Android's key store.
+pub fn protect(data: &[u8]) -> anyhow::Result<Vec<u8>> {
+    convert("protect", data)
+}
+
+pub fn unprotect(data: &[u8]) -> anyhow::Result<Vec<u8>> {
+    convert("unprotect", data)
+}
+
+fn convert(method: &str, data: &[u8]) -> anyhow::Result<Vec<u8>> {
+    Ok(activity(|env, activity| {
+        let data = env.byte_array_from_slice(data)?;
+        let converted = env.call_method(activity, method, "([B)[B", &[(&data).into()])?.l()?;
+        env.convert_byte_array(JByteArray::from(converted))
+    })?)
 }
 
 /// The game has a text field selected, and selected it in this tap.

@@ -1,20 +1,21 @@
 //! What the games save, encrypted: it includes the password of "Remember my password", which the
-//! client only scrambles. The key is in the desktop's keyring, reached with libsecret's
-//! `secret-tool`. Without a keyring the files are plain, as Flash Player's were.
+//! client only scrambles. The key is the system's to keep: in the desktop's keyring, or on Windows
+//! and Android in a file only the system can decrypt. Without a keyring the saves are plain, as
+//! Flash Player's were.
+
+#[cfg_attr(any(windows, target_os = "android"), path = "saves/key_file.rs")]
+mod keyring;
 
 use chacha20poly1305::aead::{Aead, Generate, KeyInit};
-use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
+use chacha20poly1305::{ChaCha20Poly1305, Nonce};
 use ruffle_core::backend::storage::StorageBackend;
 use ruffle_frontend_utils::backends::storage::DiskStorageBackend;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
 /// What an encrypted file starts with; then its nonce and the rest.
 const MARK: &[u8] = b"GLACIER1";
 const NONCE: usize = 12;
-const ENTRY: [&str; 4] = ["application", "glacier", "use", "saves"];
 
 enum Keyring {
     Key(Box<ChaCha20Poly1305>),
@@ -33,10 +34,14 @@ pub fn unlock() {
         // The folder of older versions too: they left the same passwords there.
         let files: Vec<PathBuf> = ["saves", "sharedobjects"].iter().flat_map(|f| files(&crate::paths::data().join(f))).collect();
         let sealed = |path: &PathBuf| std::fs::read(path).is_ok_and(|data| data.starts_with(MARK));
-        let keyring = open(files.iter().any(sealed)).unwrap_or_else(|e| {
-            tracing::warn!("The keyring can't be used, so games can't save: {e}");
-            Keyring::Closed
-        });
+        let keyring = match keyring::key(files.iter().any(sealed)) {
+            Ok(Some(key)) => Keyring::Key(Box::new(ChaCha20Poly1305::new(&key.into()))),
+            Ok(None) => Keyring::Missing,
+            Err(e) => {
+                tracing::warn!("The keyring can't be used, so games can't save: {e}");
+                Keyring::Closed
+            }
+        };
         if let Keyring::Key(cipher) = &keyring {
             for path in files.iter().filter(|path| !sealed(path)) {
                 if let Err(e) = seal_file(cipher, path) {
@@ -57,41 +62,6 @@ fn files(folder: &Path) -> Vec<PathBuf> {
             _ => Vec::new(),
         })
         .collect()
-}
-
-/// `used`: there are files encrypted with the key, so a new one would lose them.
-fn open(used: bool) -> anyhow::Result<Keyring> {
-    let found = match Command::new("secret-tool").arg("lookup").args(ENTRY).stdin(Stdio::null()).output() {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound && !used => return Ok(Keyring::Missing),
-        found => found?,
-    };
-    let error = String::from_utf8_lossy(&found.stderr);
-    if error.contains("org.freedesktop.secrets") && !used {
-        return Ok(Keyring::Missing);
-    }
-    anyhow::ensure!(error.trim().is_empty(), "{}", error.trim());
-    if let Some(key) = from_hex(String::from_utf8_lossy(&found.stdout).trim()) {
-        return Ok(Keyring::Key(Box::new(ChaCha20Poly1305::new(&key.into()))));
-    }
-    anyhow::ensure!(!used, "it doesn't have the key");
-    let key = Key::generate();
-    let hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
-    let mut store = Command::new("secret-tool").args(["store", "--label=Glacier saved games"]).args(ENTRY).stdin(Stdio::piped()).spawn()?;
-    // Not an argument, which other programs could see.
-    store.stdin.take().expect("piped stdin").write_all(hex.as_bytes())?;
-    anyhow::ensure!(store.wait()?.success(), "it didn't take a key");
-    Ok(Keyring::Key(Box::new(ChaCha20Poly1305::new(&key))))
-}
-
-fn from_hex(hex: &str) -> Option<[u8; 32]> {
-    let mut key = [0; 32];
-    if hex.len() != 64 || !hex.is_ascii() {
-        return None;
-    }
-    for (i, byte) in key.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()?;
-    }
-    Some(key)
 }
 
 fn seal(cipher: &ChaCha20Poly1305, data: &[u8]) -> Option<Vec<u8>> {

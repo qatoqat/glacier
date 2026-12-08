@@ -81,11 +81,11 @@ and mail buttons, again for GPU use, redraws, the longest frame and the drawing 
 being redrawn (green, red for the whole picture, yellow for hidden changes it skips), **F11** fullscreen, **Ctrl+L** back to the launcher. Text fields take
 Ctrl+A / C / X / V with the system clipboard.
 
-**Saves.** Each server's game saves go to a folder of its own, encrypted with a key from the
-desktop's keyring (`src/saves.rs`, through libsecret's `secret-tool`): the client's "Remember my
-password" only scrambles the password. Without a keyring, and on Windows and
-Android, they are plain files (on Android in the app's private storage). The web version
-encrypts them too (`web/page/src/saves.rs`), with a key the browser keeps and doesn't hand out.
+**Saves.** Each server's game saves go to a folder of its own, encrypted (`src/saves.rs`): the
+client's "Remember my password" only scrambles the password. On Linux the key is in the desktop's
+keyring (through libsecret's `secret-tool`); without a keyring the saves are plain files. On Windows
+and Android it is in a file that only the system can decrypt, for this Windows user (DPAPI) or this
+app (Android's key store). The web version encrypts them too (`web/page/src/saves.rs`), with a key the browser keeps and doesn't hand out.
 
 TODO: give the web version an address of its own (`glacier.qatoqat.com`). Browsers share storage
 between all pages of a site, so any page on qatoqat.com, and any script from elsewhere that one

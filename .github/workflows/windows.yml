@@ -11,6 +11,10 @@ permissions:
 env:
   # The commit of qatoqat/ruffle to build with.
   RUFFLE: 461d93d76d0a086d040ae4add22fee326d34c29a
+  # Microsoft's runtime built in: no other files to install.
+  RUSTFLAGS: -C target-feature=+crt-static
+  CARGO_PROFILE_RELEASE_DEBUG: "0"
+  CARGO_PROFILE_RELEASE_STRIP: symbols
 jobs:
   build:
     runs-on: windows-2022
@@ -36,11 +40,8 @@ jobs:
       - run: rustup toolchain install stable --profile default --no-self-update && rustup default stable
       - name: Build
         run: cargo build --release --locked --target x86_64-pc-windows-msvc
-        env:
-          # Microsoft's runtime built in: no other files to install.
-          RUSTFLAGS: -C target-feature=+crt-static
-          CARGO_PROFILE_RELEASE_DEBUG: "0"
-          CARGO_PROFILE_RELEASE_STRIP: symbols
+      - name: Test the encryption of saves
+        run: cargo test --release --locked --target x86_64-pc-windows-msvc saves::
       - name: Pack
         run: |
           mkdir -p out/Glacier
