@@ -2,7 +2,7 @@
 //! client only scrambles. The key is in the desktop's keyring, reached with libsecret's
 //! `secret-tool`. Without a keyring the files are plain, as Flash Player's were.
 
-use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng};
+use chacha20poly1305::aead::{Aead, Generate, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Key, Nonce};
 use ruffle_core::backend::storage::StorageBackend;
 use ruffle_frontend_utils::backends::storage::DiskStorageBackend;
@@ -71,10 +71,10 @@ fn open(used: bool) -> anyhow::Result<Keyring> {
     }
     anyhow::ensure!(error.trim().is_empty(), "{}", error.trim());
     if let Some(key) = from_hex(String::from_utf8_lossy(&found.stdout).trim()) {
-        return Ok(Keyring::Key(Box::new(ChaCha20Poly1305::new(Key::from_slice(&key)))));
+        return Ok(Keyring::Key(Box::new(ChaCha20Poly1305::new(&key.into()))));
     }
     anyhow::ensure!(!used, "it doesn't have the key");
-    let key = ChaCha20Poly1305::generate_key(&mut OsRng);
+    let key = Key::generate();
     let hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
     let mut store = Command::new("secret-tool").args(["store", "--label=Glacier saved games"]).args(ENTRY).stdin(Stdio::piped()).spawn()?;
     // Not an argument, which other programs could see.
@@ -95,14 +95,14 @@ fn from_hex(hex: &str) -> Option<[u8; 32]> {
 }
 
 fn seal(cipher: &ChaCha20Poly1305, data: &[u8]) -> Option<Vec<u8>> {
-    let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let nonce = Nonce::generate();
     let sealed = cipher.encrypt(&nonce, data).ok()?;
     Some([MARK, &nonce, &sealed].concat())
 }
 
 fn unseal(cipher: &ChaCha20Poly1305, data: &[u8]) -> Option<Vec<u8>> {
-    let (nonce, sealed) = data.strip_prefix(MARK)?.split_at_checked(NONCE)?;
-    cipher.decrypt(Nonce::from_slice(nonce), sealed).ok()
+    let (nonce, sealed) = data.strip_prefix(MARK)?.split_first_chunk::<NONCE>()?;
+    cipher.decrypt(&Nonce::from(*nonce), sealed).ok()
 }
 
 /// Replaced in one step: a crash leaves the old file or the new one.
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn only_the_key_opens_it() {
-        let cipher = |byte| ChaCha20Poly1305::new(Key::from_slice(&[byte; 32]));
+        let cipher = |byte| ChaCha20Poly1305::new(&[byte; 32].into());
         let sealed = seal(&cipher(1), b"PassCode").unwrap();
         assert!(!sealed.windows(8).any(|w| w == b"PassCode"));
         assert_eq!(unseal(&cipher(1), &sealed).unwrap(), b"PassCode");
