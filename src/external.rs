@@ -135,7 +135,13 @@ impl ExternalInterfaceProvider for Bridge {
                     ("warn".to_owned(), Value::Number(warnings as f64)),
                 ]))
             }
-            ("glacier_settings", _) => self.settings.lock().expect("settings lock").to_value(),
+            ("glacier_settings", _) => {
+                let mut settings = self.settings.lock().expect("settings lock").to_value();
+                if let Value::Object(map) = &mut settings {
+                    map.insert("release".to_owned(), Value::Bool(crate::update::is_release()));
+                }
+                settings
+            }
             ("glacier_set", Some(Value::String(key))) => {
                 let value = args.get(1).unwrap_or(&Value::Undefined);
                 if self.settings.lock().expect("settings lock").set(key, value) {

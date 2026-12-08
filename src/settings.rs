@@ -345,7 +345,6 @@ impl Settings {
         // Lists slide under a finger; a phone's window has one size.
         map.insert("touch".to_owned(), Value::Bool(cfg!(target_os = "android")));
         map.insert("phone".to_owned(), Value::Bool(cfg!(target_os = "android")));
-        map.insert("release".to_owned(), Value::Bool(crate::update::is_release()));
         map.insert("redraws".to_owned(), Value::Bool(damage::flashing()));
         map.insert("stats_level".to_owned(), Value::Number(f64::from(self.stats_level())));
         for (key, level) in self.levels() {
