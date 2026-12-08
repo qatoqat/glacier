@@ -450,8 +450,9 @@ impl ApplicationHandler<UserEvent> for App {
         let attrs = winit::platform::wayland::WindowAttributesExtWayland::with_name(attrs, "glacier", "glacier");
         let window = Arc::new(event_loop.create_window(attrs).expect("create window"));
         let choices = self.settings.lock().expect("settings lock").renderer.backends();
-        let descriptors = choices.into_iter().find_map(|backends| player::gpu(&window, backends));
-        let descriptors = Arc::new(descriptors.expect("no usable GPU adapter"));
+        let mut errors = Vec::new();
+        let descriptors = choices.into_iter().find_map(|backends| player::gpu(&window, backends).map_err(|e| errors.push(format!("{backends:?}: {e}"))).ok());
+        let descriptors = Arc::new(descriptors.unwrap_or_else(|| panic!("no usable graphics\n{}", errors.join("\n"))));
         self.note_adapter(&descriptors);
         let main = Pane::new(window, &descriptors).expect("create window surface");
         self.main = Some(main);

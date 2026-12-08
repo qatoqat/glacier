@@ -127,6 +127,10 @@ pub fn command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
 
 #[cfg(not(target_os = "android"))]
 fn main() -> anyhow::Result<()> {
+    #[cfg(windows)]
+    if crash::message::asked() {
+        return Ok(());
+    }
     start()
 }
 
@@ -175,6 +179,8 @@ fn start() -> anyhow::Result<()> {
     let result = runtime.block_on(run(settings));
     if let Err(error) = &result {
         crash::log(&format!("stopped by an error: {error:?}"));
+        #[cfg(windows)]
+        crash::message::show(&format!("{error:#}"));
     }
     // Background work (DNS lookups, sockets left by the movie) must not keep the process alive
     // once the window is gone; dropping the runtime would wait for it indefinitely.

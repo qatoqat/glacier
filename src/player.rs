@@ -190,10 +190,10 @@ pub fn start(
     Ok(Active { player, generation, ui: movie.ui.then_some(crate::UI) })
 }
 
-pub fn gpu(window: &Arc<Window>, backends: wgpu::Backends) -> Option<Descriptors> {
+pub fn gpu(window: &Arc<Window>, backends: wgpu::Backends) -> anyhow::Result<Descriptors> {
     let display = Some(Box::new(window.clone()) as Box<dyn wgpu::wgt::WgpuHasDisplayHandle>);
     let instance = create_wgpu_instance(backends, wgpu::BackendOptions::default(), display);
-    let surface = instance.create_surface(window.clone()).ok()?;
+    let surface = instance.create_surface(window.clone())?;
     let result = futures::executor::block_on(request_adapter_and_device(
         backends,
         &instance,
@@ -202,10 +202,10 @@ pub fn gpu(window: &Arc<Window>, backends: wgpu::Backends) -> Option<Descriptors
     ));
     drop(surface);
     match result {
-        Ok((adapter, device, queue)) => Some(Descriptors::new(instance, adapter, device, queue)),
+        Ok((adapter, device, queue)) => Ok(Descriptors::new(instance, adapter, device, queue)),
         Err(e) => {
             tracing::warn!("{backends:?}: {e}");
-            None
+            Err(anyhow::anyhow!("{e}"))
         }
     }
 }
