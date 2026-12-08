@@ -10,20 +10,42 @@ package {
     // Window frames: the client's own prompt frame and close button where the client is loaded,
     // a drawn copy of them elsewhere (the launcher).
     public class Frames {
+        // The frames made from the client's prompts. The client keeps every prompt ever made (and so
+        // all it can reach), and those are run each frame, so a closed window's frame is used again.
+        private static const made:Array = [];
+
         // `promptAt(label)` makes a fresh client prompt at that frame label.
         public static function prompt(promptAt:Function, width:Number, height:Number, close:Function):Sprite {
+            var frame:Object;
+            for each (var free:Object in made) {
+                if (!free.slices.stage) frame = free;
+            }
+            if (!frame) {
+                frame = make(promptAt);
+                made.push(frame);
+            }
+            frame.close = close;
+            layOut(frame, width, height);
             var w:Sprite = new Sprite();
+            w.addChild(frame.slices);
+            // At the same inset from the corner as in the client's own input prompt.
+            w.addChild(place(frame.button, width - frame.inset, frame.top));
+            return w;
+        }
+
+        private static function make(promptAt:Function):Object {
             var input:MovieClip = promptAt("input");
             var button:DisplayObject = input.close_btn;
             var fb:Rectangle = input.getChildAt(1).getBounds(input);
             var cb:Rectangle = button.getBounds(input);
-            w.addChild(nineSlice(function ():DisplayObject {
+            var frame:Object = nineSlice(function ():DisplayObject {
                 return MovieClip(promptAt("input").getChildAt(1)).getChildAt(0);
-            }, width, height));
-            // At the same inset from the corner as in the client's own input prompt.
-            w.addChild(place(button, width - (fb.right - cb.left), cb.top - fb.top));
-            button.addEventListener(MouseEvent.CLICK, function (e:MouseEvent):void { close(); });
-            return w;
+            });
+            frame.button = button;
+            frame.inset = fb.right - cb.left;
+            frame.top = cb.top - fb.top;
+            button.addEventListener(MouseEvent.CLICK, function (e:MouseEvent):void { frame.close(); });
+            return frame;
         }
 
         // The prompt frame's rims (white, dark, cyan) and fill, and its round close button.
@@ -69,46 +91,56 @@ package {
 
         // Ruffle keeps a clip's scale9Grid but doesn't scale by it, so the frame is cut into nine
         // clipped copies: corners at their size, edges stretched along one axis, the middle both.
-        private static function nineSlice(part:Function, width:Number, height:Number):Sprite {
-            var sample:DisplayObject = part();
-            sample.scaleX = sample.scaleY = 1;
-            var b:Rectangle = sample.getBounds(sample);
-            var g:Rectangle = sample.scale9Grid || new Rectangle(b.x + b.width / 4, b.y + b.height / 4, b.width / 2, b.height / 2);
-            var xs:Array = [b.left, g.left, g.right, b.right];
-            var ys:Array = [b.top, g.top, g.bottom, b.bottom];
-            var dx:Array = [0, g.left - b.left, width - (b.right - g.right), width];
-            var dy:Array = [0, g.top - b.top, height - (b.bottom - g.bottom), height];
+        private static function nineSlice(part:Function):Object {
             var out:Sprite = new Sprite();
-            // Filters reach past the shape, where the pieces are clipped, so they go on the whole.
-            out.filters = sample.filters;
+            var back:Sprite = new Sprite();
+            out.addChild(back);
+            var cells:Array = [];
+            var b:Rectangle, g:Rectangle;
+            for (var i:int = 0; i < 9; i++) {
+                var piece:DisplayObject = part();
+                if (piece.parent) piece.parent.removeChild(piece);
+                piece.scaleX = piece.scaleY = 1;
+                if (!b) {
+                    b = piece.getBounds(piece);
+                    g = piece.scale9Grid || new Rectangle(b.x + b.width / 4, b.y + b.height / 4, b.width / 2, b.height / 2);
+                    // Filters reach past the shape, where the pieces are clipped, so they go on the whole.
+                    out.filters = piece.filters;
+                }
+                piece.filters = [];
+                var cell:Sprite = new Sprite();
+                cell.addChild(piece);
+                cells.push(cell);
+                out.addChild(cell);
+            }
+            return { slices: out, back: back, cells: cells, xs: [b.left, g.left, g.right, b.right], ys: [b.top, g.top, g.bottom, b.bottom] };
+        }
+
+        private static function layOut(frame:Object, width:Number, height:Number):void {
+            var xs:Array = frame.xs, ys:Array = frame.ys;
+            var dx:Array = [0, xs[1] - xs[0], width - (xs[3] - xs[2]), width];
+            var dy:Array = [0, ys[1] - ys[0], height - (ys[3] - ys[2]), height];
             // Edges that only touch can let what is behind through: the frame's colors under them. Not
             // an overlap, which would double the see-through outer rim.
-            var back:Sprite = new Sprite();
+            var under:Graphics = frame.back.graphics;
+            under.clear();
             for each (var rim:Array in [[2.4, 0xFFFFFF], [4.2, Pieces.DARK], [5.8, 0x00CCFF], [7.2, 0x0280CD]]) {
-                back.graphics.beginFill(rim[1]);
-                back.graphics.drawRoundRect(rim[0], rim[0], width - 2 * rim[0], height - 2 * rim[0], 44 - 2 * rim[0]);
-                back.graphics.endFill();
+                under.beginFill(rim[1]);
+                under.drawRoundRect(rim[0], rim[0], width - 2 * rim[0], height - 2 * rim[0], 44 - 2 * rim[0]);
+                under.endFill();
             }
-            out.addChild(back);
-            for (var row:int = 0; row < 3; row++) {
-                for (var col:int = 0; col < 3; col++) {
-                    var piece:DisplayObject = part();
-                    if (piece.parent) piece.parent.removeChild(piece);
-                    piece.scaleX = piece.scaleY = 1;
-                    piece.filters = [];
-                    piece.x = -xs[col];
-                    piece.y = -ys[row];
-                    var cell:Sprite = new Sprite();
-                    cell.addChild(piece);
-                    cell.scrollRect = new Rectangle(0, 0, xs[col + 1] - xs[col], ys[row + 1] - ys[row]);
-                    cell.x = dx[col];
-                    cell.y = dy[row];
-                    cell.scaleX = (dx[col + 1] - dx[col]) / (xs[col + 1] - xs[col]);
-                    cell.scaleY = (dy[row + 1] - dy[row]) / (ys[row + 1] - ys[row]);
-                    out.addChild(cell);
-                }
+            for (var i:int = 0; i < 9; i++) {
+                var col:int = i % 3, row:int = i / 3;
+                var cell:Sprite = frame.cells[i];
+                var piece:DisplayObject = cell.getChildAt(0);
+                piece.x = -xs[col];
+                piece.y = -ys[row];
+                cell.scrollRect = new Rectangle(0, 0, xs[col + 1] - xs[col], ys[row + 1] - ys[row]);
+                cell.x = dx[col];
+                cell.y = dy[row];
+                cell.scaleX = (dx[col + 1] - dx[col]) / (xs[col + 1] - xs[col]);
+                cell.scaleY = (dy[row + 1] - dy[row]) / (ys[row + 1] - ys[row]);
             }
-            return out;
         }
     }
 }

@@ -54,9 +54,9 @@ package {
                 level(rows, 3, "Effects", "effects", s);
                 row(rows, 4, "Mute in background", segments(ON_OFF, s.background_mute, 74, "background_mute"));
             } else if (tab == "performance") {
-                row(rows, 0, "Memory vs CPU", segments([[0, "Less CPU"], [1, "Balanced"], [2, "Less memory"]], s.gc_mode, 100, "gc_mode"));
+                row(rows, 0, "Memory vs CPU", segments([[0, "Less CPU"], [1, "Balanced"], [2, "Less RAM"]], s.gc_mode, 92, "gc_mode"));
                 row(rows, 1, "Pointer update rate", segments([[25, "25 / s"], [60, "60 / s"]], s.hover_hz, 74, "hover_hz"));
-                note(rows, 2, "Less memory costs a little more CPU. 60 updates a second turns your penguin to the pointer sooner; 25 spares CPU.");
+                note(rows, 2, "Less RAM costs a little more CPU. 60 updates a second turns your penguin to the pointer sooner; 25 spares CPU.");
                 heading(rows, 3, "Advanced optimizations");
                 note(rows, 4, "These may differ from Flash Player; switch one off if it misbehaves.");
                 // Builds with the inexact feature: each switched on or off alone.
