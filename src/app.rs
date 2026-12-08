@@ -63,6 +63,12 @@ pub enum UserEvent {
     WebClient(u64, Box<Server>, Url),
     /// A line from the control socket, and where its answer goes.
     Control(String, std::sync::mpsc::Sender<String>),
+    /// The on-screen keyboard took back this many characters and typed these.
+    #[cfg(target_os = "android")]
+    Typed(usize, String),
+    /// The phone's Back button.
+    #[cfg(target_os = "android")]
+    Back,
     /// The padlock in glacier's UI was clicked.
     LockToggle,
     /// The movie opens this page in the browser.
@@ -541,6 +547,14 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             UserEvent::OpenLink(url) => self.open_page(Page::Link(url)),
+            #[cfg(target_os = "android")]
+            UserEvent::Back => self.hotkey(Hotkey::Menu),
+            #[cfg(target_os = "android")]
+            UserEvent::Typed(back, text) => {
+                if let Some(main) = &mut self.main {
+                    main.typed(back, &text);
+                }
+            }
             UserEvent::LockToggle => self.toggle_lock(),
             UserEvent::Menu(choice) => self.menu(&choice),
             UserEvent::Reload => {

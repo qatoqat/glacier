@@ -188,6 +188,8 @@ async fn run(settings: settings::Settings) -> anyhow::Result<()> {
     #[cfg(target_os = "android")]
     winit::platform::android::EventLoopBuilderExtAndroid::with_android_app(&mut event_loop, android::app());
     let event_loop = event_loop.build()?;
+    #[cfg(target_os = "android")]
+    android::listen(event_loop.create_proxy());
     control::start(event_loop.create_proxy());
     #[cfg(feature = "devtools")]
     quick_join::start(event_loop.create_proxy());

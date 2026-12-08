@@ -1,18 +1,111 @@
 package com.qatoqat.glacier;
 
+import android.app.Dialog;
 import android.app.NativeActivity;
+import android.content.Context;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.Selection;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.EditText;
 
-/** Runs the game (libglacier.so) on the whole screen. */
+/** Runs the game (libglacier.so) on the whole screen, with the on-screen keyboard and sign-in page. */
 public class Main extends NativeActivity {
+    static {
+        System.loadLibrary("glacier");
+    }
+
+    /** The keyboard took back this many characters, then typed these ("\n": Enter). */
+    private static native void typed(int back, String text);
+
+    /** The sign-in check's result: "token:..." or "error:...". */
+    private static native void signedIn(String result);
+
+    /** The Back button was pressed. */
+    private static native void back();
+
+    private static native void refreshRate(int millihertz);
+
+    /** When this app was built (its version name). */
+    private static native void built(String time);
+
+    /** What the field holds before anything is typed: Backspace takes of it what the game's field had. */
+    private static final String BEFORE = " ".repeat(32);
+
+    /** Invisible: what changes in it becomes key presses in the game. */
+    private EditText field;
+    private String last = BEFORE;
+    private boolean emptying;
+    /** How far down the selected text field ends, in window pixels. */
+    private int fieldAt;
+    /** How much of the screen the keyboard covers while open. */
+    private int covered;
+
     @Override
     protected void onCreate(Bundle state) {
+        WindowManager.LayoutParams window = getWindow().getAttributes();
+        window.gravity = Gravity.TOP | Gravity.START;
+        window.flags |= WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        window.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
+        // The fastest the screen does at its present size.
+        android.view.Display.Mode now = getDisplay().getMode();
+        float fastest = now.getRefreshRate();
+        for (android.view.Display.Mode mode : getDisplay().getSupportedModes()) {
+            if (mode.getPhysicalWidth() == now.getPhysicalWidth()) fastest = Math.max(fastest, mode.getRefreshRate());
+        }
+        window.preferredRefreshRate = fastest;
+        refreshRate(Math.round(fastest * 1000));
+        try {
+            built(getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            // It is this app's own.
+        }
+        getWindow().setAttributes(window);
         getWindow().setDecorFitsSystemWindows(false);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         super.onCreate(state);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, Main::back);
+        }
+        field = new EditText(this);
+        field.setAlpha(0);
+        field.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(Editable text) {
+                changed(text.toString());
+            }
+        });
+        field.setOnEditorActionListener((view, action, event) -> {
+            if (event == null || event.getAction() == android.view.KeyEvent.ACTION_DOWN) typed(0, "\n");
+            return true;
+        });
+        addContentView(field, new ViewGroup.LayoutParams(1, 1));
+        getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
+            int over = insets.getInsets(WindowInsets.Type.ime()).bottom;
+            // Measured once, before the window moves: moved up, the keyboard covers less of it.
+            if (!insets.isVisible(WindowInsets.Type.ime())) covered = 0;
+            else if (covered == 0) covered = over;
+            lift();
+            return view.onApplyWindowInsets(insets);
+        });
+    }
+
+    @Override
+    public void onBackPressed() {
+        back();
     }
 
     @Override
@@ -23,5 +116,110 @@ public class Main extends NativeActivity {
             bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             bars.hide(WindowInsets.Type.systemBars());
         }
+    }
+
+    private void changed(String text) {
+        if (emptying) return;
+        int same = 0, most = Math.min(last.length(), text.length());
+        while (same < most && last.charAt(same) == text.charAt(same)) same++;
+        typed(last.codePointCount(same, last.length()), text.substring(same));
+        last = text;
+        // Not amid a word the keyboard may still change.
+        boolean composing = android.view.inputmethod.BaseInputConnection.getComposingSpanStart(field.getText()) >= 0;
+        if (!composing && (text.length() > 200 || text.length() < BEFORE.length() / 2)) field.post(this::empty);
+    }
+
+    private void empty() {
+        emptying = true;
+        field.setText(BEFORE);
+        Selection.setSelection(field.getText(), BEFORE.length());
+        last = BEFORE;
+        emptying = false;
+    }
+
+    /** Moves the window up so that the keyboard leaves the selected text field in sight. */
+    private void lift() {
+        int height = getWindowManager().getCurrentWindowMetrics().getBounds().height();
+        int below = fieldAt + height / 40 - (height - covered);
+        int y = covered == 0 ? 0 : -Math.max(0, Math.min(below, covered - 1));
+        WindowManager.LayoutParams window = getWindow().getAttributes();
+        if (window.y != y) {
+            window.y = y;
+            getWindow().setAttributes(window);
+        }
+    }
+
+    /** Called by the game: opens the keyboard for a text field that ends `at` pixels down, or closes it. */
+    void keyboard(boolean open, boolean password, int at) {
+        runOnUiThread(() -> {
+            InputMethodManager keyboards = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (!open) {
+                keyboards.hideSoftInputFromWindow(field.getWindowToken(), 0);
+                field.clearFocus();
+                return;
+            }
+            fieldAt = at;
+            // Keyboards neither suggest nor remember what is typed as a password.
+            field.setInputType(InputType.TYPE_CLASS_TEXT | (password ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_NORMAL));
+            field.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+            empty();
+            field.requestFocus();
+            keyboards.restartInput(field);
+            keyboards.showSoftInput(field, 0);
+            lift();
+        });
+    }
+
+    /** Called by the game: opens a web page in the phone's browser. */
+    void openLink(String url) {
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return;
+        runOnUiThread(() -> {
+            try {
+                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+            } catch (android.content.ActivityNotFoundException e) {
+                android.widget.Toast.makeText(this, "No browser to open " + url, android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    /** Called by the game: shows the server's page until its sign-in check is solved or closed. */
+    void signIn(String url, String script) {
+        runOnUiThread(() -> {
+            Handler timer = new Handler(Looper.getMainLooper());
+            Dialog dialog = new Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+            WebView page = new WebView(this);
+            page.getSettings().setJavaScriptEnabled(true);
+            page.getSettings().setDomStorageEnabled(true);
+            page.setWebViewClient(new WebViewClient());
+            String[] result = {"error:closed"};
+            Runnable[] check = new Runnable[1];
+            check[0] = () -> page.evaluateJavascript(
+                "if (document.readyState !== 'loading' && location.protocol.startsWith('http')) {" + script + "}\nwindow.__glacierCaptcha || ''",
+                value -> {
+                    if (!dialog.isShowing()) return;
+                    String text = "";
+                    try {
+                        text = new org.json.JSONArray("[" + value + "]").optString(0, "");
+                    } catch (org.json.JSONException e) {
+                        // Not loaded yet.
+                    }
+                    if (text.startsWith("token:") || text.startsWith("error:")) {
+                        result[0] = text;
+                        dialog.dismiss();
+                    } else {
+                        timer.postDelayed(check[0], 500);
+                    }
+                });
+            dialog.setOnDismissListener(closed -> {
+                timer.removeCallbacksAndMessages(null);
+                page.destroy();
+                signedIn(result[0]);
+            });
+            dialog.setContentView(page, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            dialog.show();
+            page.loadUrl(url);
+            timer.postDelayed(check[0], 500);
+        });
     }
 }

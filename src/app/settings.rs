@@ -29,6 +29,8 @@ impl App {
         // The program's own file is as old as its build.
         let built = std::env::current_exe().and_then(|exe| exe.metadata()?.modified());
         let built = built.map_or(String::new(), |time| chrono::DateTime::<chrono::Local>::from(time).format("%Y-%m-%d %H:%M").to_string());
+        #[cfg(target_os = "android")]
+        let built = if cfg!(target_os = "android") { crate::android::built() } else { built };
         let mut settings = self.settings.lock().expect("settings lock");
         (settings.active, settings.built) = (active, built);
     }

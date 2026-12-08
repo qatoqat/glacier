@@ -41,6 +41,11 @@ pub fn open_app(url: &str, token: Option<String>) -> anyhow::Result<String> {
 
 /// Opens `url` in the default browser.
 pub fn open(url: &str, token: Option<String>) -> std::io::Result<()> {
+    #[cfg(target_os = "android")]
+    if cfg!(target_os = "android") {
+        crate::android::open_link(url);
+        return Ok(());
+    }
     let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
     command(opener, token).arg(url).spawn().map(drop)
 }

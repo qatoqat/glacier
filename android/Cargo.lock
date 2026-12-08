@@ -1613,6 +1613,7 @@ dependencies = [
  "flate2",
  "futures",
  "image",
+ "jni 0.21.1",
  "libc",
  "memmap2",
  "reqwest",

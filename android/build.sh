@@ -8,7 +8,7 @@ cargo build --release --target aarch64-linux-android "$@"
 mkdir -p $OUT/classes $OUT/lib/arm64-v8a
 "$NDK/llvm-strip" -o $OUT/lib/arm64-v8a/libglacier.so $CARGO_TARGET_DIR/aarch64-linux-android/release/libglacier.so
 aapt2 compile --dir res -o $OUT/res.zip
-aapt2 link -o $OUT/raw.apk -I $ANDROID_JAR --manifest AndroidManifest.xml --version-code $(date +%s) --version-name "$(date +%F)" $OUT/res.zip
+aapt2 link -o $OUT/raw.apk -I $ANDROID_JAR --manifest AndroidManifest.xml --version-code $(date +%s) --version-name "$(date "+%F %H:%M")" $OUT/res.zip
 javac -nowarn --release 17 -cp $ANDROID_JAR -d $OUT/classes $(find java -name '*.java')
 d8 --release --min-api 31 --lib $ANDROID_JAR --output $OUT $(find $OUT/classes -name '*.class')
 # The library is stored uncompressed: the system maps it straight from the package.

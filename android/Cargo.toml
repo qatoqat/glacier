@@ -42,6 +42,7 @@ memmap2 = "0.9"
 image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "gif"] }
 flate2 = "1"
 libc = "0.2"
+jni = { version = "0.21", default-features = false }
 
 [features]
 default = ["inexact"]

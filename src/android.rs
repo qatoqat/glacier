@@ -1,6 +1,13 @@
 //! glacier as an Android app (see android/): what the system gives it before `run`.
 
-use std::sync::OnceLock;
+use crate::app::UserEvent;
+use jni::objects::{JClass, JObject, JString, JValue};
+use jni::sys::jint;
+use jni::{JNIEnv, JavaVM};
+use ruffle_core::focus_tracker;
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::Relaxed};
+use std::sync::{Mutex, OnceLock};
+use winit::event_loop::EventLoopProxy;
 use winit::platform::android::activity::AndroidApp;
 
 static APP: OnceLock<AndroidApp> = OnceLock::new();
@@ -38,4 +45,134 @@ fn certificates() -> Vec<reqwest::Certificate> {
         files.filter_map(|file| reqwest::Certificate::from_pem(&std::fs::read(file.path()).ok()?).ok()).collect()
     };
     folders.into_iter().map(read).find(|found| !found.is_empty()).unwrap_or_default()
+}
+
+static PROXY: OnceLock<Mutex<EventLoopProxy<UserEvent>>> = OnceLock::new();
+
+/// Where what the activity reports goes.
+pub fn listen(proxy: EventLoopProxy<UserEvent>) {
+    let _ = PROXY.set(Mutex::new(proxy));
+}
+
+fn send(event: UserEvent) {
+    if let Some(proxy) = PROXY.get() {
+        let _ = proxy.lock().expect("proxy lock").send_event(event);
+    }
+}
+
+/// Calls one of the activity's methods (Main.java), all of which return nothing.
+fn call(method: &str, signature: &str, args: impl for<'a> FnOnce(&mut JNIEnv<'a>) -> jni::errors::Result<Vec<jni::objects::JValueOwned<'a>>>) {
+    let app = app();
+    let done = (|| {
+        // SAFETY: both pointers are the running app's own and stay valid; the activity is borrowed
+        // (JObject doesn't free it).
+        let (vm, activity) = unsafe { (JavaVM::from_raw(app.vm_as_ptr().cast())?, JObject::from_raw(app.activity_as_ptr().cast())) };
+        let mut env = vm.attach_current_thread()?;
+        let args = args(&mut env)?;
+        let args: Vec<JValue> = args.iter().map(|arg| arg.borrow()).collect();
+        let called = env.call_method(&activity, method, signature, &args);
+        if called.is_err() {
+            env.exception_describe()?;
+            env.exception_clear()?;
+        }
+        called.map(drop)
+    })();
+    if let Err(e) = done {
+        tracing::warn!("{method}: {e}");
+    }
+}
+
+/// The game has a text field selected, and selected it in this tap.
+static WANTED: AtomicBool = AtomicBool::new(false);
+static ASKED: AtomicBool = AtomicBool::new(false);
+/// A tap this far (window pixels) above or below the field is still on it.
+const NEAR: i32 = 20;
+
+pub fn want_keyboard(wanted: bool) {
+    WANTED.store(wanted, Relaxed);
+    ASKED.store(wanted, Relaxed);
+    if !wanted {
+        keyboard(None);
+    }
+}
+
+/// A tap ended `y` pixels down the window: the keyboard opens for a text field, also one selected
+/// before whose keyboard was put away, and closes for a tap elsewhere. `scale`: how much larger
+/// than the window the movie is drawn.
+pub fn tapped(y: f64, scale: f64) {
+    let in_window = |at: &AtomicI32| (f64::from(at.load(Relaxed)) / scale) as i32;
+    let (top, bottom) = (in_window(&focus_tracker::TEXT_FIELD_TOP), in_window(&focus_tracker::TEXT_FIELD_BOTTOM));
+    let on_field = (top - NEAR..bottom + NEAR).contains(&(y as i32));
+    let open = ASKED.swap(false, Relaxed) || on_field;
+    keyboard((WANTED.load(Relaxed) && open).then_some(bottom));
+}
+
+/// Opens the keyboard for a field that ends this far down, or closes it.
+fn keyboard(at: Option<i32>) {
+    static OPEN: AtomicBool = AtomicBool::new(false);
+    if !OPEN.swap(at.is_some(), Relaxed) && at.is_none() {
+        return;
+    }
+    let password = focus_tracker::PASSWORD_FOCUSED.load(Relaxed);
+    call("keyboard", "(ZZI)V", |_| Ok(vec![at.is_some().into(), password.into(), at.unwrap_or(0).into()]));
+}
+
+pub fn open_link(url: &str) {
+    call("openLink", "(Ljava/lang/String;)V", |env| Ok(vec![JObject::from(env.new_string(url)?).into()]));
+}
+
+/// Shows a server's page for its sign-in check, which the player solves there; `script` has the
+/// page show only that and leaves the result where the activity reads it.
+pub fn sign_in(url: &str, script: &str) {
+    call("signIn", "(Ljava/lang/String;Ljava/lang/String;)V", |env| {
+        Ok(vec![JObject::from(env.new_string(url)?).into(), JObject::from(env.new_string(script)?).into()])
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_qatoqat_glacier_Main_typed(mut env: JNIEnv, _: JClass, back: jint, text: JString) {
+    if let Ok(text) = env.get_string(&text) {
+        send(UserEvent::Typed(usize::try_from(back).unwrap_or(0), text.into()));
+    }
+}
+
+/// `token:...` or `error:...`, as from the desktop's helper.
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_qatoqat_glacier_Main_signedIn(mut env: JNIEnv, _: JClass, result: JString) {
+    let Ok(result) = env.get_string(&result).map(String::from) else { return };
+    send(UserEvent::Captcha(match result.strip_prefix("token:") {
+        Some(token) => Ok(token.to_owned()),
+        None => Err(result.trim_start_matches("error:").to_owned()),
+    }));
+}
+
+/// The screen's refresh rate in millihertz.
+static REFRESH_RATE: AtomicU32 = AtomicU32::new(60_000);
+
+pub fn refresh_rate() -> u32 {
+    REFRESH_RATE.load(Relaxed)
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_qatoqat_glacier_Main_refreshRate(_: JNIEnv, _: JClass, millihertz: jint) {
+    REFRESH_RATE.store(u32::try_from(millihertz).unwrap_or(60_000), Relaxed);
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_qatoqat_glacier_Main_back(_: JNIEnv, _: JClass) {
+    send(UserEvent::Back);
+}
+
+/// When the app was built.
+static BUILT: OnceLock<String> = OnceLock::new();
+
+pub fn built() -> String {
+    BUILT.get().cloned().unwrap_or_default()
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_qatoqat_glacier_Main_built(mut env: JNIEnv, _: JClass, time: JString) {
+    if let Ok(time) = env.get_string(&time) {
+        let _ = BUILT.set(time.into());
+    }
 }

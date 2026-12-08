@@ -4,10 +4,18 @@
 //! token back to the game.
 
 use crate::app::UserEvent;
+#[cfg(not(target_os = "android"))]
 use std::process::Stdio;
 use winit::event_loop::EventLoopProxy;
 
+/// Shows the page in a window of the app's own.
+#[cfg(target_os = "android")]
+pub fn request(url: String, _proxy: EventLoopProxy<UserEvent>) {
+    crate::android::sign_in(&url, include_str!("captcha.js"));
+}
+
 /// Runs the helper in the background and reports the token (or why there is none).
+#[cfg(not(target_os = "android"))]
 pub fn request(url: String, proxy: EventLoopProxy<UserEvent>) {
     std::thread::spawn(move || {
         // The helper program sits next to this one.

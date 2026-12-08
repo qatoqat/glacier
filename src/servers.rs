@@ -18,13 +18,20 @@ fn config_path() -> PathBuf {
 fn defaults() -> Vec<Server> {
     let web = Some("https://newcp.net/play/".to_owned());
     let newcp = Server { name: "New Club Penguin".into(), web, ..Default::default() };
-    vec![server::local_wand(), server::cpzero(), newcp]
+    // The local one runs on a computer.
+    let local = (!cfg!(target_os = "android")).then(server::local_wand);
+    local.into_iter().chain([server::cpzero(), newcp]).collect()
 }
 
 pub fn load() -> Vec<Server> {
     let path = config_path();
     match std::fs::read_to_string(&path) {
         Ok(text) => match toml::from_str::<Config>(&text) {
+            // (early builds listed the local one there too)
+            Ok(mut config) if cfg!(target_os = "android") => {
+                config.servers.retain(|s| !s.is(&server::local_wand()));
+                config.servers
+            }
             Ok(config) => config.servers,
             Err(e) => {
                 tracing::error!("{}: {e}", path.display());

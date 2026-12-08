@@ -335,7 +335,37 @@ impl Pane {
             TouchPhase::Ended | TouchPhase::Cancelled => {
                 self.finger = None;
                 self.send(PlayerEvent::MouseUp { x, y, button });
+                #[cfg(target_os = "android")]
+                crate::android::tapped(y, self.surface.supersample().scale);
             }
+        }
+    }
+
+    /// What the on-screen keyboard typed, after taking back `back` characters.
+    #[cfg(target_os = "android")]
+    pub fn typed(&mut self, back: usize, text: &str) {
+        use ruffle_core::events::{KeyDescriptor, KeyLocation, LogicalKey, NamedKey, PhysicalKey, TextControlCode};
+        let press = |physical_key, logical_key| KeyDescriptor { physical_key, logical_key, key_location: KeyLocation::Standard };
+        for _ in 0..back {
+            let key = press(PhysicalKey::Backspace, LogicalKey::Named(NamedKey::Backspace));
+            self.send(PlayerEvent::KeyDown { key });
+            self.send(PlayerEvent::TextControl { code: TextControlCode::Backspace });
+            self.send(PlayerEvent::KeyUp { key });
+        }
+        for codepoint in text.chars() {
+            let enter = codepoint == '\n';
+            let key = if enter {
+                press(PhysicalKey::Enter, LogicalKey::Named(NamedKey::Enter))
+            } else {
+                press(PhysicalKey::Unknown, LogicalKey::Character(codepoint))
+            };
+            self.send(PlayerEvent::KeyDown { key });
+            if enter {
+                self.send(PlayerEvent::TextControl { code: TextControlCode::Enter });
+            } else {
+                self.send(PlayerEvent::TextInput { codepoint });
+            }
+            self.send(PlayerEvent::KeyUp { key });
         }
     }
 
@@ -374,6 +404,12 @@ impl Pane {
 /// One frame per display refresh (60 on a 60 Hz display, 250 on 250 Hz), or 60 a second if the
 /// display's rate is unknown.
 fn refresh_interval(window: &Window) -> Duration {
+    #[cfg(target_os = "android")]
+    let millihertz = {
+        let _ = window;
+        Some(crate::android::refresh_rate())
+    };
+    #[cfg(not(target_os = "android"))]
     let millihertz = window.current_monitor().and_then(|m| m.refresh_rate_millihertz());
     millihertz.filter(|&mhz| mhz >= 30_000).map_or(RENDER_INTERVAL, |mhz| {
         let hz = f64::from(mhz) / 1000.0;

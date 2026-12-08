@@ -191,9 +191,15 @@ impl UiBackend for FontUi {
         tracing::warn!("{message}");
     }
 
-    fn open_virtual_keyboard(&self) {}
+    fn open_virtual_keyboard(&self) {
+        #[cfg(target_os = "android")]
+        crate::android::want_keyboard(true);
+    }
 
-    fn close_virtual_keyboard(&self) {}
+    fn close_virtual_keyboard(&self) {
+        #[cfg(target_os = "android")]
+        crate::android::want_keyboard(false);
+    }
 
     fn language(&self) -> LanguageIdentifier {
         self.inner.language()
