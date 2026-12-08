@@ -183,9 +183,9 @@ public class Main extends NativeActivity {
         int tall = height - top - (always ? covered : 0);
         int game = (int) Math.ceil((width - 2 * sides) / SHAPE);
         if (covered > 0 && height - top - covered >= game) {
-            // Upright there is room for all of it: right above the keyboard, in reach of the thumbs.
-            y = height - covered - game;
-            tall = game;
+            // Upright there is room for all of it: in the middle of what the keyboard leaves.
+            y = top;
+            tall = height - top - covered;
         }
         WindowManager.LayoutParams window = getWindow().getAttributes();
         if (window.x != sides || window.y != y || window.width != width - 2 * sides || window.height != tall) {

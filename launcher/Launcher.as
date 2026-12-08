@@ -61,7 +61,7 @@ package {
         private function build(params:Object):void {
             while (numChildren > 0) removeChildAt(0);
             stage.scaleMode = StageScaleMode.SHOW_ALL;
-            stage.align = StageAlign.TOP;
+            stage.align = "";
             busy = false;
             rowLabels = [];
             rowIcons = [];
