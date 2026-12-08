@@ -5,6 +5,7 @@
   <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
   <application android:label="Glacier" android:icon="@mipmap/icon" android:theme="@style/Game" android:allowBackup="false" android:enableOnBackInvokedCallback="true"
       android:extractNativeLibs="false" android:appCategory="game" android:usesCleartextTraffic="true">
+    <profileable android:shell="true"/>
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:screenOrientation="sensorLandscape"
         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale|mcc|mnc|touchscreen|colorMode">
       <meta-data android:name="android.app.lib_name" android:value="glacier"/>

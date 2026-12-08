@@ -66,7 +66,8 @@ impl WindowSurface {
             width: size.width.max(1),
             height: size.height.max(1),
             present_mode: wgpu::PresentMode::Fifo,
-            desired_maximum_frame_latency: 2,
+            // Phones: fewer frames in memory, and a tap shows sooner.
+            desired_maximum_frame_latency: if cfg!(target_os = "android") { 1 } else { 2 },
             alpha_mode: capabilities.alpha_modes[0],
             view_formats: if linear == format { vec![format] } else { vec![format, linear] },
         };

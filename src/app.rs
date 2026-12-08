@@ -170,6 +170,9 @@ impl App {
             return;
         };
         main.set(None);
+        // The text field it was for is gone.
+        #[cfg(target_os = "android")]
+        crate::android::want_keyboard(false);
         self.ui_ready = false;
         self.on_launcher = false;
         if let Some(pinging) = self.pinging.take() {
@@ -618,6 +621,8 @@ impl ApplicationHandler<UserEvent> for App {
         let mut next = None;
         let draw = self.may_draw();
         let background_due = self.background_due();
+        #[cfg(target_os = "android")]
+        let started = crate::android::hint::cpu_time();
         if let Some(pane) = &mut self.main {
             next = pane.tick();
             if draw && pane.render_if_needed() {
@@ -626,6 +631,14 @@ impl ApplicationHandler<UserEvent> for App {
                 // A skipped draw leaves the render time behind, so the wake-up it asks for has
                 // passed already: wake for the movie's next frame or the next background draw.
                 next = next.map(|n| n.max(pane.next_frame.min(background_due)));
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            let worked = crate::android::hint::cpu_time().saturating_sub(started);
+            if worked > std::time::Duration::from_micros(200) {
+                crate::android::hint::worked(worked);
+                crate::android::hint::log(worked);
             }
         }
         let drawn = || self.main.as_ref().map_or(((0, 0), 1.0), |main| main.drawn_size());

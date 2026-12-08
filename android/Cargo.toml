@@ -42,13 +42,16 @@ memmap2 = "0.9"
 image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "gif"] }
 flate2 = "1"
 libc = "0.2"
+mimalloc = { version = "0.1.52", optional = true, features = ["local_dynamic_tls"] }
 jni = { version = "0.21", default-features = false }
 
 [features]
-default = ["inexact"]
+default = ["inexact", "mimalloc"]
 inexact = ["ruffle_core/inexact"]
 devtools = ["ruffle_core/inspect"]
-mimalloc = []
+# In place of the system's allocator, which hardened systems (GrapheneOS) make slow: walking about
+# took 19% less CPU on a Pixel 8, for 8% more memory.
+mimalloc = ["dep:mimalloc"]
 memprof = []
 captcha = []
 

@@ -1,5 +1,7 @@
 //! glacier as an Android app (see android/): what the system gives it before `run`.
 
+pub mod hint;
+
 use crate::app::UserEvent;
 use jni::objects::{JClass, JObject, JString, JValue};
 use jni::sys::jint;
