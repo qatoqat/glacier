@@ -66,6 +66,10 @@ impl Stats {
             _ => None,
         };
         let memory = resident_mib().map(|mib| format!("{mib:.0} MiB"));
+        // What closing the app would free: much of its resident memory is Android's own libraries,
+        // there for all apps.
+        #[cfg(target_os = "android")]
+        let memory = crate::android::memory(self.more.is_some()).or(memory);
         self.frames = 0;
         self.since = Instant::now();
         self.cpu_ticks = ticks;

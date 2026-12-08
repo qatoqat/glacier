@@ -66,6 +66,9 @@ pub enum UserEvent {
     /// The on-screen keyboard took back this many characters and typed these.
     #[cfg(target_os = "android")]
     Typed(usize, String),
+    /// See `android::Java_com_qatoqat_glacier_Main_tour`.
+    #[cfg(all(target_os = "android", feature = "tour"))]
+    Tour(String),
     /// The phone's Back button.
     #[cfg(target_os = "android")]
     Back,
@@ -550,6 +553,16 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             UserEvent::OpenLink(url) => self.open_page(Page::Link(url)),
+            #[cfg(all(target_os = "android", feature = "tour"))]
+            UserEvent::Tour(what) => match (what.strip_prefix("redraws "), Url::parse(&what)) {
+                (Some(on), _) => ruffle_render_wgpu::damage::set_flashing(on == "on"),
+                (None, Ok(url)) => {
+                    self.play(Movie { ui: true, ..Movie::local(url, Vec::new()) }, None, "Glacier");
+                    self.stats.more = Some("Vulkan".into());
+                    self.stats.set_enabled(true);
+                }
+                _ => {}
+            },
             #[cfg(target_os = "android")]
             UserEvent::Back => self.hotkey(Hotkey::Menu),
             #[cfg(target_os = "android")]
@@ -644,6 +657,8 @@ impl ApplicationHandler<UserEvent> for App {
         let drawn = || self.main.as_ref().map_or(((0, 0), 1.0), |main| main.drawn_size());
         if let Some(lines) = self.stats.update(drawn) {
             self.show_stats(&lines);
+            #[cfg(feature = "tour")]
+            tracing::info!("STATS {}", lines.replace('\n', " | "));
         }
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }

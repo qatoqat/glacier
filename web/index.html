@@ -22,7 +22,7 @@
     :root.large { --most: 900px; }
     :root.gap { --above: min(4rem, var(--spare) / 2); }
     :root.centre { --above: calc(var(--spare) / 2); }
-    html, body { margin: 0; height: 100%; background: #22a4f3; overflow: hidden; }
+    html, body { margin: 0; height: 100%; background: var(--sides, #22a4f3); overflow: hidden; }
     /* No room for the bars (a phone on its side), or the whole screen is the game's. */
     @media (max-height: 520px) { :root { --bar: 0px; --between: 0px !important; } }
     :root:fullscreen { --bar: 0px; --between: 0px !important; --most: 100000px; --above: calc(var(--spare) / 2); }

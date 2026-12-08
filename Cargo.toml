@@ -53,6 +53,8 @@ inexact = ["ruffle_core/inexact"]
 # Test tools, left out of release builds: quick join (`GLACIER_JOIN`) and the control socket's
 # cursor, connect, joined, tree and props commands.
 devtools = ["ruffle_core/inspect"]
+# Room tours on a phone (see android/Cargo.toml).
+tour = []
 # mimalloc instead of the system allocator (see `main.rs`).
 mimalloc = ["dep:mimalloc"]
 # Sampling heap profiler (src/memprof.rs; control command `memprof PATH`, report with

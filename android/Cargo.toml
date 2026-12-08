@@ -49,6 +49,8 @@ jni = { version = "0.21", default-features = false }
 default = ["inexact", "mimalloc"]
 inexact = ["ruffle_core/inexact"]
 devtools = ["ruffle_core/inspect"]
+# Test builds only: adb can have the app open any movie (`am start -e tour URL`) and reads its stats.
+tour = []
 # In place of the system's allocator, which hardened systems (GrapheneOS) make slow: walking about
 # took 19% less CPU on a Pixel 8, for 8% more memory.
 mimalloc = ["dep:mimalloc"]

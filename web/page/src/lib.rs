@@ -664,6 +664,10 @@ impl Glacier {
             self.supersample.set(Supersample::from_setting(settings.supersample_scale, settings.supersample_filter));
         }
         settings.apply_to(player);
+        let root = web_sys::window().and_then(|w| w.document()?.document_element());
+        if let Some(root) = root {
+            let _ = root.set_attribute("style", &format!("--sides: #{:06x}", settings.side_color()));
+        }
         self.apply_sound(player);
         if !settings.stats {
             self.show_stats(player, "");

@@ -75,6 +75,8 @@ package {
                     row(rows, g++, "Game position", segments([["top", "Top"], ["gap", "Lower"], ["centre", "Centre"]], s.game_place, 74, "game_place"));
                     row(rows, g++, "Space below the top bar", segments([["none", "None"], ["near", "Small"], ["far", "Large"]], s.bar_gap, 74, "bar_gap"));
                 }
+                row(rows, g++, "Side color", segments([["blue", "Blue"], ["navy", "Navy"], ["grey", "Grey"], ["black", "Black"]], s.sides, 66, "sides"));
+                row(rows, g++, "Border and corners", segments([[true, "Show"], [false, "Hide"]], s.game_border, 74, "game_border"));
                 note(rows, g++, "Small is 712 x 450 (0.75x), Normal 950 x 600, Large 1425 x 900 (1.5x). "
                     + (web ? "Fill is the browser's window, Full the whole screen (F11, Esc goes back)." : "Full is the whole screen (also F11)."));
                 heading(rows, g++, "Skip parts of the game (applies on next server load)");

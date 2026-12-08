@@ -42,6 +42,24 @@ public class Main extends NativeActivity {
     /** When this app was built (its version name). */
     private static native void built(String time);
 
+    /** The app's memory in KiB: its own without graphics, graphics, and shared with other apps. */
+    private static native void memory(int own, int graphics, int shared);
+
+    /** Only in test builds (the "tour" feature). */
+    private static native void tour(String what);
+
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        String what = intent.getStringExtra("tour");
+        if (what == null) return;
+        try {
+            tour(what);
+        } catch (UnsatisfiedLinkError e) {
+            // A normal build.
+        }
+    }
+
     /** What the field holds before anything is typed: Backspace takes of it what the game's field had. */
     private static final String BEFORE = " ".repeat(32);
 
@@ -169,6 +187,22 @@ public class Main extends NativeActivity {
             keyboards.showSoftInput(field, 0);
             lift();
         });
+    }
+
+    /** Called by the game: measures its memory, which takes a moment, and reports it. */
+    void measureMemory() {
+        new Thread(() -> {
+            android.os.Debug.MemoryInfo info = new android.os.Debug.MemoryInfo();
+            android.os.Debug.getMemoryInfo(info);
+            int graphics = 0;
+            try {
+                graphics = Integer.parseInt(info.getMemoryStat("summary.graphics"));
+            } catch (NumberFormatException e) {
+                // Not told: counted as the app's own.
+            }
+            int own = info.getTotalPrivateClean() + info.getTotalPrivateDirty() - graphics;
+            memory(own, graphics, info.getTotalSharedClean() + info.getTotalSharedDirty());
+        }, "memory").start();
     }
 
     /** Called by the game: opens a web page in the phone's browser. */

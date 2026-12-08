@@ -178,3 +178,38 @@ extern "system" fn Java_com_qatoqat_glacier_Main_built(mut env: JNIEnv, _: JClas
         let _ = BUILT.set(time.into());
     }
 }
+
+/// The app's memory in KiB: its own without graphics, graphics, and shared with other apps.
+static MEMORY: [AtomicI32; 3] = [const { AtomicI32::new(0) }; 3];
+
+/// The memory line of the stats, once measured; `parts`: with what it is made of. Has it measured
+/// again every few seconds.
+pub fn memory(parts: bool) -> Option<String> {
+    const EVERY: std::time::Duration = std::time::Duration::from_secs(15);
+    static ASKED_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+    let mut asked_at = ASKED_AT.lock().expect("memory lock");
+    if asked_at.is_none_or(|at| at.elapsed() >= EVERY) {
+        *asked_at = Some(std::time::Instant::now());
+        call("measureMemory", "()V", |_| Ok(Vec::new()));
+    }
+    let [own, graphics, shared] = MEMORY.each_ref().map(|kib| kib.load(Relaxed) / 1024);
+    let total = format!("{} MiB", own + graphics);
+    let detail = format!("{total} ({graphics} of it graphics), and {shared} shared with all apps");
+    (own > 0).then_some(if parts { detail } else { total })
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_qatoqat_glacier_Main_memory(_: JNIEnv, _: JClass, own: jint, graphics: jint, shared: jint) {
+    for (at, kib) in MEMORY.iter().zip([own, graphics, shared]) {
+        at.store(kib, Relaxed);
+    }
+}
+
+/// Test builds: opens the movie at this address with detailed stats, or "redraws on"/"redraws off".
+#[cfg(feature = "tour")]
+#[unsafe(no_mangle)]
+extern "system" fn Java_com_qatoqat_glacier_Main_tour(mut env: JNIEnv, _: JClass, what: JString) {
+    if let Ok(what) = env.get_string(&what) {
+        send(UserEvent::Tour(what.into()));
+    }
+}
