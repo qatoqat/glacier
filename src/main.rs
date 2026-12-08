@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")]
+mod android;
 mod app;
 mod browser;
 mod captcha;
@@ -119,7 +121,12 @@ pub fn command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     command
 }
 
+#[cfg(not(target_os = "android"))]
 fn main() -> anyhow::Result<()> {
+    start()
+}
+
+fn start() -> anyhow::Result<()> {
     // glibc's allocator: blocks of 64 KB and up get mappings of their own, returned as soon as
     // freed (by default the threshold climbs with use and they stay in the heap; Town ~9 MB).
     // Set as a tunable, read before anything is allocated (mallopt here came too late half the
@@ -176,7 +183,11 @@ async fn run(settings: settings::Settings) -> anyhow::Result<()> {
     tracing_subscriber::registry().with(filter).with(tracing_subscriber::fmt::layer()).with(logs::Recent).init();
     #[cfg(target_os = "linux")]
     desktop::install();
-    let event_loop = EventLoop::with_user_event().build()?;
+    #[allow(unused_mut)]
+    let mut event_loop = EventLoop::with_user_event();
+    #[cfg(target_os = "android")]
+    winit::platform::android::EventLoopBuilderExtAndroid::with_android_app(&mut event_loop, android::app());
+    let event_loop = event_loop.build()?;
     control::start(event_loop.create_proxy());
     #[cfg(feature = "devtools")]
     quick_join::start(event_loop.create_proxy());

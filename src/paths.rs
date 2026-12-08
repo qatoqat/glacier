@@ -21,7 +21,20 @@ pub fn isolated() -> bool {
     std::env::var_os("GLACIER_HOME").is_some()
 }
 
+#[cfg(target_os = "android")]
+static HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// The app's own folder, which holds all three.
+#[cfg(target_os = "android")]
+pub fn set_home(folder: PathBuf) {
+    let _ = HOME.set(folder);
+}
+
 fn folder(kind: &str, platform: Option<PathBuf>) -> PathBuf {
+    #[cfg(target_os = "android")]
+    if let Some(home) = HOME.get() {
+        return home.join(kind);
+    }
     match std::env::var_os("GLACIER_HOME") {
         Some(home) => PathBuf::from(home).join(kind),
         None => platform.unwrap_or_else(|| PathBuf::from(".")).join("glacier"),

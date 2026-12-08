@@ -452,7 +452,13 @@ fn max_age(headers: &reqwest::header::HeaderMap) -> Option<u64> {
 
 pub fn client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    CLIENT.get_or_init(reqwest::Client::new)
+    #[cfg(not(target_os = "android"))]
+    return CLIENT.get_or_init(reqwest::Client::new);
+    #[cfg(target_os = "android")]
+    CLIENT.get_or_init(|| {
+        let builder = ruffle_frontend_utils::backends::navigator::with_tls_roots(reqwest::Client::builder());
+        builder.build().expect("HTTP client")
+    })
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {

@@ -29,8 +29,11 @@ pub struct Recording {
 }
 type Recordings = Arc<Mutex<Option<Recording>>>;
 
+/// The window's surface; none while the system has taken the window's screen away (Android).
+type SharedSurface = Arc<Mutex<Option<wgpu::Surface<'static>>>>;
+
 pub struct WindowSurface {
-    surface: Arc<wgpu::Surface<'static>>,
+    surface: SharedSurface,
     config: wgpu::SurfaceConfiguration,
     capture: Capture,
     recording: Recordings,
@@ -67,7 +70,7 @@ impl WindowSurface {
             alpha_mode: capabilities.alpha_modes[0],
             view_formats: if linear == format { vec![format] } else { vec![format, linear] },
         };
-        Ok(Self { surface: Arc::new(surface), config, capture: Capture::default(), recording: Recordings::default(), supersample: Arc::new(Mutex::new(Supersample::OFF)), show_next: Arc::default() })
+        Ok(Self { surface: Arc::new(Mutex::new(Some(surface))), config, capture: Capture::default(), recording: Recordings::default(), supersample: Arc::new(Mutex::new(Supersample::OFF)), show_next: Arc::default() })
     }
 
     /// Saves the next frame drawn to `path` as a PNG, then sends "ok WxH" or an error to `reply`.
@@ -90,6 +93,17 @@ impl WindowSurface {
         *self.capture.lock().expect("capture lock") = Some((path, reply));
     }
 
+
+    /// Lets go of the window's screen, which the system takes away.
+    pub fn suspend(&self) {
+        *self.surface.lock().expect("surface lock") = None;
+    }
+
+    /// The window has a screen again. Players must be resized then, to set it up.
+    pub fn resume(&self, descriptors: &Descriptors, window: &Arc<Window>) -> anyhow::Result<()> {
+        *self.surface.lock().expect("surface lock") = Some(descriptors.wgpu_instance.create_surface(window.clone())?);
+        Ok(())
+    }
 
     /// How movies are supersampled; their viewport must change to match (`supersample`).
     pub fn set_supersample(&self, ss: Supersample) {
@@ -121,7 +135,7 @@ impl WindowSurface {
 
 #[derive(Debug)]
 pub struct SharedTarget {
-    surface: Arc<wgpu::Surface<'static>>,
+    surface: SharedSurface,
     config: wgpu::SurfaceConfiguration,
     capture: Capture,
     recording: Recordings,
@@ -236,7 +250,9 @@ impl RenderTarget for SharedTarget {
         let down = |n: u32| ((f64::from(n) / ss.scale).round() as u32).max(1);
         self.config.width = down(width);
         self.config.height = down(height);
-        self.surface.configure(device, &self.config);
+        if let Some(surface) = &*self.surface.lock().expect("surface lock") {
+            surface.configure(device, &self.config);
+        }
         let (format, w, h) = (self.format(), self.config.width, self.config.height);
         let kept = self.lanczos.as_mut().is_some_and(|(l, _)| l.resize(device, format, w, h, ss));
         if !kept {
@@ -277,7 +293,8 @@ impl RenderTarget for SharedTarget {
     }
 
     fn get_next_texture(&mut self) -> Option<SharedFrame> {
-        let texture = match self.surface.get_current_texture() {
+        let current = self.surface.lock().expect("surface lock").as_ref()?.get_current_texture();
+        let texture = match current {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
             state => {
                 tracing::warn!("Couldn't acquire surface texture: {state:?}");

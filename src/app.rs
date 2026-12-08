@@ -115,6 +115,8 @@ pub struct App {
     /// The padlock's area on the stage, and where the desktop's pointer is in the window.
     lock_area: Option<[f64; 4]>,
     pointer: (f64, f64),
+    /// The window has no screen (Android, in the background).
+    suspended: bool,
     /// When a frame was last drawn while in the background.
     background_frame: std::time::Instant,
 }
@@ -147,6 +149,7 @@ impl App {
             input_lock: std::env::var_os("GLACIER_CONTROL").map(|_| true),
             lock_area: None,
             pointer: (0.0, 0.0),
+            suspended: false,
             background_frame: std::time::Instant::now(),
         }
     }
@@ -414,7 +417,17 @@ impl App {
 
 impl ApplicationHandler<UserEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.main.is_some() {
+        if let (Some(main), Some(descriptors)) = (&self.main, &self.descriptors) {
+            if self.suspended {
+                self.suspended = false;
+                if let Err(e) = main.surface.resume(descriptors, &main.window) {
+                    tracing::error!("No screen: {e}");
+                }
+                main.resize(main.window.inner_size());
+                if let Some(mut player) = main.player() {
+                    player.set_is_playing(true);
+                }
+            }
             return;
         }
         let attrs = Window::default_attributes()
@@ -434,6 +447,17 @@ impl ApplicationHandler<UserEvent> for App {
         self.descriptors = Some(descriptors);
         crate::icons::fetch_missing(&self.servers, self.proxy.clone());
         self.launcher(None);
+    }
+
+    /// Android: the app went to the background.
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        self.suspended = true;
+        if let Some(main) = &self.main {
+            if let Some(mut player) = main.player() {
+                player.set_is_playing(false);
+            }
+            main.surface.suspend();
+        }
     }
 
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: UserEvent) {

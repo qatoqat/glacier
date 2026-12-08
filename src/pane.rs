@@ -10,7 +10,7 @@ use ruffle_render::backend::ViewportDimensions;
 use std::sync::{Arc, MutexGuard};
 use std::time::{Duration, Instant};
 use winit::dpi::{PhysicalPosition, PhysicalSize};
-use winit::event::{ElementState, Ime, KeyEvent, Modifiers, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event::{ElementState, Ime, KeyEvent, Modifiers, MouseButton, MouseScrollDelta, Touch, TouchPhase, WindowEvent};
 use winit::keyboard::{Key, NamedKey};
 use winit::window::Window;
 
@@ -39,6 +39,8 @@ pub struct Pane {
     /// How often moves go with no button held (see `set_hover_hz`).
     hover_interval: Duration,
     modifiers: Modifiers,
+    /// The finger that plays the mouse.
+    finger: Option<u64>,
     last_tick: Instant,
     /// When the movie's next frame is due (as of the last `tick`).
     pub next_frame: Instant,
@@ -76,6 +78,7 @@ impl Pane {
             held: 0,
             hover_interval: HOVER_INTERVAL,
             modifiers: Modifiers::default(),
+            finger: None,
             last_tick: Instant::now(),
             next_frame: Instant::now(),
             last_move: Instant::now(),
@@ -303,6 +306,7 @@ impl Pane {
                 };
                 self.send(PlayerEvent::MouseWheel { delta });
             }
+            WindowEvent::Touch(touch) => self.touch(touch),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers,
             WindowEvent::KeyboardInput { event, .. } => return self.key(event),
             WindowEvent::Ime(Ime::Preedit(text, cursor)) => {
@@ -312,6 +316,27 @@ impl Pane {
             _ => {}
         }
         None
+    }
+
+    /// The first finger down is the mouse with its left button held.
+    fn touch(&mut self, touch: Touch) {
+        match (touch.phase, self.finger) {
+            (TouchPhase::Started, None) => self.finger = Some(touch.id),
+            (TouchPhase::Started, _) => return,
+            (_, Some(finger)) if finger == touch.id => {}
+            _ => return,
+        }
+        let (x, y) = (touch.location.x, touch.location.y);
+        self.point(x, y);
+        let button = RuffleButton::Left;
+        match touch.phase {
+            TouchPhase::Started => self.send(PlayerEvent::MouseDown { x, y, button, index: None }),
+            TouchPhase::Moved => {}
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                self.finger = None;
+                self.send(PlayerEvent::MouseUp { x, y, button });
+            }
+        }
     }
 
     fn key(&mut self, event: KeyEvent) -> Option<Hotkey> {

@@ -12,6 +12,28 @@ use ruffle_core::swf;
 use url::Url;
 use std::sync::atomic::{AtomicU8, Ordering};
 
+#[cfg(not(target_os = "android"))]
+use arboard::Clipboard;
+
+/// Text copied within the game.
+#[cfg(target_os = "android")]
+#[derive(Default)]
+struct Clipboard(String);
+
+#[cfg(target_os = "android")]
+impl Clipboard {
+    fn new() -> Result<Self, std::convert::Infallible> {
+        Ok(Self::default())
+    }
+    fn get_text(&mut self) -> Result<String, std::convert::Infallible> {
+        Ok(self.0.clone())
+    }
+    fn set_text(&mut self, text: String) -> Result<(), std::convert::Infallible> {
+        self.0 = text;
+        Ok(())
+    }
+}
+
 /// The cursor the movie last asked for (see `cursor_name`).
 static CURSOR: AtomicU8 = AtomicU8::new(0);
 
@@ -30,7 +52,7 @@ pub struct FontUi {
     /// Per font tag: library, tag code, lowercase name and body range in the inflated library, built on first lookup.
     index: std::sync::OnceLock<Vec<(usize, u16, String, std::ops::Range<usize>)>>,
     /// Opened on first use.
-    clipboard: Option<arboard::Clipboard>,
+    clipboard: Option<Clipboard>,
 }
 
 impl FontUi {
@@ -68,9 +90,9 @@ impl FontUi {
         })
     }
 
-    fn clipboard(&mut self) -> Option<&mut arboard::Clipboard> {
+    fn clipboard(&mut self) -> Option<&mut Clipboard> {
         if self.clipboard.is_none() {
-            match arboard::Clipboard::new() {
+            match Clipboard::new() {
                 Ok(clipboard) => self.clipboard = Some(clipboard),
                 Err(e) => tracing::warn!("No clipboard: {e}"),
             }
