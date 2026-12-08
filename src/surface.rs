@@ -41,6 +41,44 @@ pub struct WindowSurface {
     supersample: Arc<Mutex<Supersample>>,
     /// The next frame is shown even if unchanged (see `SharedTarget::may_skip_present`).
     show_next: Arc<AtomicBool>,
+    /// What the last player draws its frames into, and what shows that moved and scaled.
+    drawn: Drawn,
+    stretch: Stretch,
+}
+
+/// The texture frames are drawn into, kept between them.
+type Drawn = Arc<Mutex<Option<wgpu::Texture>>>;
+
+/// Shows the last frame moved and scaled, without drawing the movie (while two fingers zoom it).
+struct Stretch {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    /// Made when first needed.
+    parts: std::cell::OnceCell<(wgpu::RenderPipeline, wgpu::Sampler, wgpu::Buffer)>,
+}
+
+impl Stretch {
+    fn parts(&self, format: wgpu::TextureFormat) -> &(wgpu::RenderPipeline, wgpu::Sampler, wgpu::Buffer) {
+        self.parts.get_or_init(|| {
+            let shader = self.device.create_shader_module(wgpu::include_wgsl!("stretch.wgsl"));
+            let pipeline = self.device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("stretch"),
+                layout: None,
+                vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fs"), compilation_options: Default::default(), targets: &[Some(format.into())] }),
+                multiview_mask: None,
+                cache: None,
+            });
+            let linear = wgpu::FilterMode::Linear;
+            let sampler = self.device.create_sampler(&wgpu::SamplerDescriptor { mag_filter: linear, min_filter: linear, ..Default::default() });
+            let usage = wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST;
+            let place = self.device.create_buffer(&wgpu::BufferDescriptor { label: Some("stretch"), size: 16, usage, mapped_at_creation: false });
+            (pipeline, sampler, place)
+        })
+    }
 }
 
 impl WindowSurface {
@@ -71,7 +109,7 @@ impl WindowSurface {
             alpha_mode: capabilities.alpha_modes[0],
             view_formats: if linear == format { vec![format] } else { vec![format, linear] },
         };
-        Ok(Self { surface: Arc::new(Mutex::new(Some(surface))), config, capture: Capture::default(), recording: Recordings::default(), supersample: Arc::new(Mutex::new(Supersample::OFF)), show_next: Arc::default() })
+        Ok(Self { surface: Arc::new(Mutex::new(Some(surface))), config, capture: Capture::default(), recording: Recordings::default(), supersample: Arc::new(Mutex::new(Supersample::OFF)), show_next: Arc::default(), drawn: Drawn::default(), stretch: Stretch { device: descriptors.device.clone(), queue: descriptors.queue.clone(), parts: Default::default() } })
     }
 
     /// Saves the next frame drawn to `path` as a PNG, then sends "ok WxH" or an error to `reply`.
@@ -88,6 +126,51 @@ impl WindowSurface {
     /// nothing in it changed.
     pub fn show_next(&self) {
         self.show_next.store(true, Ordering::Relaxed);
+    }
+
+    /// Shows the last frame `scale` times as large and moved by `x`, `y` (the movie's viewport pixels).
+    pub fn stretch(&self, scale: f64, x: f64, y: f64) {
+        let Some(drawn) = self.drawn.lock().expect("drawn lock").clone() else { return };
+        let texture = match self.surface.lock().expect("surface lock").as_ref().map(|s| s.get_current_texture()) {
+            Some(wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t)) => t,
+            _ => return,
+        };
+        let format = self.config.format.remove_srgb_suffix();
+        let window = texture.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(format), ..Default::default() });
+        let (pipeline, sampler, place) = self.stretch.parts(format);
+        let (width, height) = (f64::from(drawn.width()), f64::from(drawn.height()));
+        // Where in the frame, as a share of it, the window's corner is, and how much of it shows.
+        let values = [-x / scale / width, -y / scale / height, 1.0 / scale, 0.0];
+        let bytes: Vec<u8> = values.iter().flat_map(|value| (*value as f32).to_le_bytes()).collect();
+        let (device, queue) = (&self.stretch.device, &self.stretch.queue);
+        queue.write_buffer(place, 0, &bytes);
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("stretch"),
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&drawn.create_view(&Default::default())) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) },
+                wgpu::BindGroupEntry { binding: 2, resource: place.as_entire_binding() },
+            ],
+        });
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("stretch") });
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &window,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.draw(0..3, 0..1);
+        drop(pass);
+        queue.submit([encoder.finish()]);
+        queue.present(texture);
+        // The frame itself comes back even if nothing in it changed.
+        self.show_next();
     }
 
     pub fn capture(&self, path: PathBuf, reply: Sender<String>) {
@@ -125,6 +208,7 @@ impl WindowSurface {
             recording: self.recording.clone(),
             supersample: self.supersample.clone(),
             show_next: self.show_next.clone(),
+            drawn: self.drawn.clone(),
             lanczos: None,
             epoch: 0,
         };
@@ -142,6 +226,7 @@ pub struct SharedTarget {
     recording: Recordings,
     supersample: Arc<Mutex<Supersample>>,
     show_next: Arc<AtomicBool>,
+    drawn: Drawn,
     lanczos: Option<(Lanczos, Supersample)>,
     /// Changes with the supersampled frame texture (see `persistent_frame`).
     epoch: u64,
@@ -259,6 +344,7 @@ impl RenderTarget for SharedTarget {
         if !kept {
             self.lanczos = Some((Lanczos::new(device, format, w, h, ss), ss));
         }
+        *self.drawn.lock().expect("drawn lock") = self.lanczos.as_ref().map(|(l, _)| l.frame_texture.clone());
         static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         self.epoch = EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }

@@ -44,6 +44,11 @@ pub struct Pane {
     /// All fingers on the screen, and whether two of them zoom: until all are up none is the mouse.
     fingers: Vec<(u64, PhysicalPosition<f64>)>,
     pinching: bool,
+    /// When two fingers last moved the movie, and whether that is yet to be shown; see `stretch`.
+    pinched: Option<Instant>,
+    pinch_unseen: bool,
+    /// How the last drawn frame has the stage, while two fingers move it: its scale and where it begins.
+    drawn_at: (f64, f64, f64),
     last_tick: Instant,
     /// When the movie's next frame is due (as of the last `tick`).
     pub next_frame: Instant,
@@ -67,6 +72,10 @@ const MOVE_INTERVAL: Duration = RENDER_INTERVAL;
 const HOVER_INTERVAL: Duration = Duration::from_millis(40);
 /// Frames are drawn at most this often (moves ask for one each).
 const RENDER_INTERVAL: Duration = Duration::from_micros(16_667);
+/// Two fingers that rest this long have the movie drawn anew; see `Pane::stretch`.
+const PINCH_REST: Duration = Duration::from_millis(200);
+/// How often it is drawn while they bring in parts of it that didn't show.
+const PINCH_RENDER: Duration = Duration::from_millis(100);
 /// How often the display's refresh rate is looked up (see `Pane::next_refresh_check`).
 const REFRESH_CHECK: Duration = Duration::from_secs(2);
 
@@ -84,6 +93,9 @@ impl Pane {
             finger: None,
             fingers: Vec::new(),
             pinching: false,
+            pinched: None,
+            pinch_unseen: false,
+            drawn_at: (1.0, 0.0, 0.0),
             last_tick: Instant::now(),
             next_frame: Instant::now(),
             last_move: Instant::now(),
@@ -136,9 +148,43 @@ impl Pane {
     }
 
     /// Renders now; returns whether a frame was drawn.
-    pub fn redraw(&self) -> bool {
+    pub fn redraw(&mut self) -> bool {
         self.surface.show_next();
+        if self.pinched.is_some() {
+            self.drawn_at = self.stage_at();
+        }
         self.player().map(|mut p| p.render()).is_some()
+    }
+
+    fn stage_at(&self) -> (f64, f64, f64) {
+        let Some(mut player) = self.player() else { return (1.0, 0.0, 0.0) };
+        let ((x, y), (far, _)) = (player.stage_to_viewport(0.0, 0.0), player.stage_to_viewport(1000.0, 0.0));
+        ((far - x) / 1000.0, x, y)
+    }
+
+    /// While two fingers move the movie, its last frame is moved and scaled instead of drawing
+    /// anew at every size on the way. Returns whether that is all there is to do.
+    fn stretch(&mut self) -> bool {
+        let Some(pinched) = self.pinched else { return false };
+        if !self.pinching || pinched.elapsed() >= PINCH_REST {
+            self.pinched = None;
+            return false;
+        }
+        if !self.pinch_unseen {
+            return true;
+        }
+        let (now, drawn) = (self.stage_at(), self.drawn_at);
+        let scale = now.0 / drawn.0;
+        let (x, y) = (now.1 - drawn.1 * scale, now.2 - drawn.2 * scale);
+        // Parts come in that the last frame doesn't have: drawn, though less often.
+        let ((width, height), _) = self.drawn_size();
+        let missing = x > 1.0 || y > 1.0 || x + f64::from(width) * scale < f64::from(width) - 1.0 || y + f64::from(height) * scale < f64::from(height) - 1.0;
+        if missing && self.last_render.elapsed() >= PINCH_RENDER {
+            return false;
+        }
+        self.pinch_unseen = false;
+        self.surface.stretch(scale, x, y);
+        true
     }
 
     pub fn render_if_needed(&mut self) -> bool {
@@ -146,22 +192,30 @@ impl Pane {
             self.motion_interval = refresh_interval(&self.window);
             self.next_refresh_check = Some(Instant::now() + REFRESH_CHECK);
         }
+        let pinched = self.pinched.is_some();
+        if self.stretch() {
+            return false;
+        }
         let since = self.last_render.elapsed();
         // A wake-up may come a little early; a frame due within a millisecond is due now.
         let since = since + Duration::from_millis(1);
-        if since < RENDER_INTERVAL.min(self.motion_interval) {
+        if since < RENDER_INTERVAL.min(self.motion_interval) && !pinched {
             return false;
+        }
+        if pinched {
+            self.drawn_at = self.stage_at();
         }
         let Some(mut player) = self.player() else {
             return false;
         };
-        let needed = (player.needs_render() && since >= RENDER_INTERVAL) || player.in_motion();
+        let needed = pinched || (player.needs_render() && since >= RENDER_INTERVAL) || player.in_motion();
         if needed {
             // Timed from the start, so the time drawing takes doesn't stretch the cadence.
             let start = Instant::now();
             player.render();
             drop(player);
             self.last_render = start;
+            self.pinch_unseen = false;
         }
         needed
     }
@@ -353,10 +407,14 @@ impl Pane {
             let apart = |a: &PhysicalPosition<f64>, b: &PhysicalPosition<f64>| (a.x - b.x).hypot(a.y - b.y).max(1.0);
             let middle = |a: &PhysicalPosition<f64>, b: &PhysicalPosition<f64>| self.to_viewport((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
             let (factor, from, to) = (apart(c, d) / apart(a, b), middle(a, b), middle(c, d));
+            if self.pinched.is_none() {
+                self.drawn_at = self.stage_at();
+            }
             if let Some(mut player) = self.player() {
                 player.pinch_stage(factor, from, to);
             }
-            self.window.request_redraw();
+            self.pinched = Some(Instant::now());
+            self.pinch_unseen = true;
         }
         true
     }

@@ -734,6 +734,19 @@ impl ApplicationHandler<UserEvent> for App {
                 crate::android::hint::log(worked);
             }
         }
+        // Test builds on a phone: what is off the stage but still run each frame.
+        #[cfg(all(target_os = "android", feature = "devtools"))]
+        {
+            static NEXT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+            let now = std::time::Instant::now();
+            let mut next = NEXT.lock().expect("orphans lock");
+            if next.is_none_or(|next| now >= next) {
+                *next = Some(now + std::time::Duration::from_secs(30));
+                if let Some(mut player) = self.main.as_ref().and_then(|main| main.player()) {
+                    tracing::info!("ORPHANS {}", ruffle_core::inspect::orphan_classes(&mut player));
+                }
+            }
+        }
         let drawn = || self.main.as_ref().map_or(((0, 0), 1.0), |main| main.drawn_size());
         if let Some(lines) = self.stats.update(drawn) {
             self.show_stats(&lines);
