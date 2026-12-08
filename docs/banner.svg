@@ -1,8 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1520 420" font-family="Noto Sans, sans-serif">
-  <defs><clipPath id="card"><rect width="1520" height="420" rx="28"/></clipPath></defs>
-  <g clip-path="url(#card)">
-    <rect width="1520" height="420" fill="#1279c4"/>
-    <rect y="300" width="1520" height="120" fill="#0a68b0"/>
-    <text x="760" y="212" font-size="122" font-weight="600" text-anchor="middle" fill="#fff">Glacier</text>
-  </g>
+  <rect width="1520" height="420" fill="#1279c4"/>
+  <rect y="300" width="1520" height="120" fill="#0a68b0"/>
+  <text x="760" y="212" font-size="122" font-weight="600" text-anchor="middle" fill="#fff">Glacier</text>
 </svg>
