@@ -1,7 +1,7 @@
 <p align="center"><a href="https://qatoqat.com/app/glacier/"><img src="docs/banner.png" alt="Glacier" width="100%"></a></p>
 
 <p align="center">
-  <a href="https://qatoqat.com/app/glacier/"><img src="https://img.shields.io/badge/play-in_your_browser-22a4f3?style=for-the-badge" alt="Play in your browser"></a>
+  <a href="https://qatoqat.com/app/glacier/"><img src="https://img.shields.io/badge/play-on_the_web-22a4f3?style=for-the-badge" alt="Play on the web"></a>
   <a href="https://github.com/qatoqat/glacier/releases/latest"><img src="https://img.shields.io/github/v/release/qatoqat/glacier?style=for-the-badge&label=download&color=00529b" alt="Latest release"></a>
   <a href="https://github.com/qatoqat/glacier/releases"><img src="https://img.shields.io/github/downloads/qatoqat/glacier/total?style=for-the-badge&color=007ad2" alt="Downloads"></a>
   <a href="https://github.com/qatoqat/glacier/commits/main"><img src="https://img.shields.io/github/last-commit/qatoqat/glacier?style=for-the-badge&color=00325f" alt="Last commit"></a>
@@ -14,7 +14,7 @@ A client for Club Penguin private servers such as Club Penguin Zero. It works wi
 
 | | |
 |---|---|
-| **In your browser** | [**qatoqat.com/app/glacier**](https://qatoqat.com/app/glacier/), nothing to install |
+| **On the web** | [**qatoqat.com/app/glacier**](https://qatoqat.com/app/glacier/), nothing to install |
 | **Android** 12 or newer | [**Download the app**](https://github.com/qatoqat/glacier/releases/latest/download/glacier-android.apk), open it and allow your browser to install apps |
 | **Debian 12+, Ubuntu 22.04+** | [**Download the .deb**](https://github.com/qatoqat/glacier/releases/latest/download/glacier-debian-ubuntu.deb), then `sudo apt install ./glacier-debian-ubuntu.deb` |
 | **Arch Linux** | [**Download the package**](https://github.com/qatoqat/glacier/releases/latest/download/glacier-arch.pkg.tar.zst), then `sudo pacman -U glacier-arch.pkg.tar.zst` |
