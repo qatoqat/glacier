@@ -169,7 +169,7 @@ package {
             windowKind = kind;
             addChild(window);
             // The stats stay above everything, these windows included.
-            if (statsLine) addChild(statsLine);
+            if (statsBox) addChild(statsBox);
         }
 
         private function close():void {
