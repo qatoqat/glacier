@@ -94,3 +94,9 @@ fn outline() -> @location(0) vec4<f32> {
 fn outline_whole() -> @location(0) vec4<f32> {
     return vec4<f32>(1.0, 0.0, 0.0, 1.0);
 }
+
+// Around something that changed but is hidden, so it needed no redraw: yellow.
+@fragment
+fn outline_skipped() -> @location(0) vec4<f32> {
+    return vec4<f32>(1.0, 0.9, 0.0, 1.0);
+}

@@ -54,7 +54,7 @@ pub struct Lanczos {
     tent: Option<Tent>,
     /// What draws over redrawn parts and over a wholly redrawn frame (F4), and their outlines; made
     /// when first shown.
-    redrawn: std::cell::OnceCell<[wgpu::RenderPipeline; 4]>,
+    redrawn: std::cell::OnceCell<[wgpu::RenderPipeline; 5]>,
 }
 
 #[derive(Debug)]
@@ -281,13 +281,14 @@ impl Lanczos {
 
     /// Draws over the parts of `window` redrawn lately, while that is switched on (F4).
     fn show_redrawn(&self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, window: &wgpu::TextureView) {
+        use ruffle_render_wgpu::damage::Redraw;
         let flashes = ruffle_render_wgpu::damage::flashes();
         if flashes.is_empty() {
             return;
         }
         let pipelines = self.redrawn.get_or_init(|| {
             let shader = device.create_shader_module(wgpu::include_wgsl!("tent.wgsl"));
-            ["redrawn", "redrawn_whole", "outline", "outline_whole"].map(|entry| {
+            ["redrawn", "redrawn_whole", "outline", "outline_whole", "outline_skipped"].map(|entry| {
                 device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(entry),
                     layout: None,
@@ -321,7 +322,7 @@ impl Lanczos {
         });
         let (width, height) = (window.texture().width(), window.texture().height());
         let down = |n: u32, most: u32| ((f64::from(n) / self.ss.scale) as u32).min(most);
-        for ([x, y, w, h], whole) in flashes {
+        for ([x, y, w, h], redraw) in flashes {
             let (left, top) = (down(x, width), down(y, height));
             let (w, h) = (down(x + w, width).saturating_sub(left), down(y + h, height).saturating_sub(top));
             if w == 0 || h == 0 {
@@ -334,8 +335,13 @@ impl Lanczos {
                 (left, top, across, h),
                 (left + w - across, top, across, h),
             ];
-            let kind = usize::from(whole);
-            for (pipeline, (x, y, w, h)) in std::iter::once((kind, (left, top, w, h))).chain(sides.map(|side| (kind + 2, side))) {
+            let (fill, outline) = match redraw {
+                Redraw::Part => (Some(0), 2),
+                Redraw::Whole => (Some(1), 3),
+                Redraw::Skipped => (None, 4),
+            };
+            let fill = fill.map(|fill| (fill, (left, top, w, h)));
+            for (pipeline, (x, y, w, h)) in fill.into_iter().chain(sides.map(|side| (outline, side))) {
                 pass.set_pipeline(&pipelines[pipeline]);
                 pass.set_scissor_rect(x, y, w, h);
                 pass.draw(0..3, 0..1);

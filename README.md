@@ -48,7 +48,7 @@ Keys: **F2** glacier's menu (switch server or open a new window, console logs, s
 (stats, renderer, sound levels with mutes and muting in the background, and Misc: skipping
 the client's new-player intro or puffle/mine HUDs to save memory), **F3** FPS / CPU / memory beside the news
 and mail buttons, again for GPU use, redraws, the longest frame and the drawing size, **F4** shows what is
-being redrawn (green, or red for the whole picture), **F11** fullscreen, **Ctrl+L** back to the launcher. Text fields take
+being redrawn (green, red for the whole picture, yellow for hidden changes it skips), **F11** fullscreen, **Ctrl+L** back to the launcher. Text fields take
 Ctrl+A / C / X / V with the system clipboard.
 
 **Saves.** Each server's game saves go to a folder of its own, encrypted with a key from the
