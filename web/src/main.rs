@@ -16,6 +16,8 @@ use tiny_http::{Header, Request, Response, Server};
 
 const PROFILE: &str = "dist";
 const PAGE: &str = include_str!("../index.html");
+/// Its first `version` is glacier's.
+const MANIFEST: &str = include_str!("../../Cargo.toml");
 const ICON: &str = include_str!("../icon.svg");
 /// Where the page will be on its site; served there too, to try it.
 const FOLDER: &str = "/app/glacier/";
@@ -97,8 +99,9 @@ fn build(here: &Path, dist: &Path) -> anyhow::Result<()> {
     std::fs::write(dist.join(&start), format!("import start from \"./{name}.js\";\nstart();\n"))?;
     // For the menu, in ms as scripts count time.
     let built = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_millis();
+    let version = MANIFEST.lines().find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"')).unwrap_or_default();
     let icon = base64::prelude::BASE64_STANDARD.encode(ICON);
-    std::fs::write(dist.join("index.html"), PAGE.replace("{icon}", &icon).replace("{script}", &start).replace("{built}", &built.to_string()))?;
+    std::fs::write(dist.join("index.html"), PAGE.replace("{icon}", &icon).replace("{script}", &start).replace("{built}", &built.to_string()).replace("{version}", version))?;
     std::fs::write(dist.join("licenses.txt"), licenses::text(here, &here.join("../../ruffle"), "glacier-page", "wasm32-unknown-unknown", "")?)?;
 
     let mut total = 0;

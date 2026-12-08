@@ -26,13 +26,12 @@ impl App {
         };
         let active = format!("{backend} on {device}");
         tracing::info!("Rendering with {active}");
-        // The program's own file is as old as its build.
-        let built = std::env::current_exe().and_then(|exe| exe.metadata()?.modified());
-        let built = built.map_or(String::new(), |time| chrono::DateTime::<chrono::Local>::from(time).format("%Y-%m-%d %H:%M").to_string());
         #[cfg(target_os = "android")]
-        let built = if cfg!(target_os = "android") { crate::android::built() } else { built };
+        let version = crate::android::version();
+        #[cfg(not(target_os = "android"))]
+        let version = version();
         let mut settings = self.settings.lock().expect("settings lock");
-        (settings.active, settings.built) = (active, built);
+        (settings.active, settings.version) = (active, version);
     }
 
     /// Shown by glacier's UI on the movie's stage, so nothing while a movie is still loading.
@@ -143,5 +142,17 @@ impl App {
             self.background_frame = std::time::Instant::now();
         }
         due
+    }
+}
+
+/// For the menu: a release's number, with the time of the build in others.
+#[cfg(not(target_os = "android"))]
+fn version() -> String {
+    let number = env!("CARGO_PKG_VERSION");
+    // The program's own file is as old as its build.
+    let built = std::env::current_exe().and_then(|exe| exe.metadata()?.modified());
+    match built {
+        Ok(time) if !crate::update::is_release() => format!("{number} ({})", chrono::DateTime::<chrono::Local>::from(time).format("%y%m%d%H%M%S")),
+        _ => number.to_owned(),
     }
 }

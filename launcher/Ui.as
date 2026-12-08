@@ -200,7 +200,7 @@ package {
                 b.y = 60 + i * 56;
                 w.addChild(b);
             }
-            w.addChild(Pieces.text("Built " + ExternalInterface.call("glacier_settings").built, MW - 216, MH - 26, 200, 9, 0xBFE6FF, "right"));
+            w.addChild(Pieces.text("Version " + ExternalInterface.call("glacier_settings").version, MW - 216, MH - 26, 200, 9, 0xBFE6FF, "right"));
             return center(w, MW, MH);
         }
 

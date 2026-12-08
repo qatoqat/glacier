@@ -151,13 +151,19 @@ fn element(id: &str) -> Option<HtmlElement> {
     web_sys::window()?.document()?.get_element_by_id(id)?.dyn_into().ok()
 }
 
-/// When this build was made, by the visitor's clock: the tool that builds the page writes it there.
-fn built() -> Option<String> {
+/// glacier's version, and on one's own computer when this build was made: the tool that builds the
+/// page writes both there.
+fn version() -> Option<String> {
     let root = web_sys::window()?.document()?.document_element()?;
+    let version = root.get_attribute("data-version")?;
+    if !is_local() {
+        return Some(version);
+    }
     let ms: f64 = root.get_attribute("data-built")?.parse().ok()?;
     let date = js_sys::Date::new(&ms.into());
     let (year, month, day) = (date.get_full_year(), date.get_month() + 1, date.get_date());
-    Some(format!("{year}-{month:02}-{day:02} {:02}:{:02}", date.get_hours(), date.get_minutes()))
+    let (hours, minutes, seconds) = (date.get_hours(), date.get_minutes(), date.get_seconds());
+    Some(format!("{version} ({:02}{month:02}{day:02}{hours:02}{minutes:02}{seconds:02})", year % 100))
 }
 
 fn game_canvas() -> Option<HtmlCanvasElement> {
@@ -646,7 +652,7 @@ impl Glacier {
             let coarse = web_sys::window().and_then(|w| w.match_media("(pointer: coarse)").ok()?).is_some_and(|m| m.matches());
             map.insert("touch".to_owned(), Value::Bool(coarse));
             map.insert("active".to_owned(), Value::String(self.active.get().to_owned()));
-            map.insert("built".to_owned(), Value::String(built().unwrap_or_default()));
+            map.insert("version".to_owned(), Value::String(version().unwrap_or_default()));
             let size = if is_fullscreen() { "fullscreen" } else { self.size.get() };
             map.insert("window_size".to_owned(), Value::String(size.to_owned()));
             map.insert("game_place".to_owned(), Value::String(self.place.get().to_owned()));

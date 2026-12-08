@@ -48,8 +48,8 @@ public class Main extends NativeActivity {
 
     private static native void refreshRate(int millihertz);
 
-    /** When this app was built (its version name). */
-    private static native void built(String time);
+    /** This app's version name. */
+    private static native void version(String name);
 
     /** The app's memory in KiB: its own without graphics, graphics, and shared with other apps. */
     private static native void memory(int own, int graphics, int shared);
@@ -142,7 +142,7 @@ public class Main extends NativeActivity {
         window.preferredRefreshRate = fastest;
         refreshRate(Math.round(fastest * 1000));
         try {
-            built(getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+            version(getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
         } catch (android.content.pm.PackageManager.NameNotFoundException e) {
             // It is this app's own.
         }

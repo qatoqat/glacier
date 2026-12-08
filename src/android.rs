@@ -208,17 +208,17 @@ extern "system" fn Java_com_qatoqat_glacier_Main_back(_: JNIEnv, _: JClass) {
     send(UserEvent::Back);
 }
 
-/// When the app was built.
-static BUILT: OnceLock<String> = OnceLock::new();
+/// The app's version name (android/build.sh).
+static VERSION: OnceLock<String> = OnceLock::new();
 
-pub fn built() -> String {
-    BUILT.get().cloned().unwrap_or_default()
+pub fn version() -> String {
+    VERSION.get().cloned().unwrap_or_default()
 }
 
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_qatoqat_glacier_Main_built(mut env: JNIEnv, _: JClass, time: JString) {
-    if let Ok(time) = env.get_string(&time) {
-        let _ = BUILT.set(time.into());
+extern "system" fn Java_com_qatoqat_glacier_Main_version(mut env: JNIEnv, _: JClass, name: JString) {
+    if let Ok(name) = env.get_string(&name) {
+        let _ = VERSION.set(name.into());
     }
 }
 
