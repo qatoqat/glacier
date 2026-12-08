@@ -1,14 +1,15 @@
 <p align="center"><a href="https://qatoqat.com/app/glacier/"><img src="docs/banner.png" alt="Glacier" width="100%"></a></p>
 
 <p align="center">
-  <a href="https://qatoqat.com/app/glacier/"><img src="https://img.shields.io/badge/play-on_the_web-22a4f3?style=for-the-badge" alt="Play on the web"></a>
-  <a href="https://github.com/qatoqat/glacier/releases/latest"><img src="https://img.shields.io/github/v/release/qatoqat/glacier?style=for-the-badge&label=download&color=00529b" alt="Latest release"></a>
-  <a href="https://github.com/qatoqat/glacier/releases"><img src="https://img.shields.io/github/downloads/qatoqat/glacier/total?style=for-the-badge&color=007ad2" alt="Downloads"></a>
-  <a href="https://github.com/qatoqat/glacier/commits/main"><img src="https://img.shields.io/github/last-commit/qatoqat/glacier?style=for-the-badge&color=00325f" alt="Last commit"></a>
-  <img src="https://img.shields.io/badge/made_with-Rust-b7410e?style=for-the-badge&logo=rust" alt="Made with Rust">
+  <a href="https://qatoqat.com/app/glacier/"><img src="https://img.shields.io/badge/play-on_the_web-22a4f3?style=flat" alt="Play on the web" height="27"></a>
+  <a href="https://github.com/qatoqat/glacier/releases/latest"><img src="https://img.shields.io/github/v/release/qatoqat/glacier?style=flat&label=download&color=00529b" alt="Latest release" height="27"></a>
+  <a href="https://github.com/qatoqat/glacier/releases"><img src="https://img.shields.io/github/downloads/qatoqat/glacier/total?style=flat&color=007ad2" alt="Downloads" height="27"></a>
+  <a href="https://github.com/qatoqat/glacier/commits/main"><img src="https://img.shields.io/github/last-commit/qatoqat/glacier?style=flat&color=00325f" alt="Last commit" height="27"></a>
+  <img src="https://img.shields.io/badge/made_with-Rust-b7410e?style=flat&logo=rust" alt="Made with Rust" height="27">
 </p>
 
-A client for Club Penguin private servers such as Club Penguin Zero. It works without Flash Player.
+A client for Flash based Club Penguin Private Server (CPPS) on the web, desktops and mobile, using hard
+forked and optimized Ruffle 0.8.0
 
 ## Play
 
