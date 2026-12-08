@@ -83,6 +83,8 @@ struct Glacier {
     current: RefCell<Option<Server>>,
     /// A server is being connected to.
     pending: Cell<bool>,
+    /// Whether the client has loaded its start screen (`server::is_start_screen`).
+    started: Cell<bool>,
     /// The typed address no game was found at.
     not_found: RefCell<String>,
     size: Cell<&'static str>,
@@ -148,6 +150,7 @@ async fn start() {
         servers: RefCell::new(servers::load()),
         current: RefCell::default(),
         pending: Cell::new(false),
+        started: Cell::new(false),
         not_found: RefCell::default(),
         size: Cell::new(SIZES[0]),
         own: [LAUNCHER, UI].map(|movie| swf::decompress_swf(movie).map(|movie| movie.data).unwrap_or_default()),
@@ -201,6 +204,7 @@ async fn play(page: &Rc<Glacier>, movie: Movie, server: Option<Server>) {
     let played = ruffle_web::glacier::play(movie, || {
         page.ui_loaded.set(false);
         page.ui_ready.set(false);
+        page.started.set(false);
         page.friends.take();
         page.todo.replace(vec![Todo::Settings]);
         page.current.replace(server);
@@ -421,6 +425,16 @@ impl Glacier {
         self.set("stats", &Value::Bool(on));
     }
 
+    /// Starts the server's client again.
+    fn start_over(&self) {
+        let current = self.current.borrow().clone();
+        if let Some(server) = current
+            && !self.pending.replace(true)
+        {
+            spawn(|page| connect(page, server));
+        }
+    }
+
     /// Back to the server list; asks first in a game, which it ends.
     fn go_home(&self) {
         let leave = |window: web_sys::Window| window.confirm_with_message("Leave the game and go to the server list?").unwrap_or(false);
@@ -600,7 +614,7 @@ impl Glacier {
         if self.settings.borrow().stats {
             let memory = core::arch::wasm32::memory_size(0) / 16;
             let fps = f64::from(frames) * 1000.0 / elapsed;
-            self.show_stats(player, &format!("{fps:.0} fps\nmain {:.0}%\n{memory} MiB", 100.0 * worked / elapsed));
+            self.show_stats(player, &format!("{fps:.0} fps\nCPU main {:.0}%\n{memory} MiB", 100.0 * worked / elapsed));
         }
     }
 
@@ -768,6 +782,9 @@ impl Page for Glacier {
     }
 
     fn skips(&self, url: &Url) -> bool {
+        if server::is_start_screen(url) && self.started.replace(true) {
+            self.start_over();
+        }
         self.settings.borrow().skipped_modules().iter().any(|text| url.path().contains(text))
     }
 
@@ -780,14 +797,10 @@ impl Page for Glacier {
 
     /// As on the desktop: a client that would leave its page starts over.
     fn navigate(&self, url: Url, target: &str) {
-        let current = self.current.borrow().clone();
-        match current {
-            Some(server) if matches!(target, "" | "_self" | "_top" | "_parent") && url.scheme() != "javascript" => {
-                if !self.pending.replace(true) {
-                    spawn(|page| connect(page, server));
-                }
-            }
-            _ => open_tab(&url),
+        if self.current.borrow().is_some() && matches!(target, "" | "_self" | "_top" | "_parent") && url.scheme() != "javascript" {
+            self.start_over();
+        } else {
+            open_tab(&url);
         }
     }
 

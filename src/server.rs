@@ -213,6 +213,12 @@ fn attribute(tag: &str, name: &str) -> Option<String> {
     Some(value[..end].to_owned())
 }
 
+/// The client's start screen. Once it has shown the login, it can't again: back on the start screen
+/// it has to start over, which the servers' own pages do by changing their address.
+pub fn is_start_screen(file: &Url) -> bool {
+    file.path().ends_with("/start_module.swf")
+}
+
 /// Where the play page of a typed server may be: people know the address they play at.
 pub fn play_pages(typed: &Url) -> Vec<Url> {
     let mut pages = vec![typed.clone()];

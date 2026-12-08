@@ -42,6 +42,8 @@ impl NavigatorInterface for Interface {
 pub struct Rewriting<N> {
     inner: N,
     skip: Vec<String>,
+    /// Whether the client has loaded its start screen (`server::is_start_screen`).
+    started: std::cell::Cell<bool>,
     media_root: Option<Url>,
     sockets: BTreeMap<String, String>,
     /// Bodies fetched before the player started; each is handed out once, then dropped, so the
@@ -59,7 +61,7 @@ impl<N> Rewriting<N> {
         proxy: EventLoopProxy<UserEvent>,
         skip: Vec<String>,
     ) -> Self {
-        Self { inner, skip, media_root, sockets, preloaded: preloaded.into(), proxy }
+        Self { inner, skip, started: Default::default(), media_root, sockets, preloaded: preloaded.into(), proxy }
     }
 
     fn rewrite(&self, url: Url) -> Url {
@@ -109,6 +111,9 @@ impl<N: NavigatorBackend> NavigatorBackend for Rewriting<N> {
             request.set_url(url);
         }
         let asked = request.url().to_owned();
+        if self.resolve_url(&asked).is_ok_and(|url| crate::server::is_start_screen(&url)) && self.started.replace(true) {
+            let _ = self.proxy.send_event(UserEvent::Reload);
+        }
         if let Ok(url) = self.resolve_url(&asked)
             && let Some(body) = self.preloaded.borrow_mut().remove(url.as_str())
         {
