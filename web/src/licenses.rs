@@ -1,4 +1,4 @@
-//! The notices of what the page is made of: its crates, Rust's library and Ruffle's font.
+//! The notices of what the page, or a release of the program, is made of: its crates, Rust's library and Ruffle's font.
 
 use anyhow::{Context, ensure};
 use serde_json::Value;
@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
-const TARGET: &str = "wasm32-unknown-unknown";
 const FONT: &str = "Noto Sans (a subset of it)";
 const FONT_COPYRIGHT: &str = "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)";
 
@@ -30,12 +29,13 @@ fn notices(folder: &Path) -> anyhow::Result<Vec<String>> {
     Ok(found)
 }
 
-pub fn text(here: &Path) -> anyhow::Result<String> {
-    let tree = ["tree", "--locked", "-p", "glacier-page", "--target", TARGET, "-e", "normal", "--prefix", "none", "-f", "{p}"];
+/// `here` is the folder of the workspace of `package`, `ruffle` that of Ruffle's checkout.
+pub fn text(here: &Path, ruffle: &Path, package: &str, target: &str, extra: &str) -> anyhow::Result<String> {
+    let tree = ["tree", "--locked", "-p", package, "--target", target, "-e", "normal", "--prefix", "none", "-f", "{p}"];
     let tree = run("cargo", &tree, here)?;
     // "name v1.2.3 (folder)"
     let used: BTreeSet<(&str, &str)> = tree.lines().filter_map(|l| l.split_once(" v")).map(|(name, v)| (name, v.split(' ').next().unwrap_or(v))).collect();
-    let metadata = run("cargo", &["metadata", "--locked", "--format-version", "1", "--filter-platform", TARGET], here)?;
+    let metadata = run("cargo", &["metadata", "--locked", "--format-version", "1", "--filter-platform", target], here)?;
     let metadata: Value = serde_json::from_str(&metadata)?;
     let sysroot = run("rustc", &["--print", "sysroot"], here)?;
     let rust = Path::new(sysroot.trim()).join("share/doc/rust/licenses");
@@ -55,8 +55,8 @@ pub fn text(here: &Path) -> anyhow::Result<String> {
         list += &format!("{title}: {license}\n");
         let folder = Path::new(field("manifest_path")).parent().context("folder")?;
         // Ruffle's own crates have theirs at its root, others from a repository often at its.
-        let ruffle = package["source"].is_null().then(|| here.join("../../ruffle"));
-        for folder in ruffle.as_deref().unwrap_or(folder).ancestors() {
+        let ruffle = (package["source"].is_null() && notices(folder)?.is_empty()).then_some(ruffle);
+        for folder in ruffle.unwrap_or(folder).ancestors() {
             let found = notices(folder)?;
             let last = !found.is_empty() || ruffle.is_some() || folder.join(".cargo-ok").exists();
             for text in found {
@@ -76,7 +76,7 @@ pub fn text(here: &Path) -> anyhow::Result<String> {
     let mut out = format!(
         "Glacier is unofficial: not affiliated with any organizations. It contains no game files.\n\n\
          It is made with Ruffle (https://ruffle.rs), under the MIT or Apache 2.0 license, and with:\n\n{list}\
-         Rust's standard library: MIT OR Apache-2.0\n{FONT}: OFL-1.1\n"
+         Rust's standard library: MIT OR Apache-2.0\n{FONT}: OFL-1.1\n{extra}"
     );
     for (text, of) in texts {
         let of: Vec<String> = of.into_iter().collect();

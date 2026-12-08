@@ -72,6 +72,8 @@ package {
                 return prompt ? framed(BuddyPanel.W, BuddyPanel.H, onClose) : null;
             });
             if (ExternalInterface.available) {
+                var now:Object = ExternalInterface.call("glacier_settings");
+                Slider.touch = now && now.touch;
                 ExternalInterface.addCallback("glacier_toggle_settings", function ():void { toggle("settings"); });
                 ExternalInterface.addCallback("glacier_toggle_menu", function ():void {
                     menuPage = "main";

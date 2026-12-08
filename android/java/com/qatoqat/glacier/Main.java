@@ -69,6 +69,10 @@ public class Main extends NativeActivity {
     private boolean emptying;
     /** How far down the selected text field ends, in window pixels. */
     private int fieldAt;
+    /** The keyboard stays open. */
+    private boolean always;
+    /** Of the last keyboard, to show that again. */
+    private boolean password;
     /** How much of the screen the keyboard covers while open. */
     private int covered;
 
@@ -134,6 +138,7 @@ public class Main extends NativeActivity {
             bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             bars.hide(WindowInsets.Type.systemBars());
         }
+        if (focused && always) keyboard(true, password, 0);
     }
 
     private void changed(String text) {
@@ -155,16 +160,53 @@ public class Main extends NativeActivity {
         emptying = false;
     }
 
-    /** Moves the window up so that the keyboard leaves the selected text field in sight. */
+    /** The game's shape. */
+    private static final float SHAPE = 760f / 480;
+
+    /**
+     * Places the window: clear of the camera's notch where the game would reach it, and moved up
+     * so that the keyboard leaves the selected text field in sight.
+     */
     private void lift() {
-        int height = getWindowManager().getCurrentWindowMetrics().getBounds().height();
-        int below = fieldAt + height / 40 - (height - covered);
-        int y = covered == 0 ? 0 : -Math.max(0, Math.min(below, covered - 1));
+        android.view.WindowMetrics screen = getWindowManager().getCurrentWindowMetrics();
+        int width = screen.getBounds().width(), height = screen.getBounds().height();
+        android.graphics.Insets notch = screen.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.displayCutout());
+        int top = notch.top, sides = Math.max(notch.left, notch.right);
+        // Held sideways, a notch is mostly beside the game already.
+        if ((width - (height - top) * SHAPE) / 2 >= sides) sides = 0;
+        int below = top + fieldAt + height / 40 - (height - covered);
+        // A keyboard that stays open leaves the game the rest of the screen instead.
+        int y = top - (covered == 0 || always ? 0 : Math.max(0, Math.min(below, covered - 1)));
+        int tall = height - top - (always ? covered : 0);
         WindowManager.LayoutParams window = getWindow().getAttributes();
-        if (window.y != y) {
+        if (window.x != sides || window.y != y || window.width != width - 2 * sides || window.height != tall) {
+            window.x = sides;
             window.y = y;
+            window.width = width - 2 * sides;
+            window.height = tall;
             getWindow().setAttributes(window);
         }
+    }
+
+    /** Called by the game: how the screen is held, and whether the keyboard stays open. */
+    void arrange(String orientation, boolean keyboardAlways) {
+        runOnUiThread(() -> {
+            setRequestedOrientation(orientation.equals("upright") ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                : orientation.equals("auto") ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            always = keyboardAlways;
+            keyboard(keyboardAlways, false, 0);
+            lift();
+        });
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration now) {
+        super.onConfigurationChanged(now);
+        // Turned: the keyboard has another height.
+        covered = 0;
+        lift();
+        getWindow().getDecorView().requestApplyInsets();
     }
 
     /** Called by the game: opens the keyboard for a text field that ends `at` pixels down, or closes it. */
@@ -177,6 +219,7 @@ public class Main extends NativeActivity {
                 return;
             }
             fieldAt = at;
+            this.password = password;
             // Keyboards neither suggest nor remember what is typed as a password.
             field.setInputType(InputType.TYPE_CLASS_TEXT | (password ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_NORMAL));
             field.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI

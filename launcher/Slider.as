@@ -16,6 +16,10 @@ package {
     // grows and the view as something else scrolls it (a log keeping to its end).
     public class Slider {
         public static const SIZE:Number = 20;
+        /// Views slide under a finger. Not under a mouse, which selects text.
+        public static var touch:Boolean = false;
+        /// How far (pixels) a finger moves before it slides rather than taps.
+        private static const TAP:Number = 6;
         public static function build(view:Sprite, content:DisplayObject, x:Number, y:Number, height:Number, step:Number,
                 width:Number = SIZE):Sprite {
             const R:Number = width / 2, HANDLE:Number = Math.round(width * 1.3);
@@ -58,10 +62,54 @@ package {
                 s.stage.addEventListener(MouseEvent.MOUSE_UP, stop);
             });
             view.addEventListener(MouseEvent.MOUSE_WHEEL, function (e:MouseEvent):void { scrollTo(view.scrollRect.y - e.delta * step / 3); });
+            if (touch) slide(view, scrollTo);
             // Cheap, and only while shown: keeps up with content and scrolling done elsewhere.
             s.addEventListener(Event.ENTER_FRAME, function (e:Event):void { place(); });
             scrollTo(0);
             return s;
+        }
+
+        // Has `view` follow the finger, and run on a little when let go.
+        private static function slide(view:Sprite, scrollTo:Function):void {
+            var from:Number, at:Number, last:Number, speed:Number = 0, held:Boolean, slid:Boolean;
+            // Also between its contents.
+            view.graphics.beginFill(0, 0.001);
+            view.graphics.drawRect(0, 0, view.scrollRect.width, 20000);
+            view.graphics.endFill();
+            var follow:Function = function (e:MouseEvent):void {
+                var y:Number = view.parent.mouseY;
+                if (!slid && Math.abs(y - from) < TAP) return;
+                slid = true;
+                scrollTo(at + from - y);
+            };
+            var stop:Function = function (e:MouseEvent):void {
+                view.stage.removeEventListener(MouseEvent.MOUSE_MOVE, follow);
+                view.stage.removeEventListener(MouseEvent.MOUSE_UP, stop);
+                held = false;
+            };
+            view.addEventListener(MouseEvent.MOUSE_DOWN, function (e:MouseEvent):void {
+                from = last = view.parent.mouseY;
+                at = view.scrollRect.y;
+                speed = 0;
+                held = true;
+                slid = false;
+                view.stage.addEventListener(MouseEvent.MOUSE_MOVE, follow);
+                view.stage.addEventListener(MouseEvent.MOUSE_UP, stop);
+            });
+            // A slide that ends on a button doesn't press it.
+            view.addEventListener(MouseEvent.CLICK, function (e:MouseEvent):void {
+                if (slid) e.stopImmediatePropagation();
+            }, true);
+            view.addEventListener(Event.ENTER_FRAME, function (e:Event):void {
+                if (held) {
+                    var y:Number = view.parent.mouseY;
+                    speed = slid ? (last - y + speed) / 2 : 0;
+                    last = y;
+                } else if (Math.abs(speed) > 0.5) {
+                    scrollTo(view.scrollRect.y + speed);
+                    speed *= 0.9;
+                }
+            });
         }
 
         // A pill as wide as the track: the buttons' dark edge, rounded at both ends, their top-lit

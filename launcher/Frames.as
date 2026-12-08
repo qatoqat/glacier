@@ -91,7 +91,8 @@ package {
                     piece.y = -ys[row];
                     var cell:Sprite = new Sprite();
                     cell.addChild(piece);
-                    cell.scrollRect = new Rectangle(0, 0, xs[col + 1] - xs[col], ys[row + 1] - ys[row]);
+                    // A pixel under the next piece: edges that only touch can let what is behind through.
+                    cell.scrollRect = new Rectangle(0, 0, xs[col + 1] - xs[col] + (col < 2 ? 1 : 0), ys[row + 1] - ys[row] + (row < 2 ? 1 : 0));
                     cell.x = dx[col];
                     cell.y = dy[row];
                     cell.scaleX = (dx[col + 1] - dx[col]) / (xs[col + 1] - xs[col]);

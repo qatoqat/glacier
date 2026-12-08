@@ -10,6 +10,8 @@
 //! Deliberately not sent: `Runtime.enable` (pages can notice it). Reading the result needs only
 //! `Runtime.evaluate`.
 
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use serde_json::{Value, json};
 use std::io::Write;
 use std::net::TcpStream;
@@ -82,6 +84,17 @@ fn run(url: &str) -> anyhow::Result<String> {
 fn find_browser() -> Option<PathBuf> {
     if let Some(b) = std::env::var_os("GLACIER_BROWSER") {
         return Some(PathBuf::from(b));
+    }
+    // Windows: Edge comes with it.
+    #[cfg(windows)]
+    for (root, program) in [
+        ("ProgramFiles", r"Google\Chrome\Application\chrome.exe"),
+        ("ProgramFiles(x86)", r"Microsoft\Edge\Application\msedge.exe"),
+        ("ProgramFiles", r"Microsoft\Edge\Application\msedge.exe"),
+    ] {
+        if let Some(found) = std::env::var_os(root).map(|root| PathBuf::from(root).join(program)).filter(|p| p.is_file()) {
+            return Some(found);
+        }
     }
     let path = std::env::var_os("PATH")?;
     BROWSERS.iter().find_map(|name| {

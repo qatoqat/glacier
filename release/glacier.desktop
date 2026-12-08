@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Glacier
+Comment=Club Penguin private-server client
+Exec=/usr/bin/glacier
+Icon=glacier
+Terminal=false
+Categories=Game;
+StartupWMClass=glacier

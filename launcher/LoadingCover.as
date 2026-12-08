@@ -27,6 +27,12 @@ package {
             stage.align = StageAlign.TOP_LEFT;
             var cover:Sprite = new Sprite();
             var screen:Sprite = new Sprite();
+            var s:Object = ExternalInterface.available ? ExternalInterface.call("glacier_settings") : null;
+            // How much of the game doesn't show at each edge, with its border hidden.
+            var crop:Number = s && s.crop ? s.crop : 0;
+            var sides:uint = s && s.side_color != null ? s.side_color : 0x22A4F3;
+            // Over the server's loading screen too, which has sides of its own.
+            var bars:Sprite = new Sprite();
             Launcher.drawBackground(screen.graphics, GAME_W / 950);
             var note:TextField = text("Connecting to " + label, 15, 0xBFE6FF, 0, GAME_H / 2 - 12, GAME_W, "center");
             // Only while the server's loader is missing (first connect) or slow to appear.
@@ -34,15 +40,24 @@ package {
             setTimeout(function ():void { note.visible = bar == null; }, 600);
             screen.addChild(note);
             cover.addChild(screen);
+            cover.addChild(bars);
             host.addChild(cover);
 
             // The client's letterboxed, centred 760x480 stage, in window pixels.
             var layout:Function = function (e:Event = null):void {
                 var sw:Number = stage.stageWidth, sh:Number = stage.stageHeight;
-                var scale:Number = Math.min(sw / GAME_W, sh / GAME_H);
+                var scale:Number = Math.min(sw / GAME_W, sh / GAME_H) / (1 - 2 * crop);
                 screen.scaleX = screen.scaleY = scale;
                 screen.x = (sw - GAME_W * scale) / 2;
                 screen.y = (sh - GAME_H * scale) / 2;
+                var left:Number = (sw - GAME_W * scale * (1 - 2 * crop)) / 2, top:Number = (sh - GAME_H * scale * (1 - 2 * crop)) / 2;
+                bars.graphics.clear();
+                bars.graphics.beginFill(sides);
+                bars.graphics.drawRect(0, 0, left, sh + 2);
+                bars.graphics.drawRect(sw - left, 0, left + 2, sh + 2);
+                bars.graphics.drawRect(left, 0, sw - 2 * left, top);
+                bars.graphics.drawRect(left, sh - top, sw - 2 * left, top > 0 ? top + 2 : 0);
+                bars.graphics.endFill();
             };
             layout();
             stage.addEventListener(Event.RESIZE, layout);

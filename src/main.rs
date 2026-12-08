@@ -1,8 +1,12 @@
+// No console window on Windows.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 #[cfg(target_os = "android")]
 mod android;
 mod app;
 mod browser;
 mod captcha;
+#[cfg(any(unix, feature = "devtools"))]
 mod control;
 mod crash;
 #[cfg(target_os = "linux")]
@@ -190,6 +194,7 @@ async fn run(settings: settings::Settings) -> anyhow::Result<()> {
     let event_loop = event_loop.build()?;
     #[cfg(target_os = "android")]
     android::listen(event_loop.create_proxy());
+    #[cfg(unix)]
     control::start(event_loop.create_proxy());
     #[cfg(feature = "devtools")]
     quick_join::start(event_loop.create_proxy());

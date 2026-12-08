@@ -65,19 +65,23 @@ package {
                     row(rows, 5 + i, opts[i].label, segments(ON_OFF, opts[i].on, 74, "opt:" + opts[i].key));
                 }
             } else {
-                row(rows, 0, "Show stats (F3)", segments([[0, "Off"], [1, "Basic"], [2, "Detailed"]], s.stats_level, 74, "stats_level"));
+                row(rows, 0, s.phone ? "Show stats" : "Show stats (F3)", segments([[0, "Off"], [1, "Basic"], [2, "Detailed"]], s.stats_level, 74, "stats_level"));
                 var sizes:Array = [["small", "Small"], ["normal", "Normal"], ["large", "Large"], ["fullscreen", "Full"]];
                 if (web) sizes.unshift(["fill", "Fill"]);
-                row(rows, 1, "Show redraws (F4)", segments(ON_OFF, s.redraws, 74, "redraws"));
-                row(rows, 2, web ? "Game size" : "Window size", segments(sizes, s.window_size, web ? 62 : 74, "window_size"));
-                var g:int = 3;
+                row(rows, 1, s.phone ? "Show redraws" : "Show redraws (F4)", segments(ON_OFF, s.redraws, 74, "redraws"));
+                var g:int = 2;
+                if (!s.phone) row(rows, g++, web ? "Game size" : "Window size", segments(sizes, s.window_size, web ? 62 : 74, "window_size"));
                 if (web) {
                     row(rows, g++, "Game position", segments([["top", "Top"], ["gap", "Lower"], ["centre", "Centre"]], s.game_place, 74, "game_place"));
                     row(rows, g++, "Space below the top bar", segments([["none", "None"], ["near", "Small"], ["far", "Large"]], s.bar_gap, 74, "bar_gap"));
                 }
+                if (s.phone) {
+                    row(rows, g++, "Screen", segments([["sideways", "Sideways"], ["upright", "Upright"], ["auto", "Auto"]], s.orientation, 84, "orientation"));
+                    row(rows, g++, "Keyboard", segments([[false, "When needed"], [true, "Always"]], s.keyboard_always, 112, "keyboard_always"));
+                }
                 row(rows, g++, "Side color", segments([["blue", "Blue"], ["navy", "Navy"], ["grey", "Grey"], ["black", "Black"]], s.sides, 66, "sides"));
                 row(rows, g++, "Border and corners", segments([[true, "Show"], [false, "Hide"]], s.game_border, 74, "game_border"));
-                note(rows, g++, "Small is 712 x 450 (0.75x), Normal 950 x 600, Large 1425 x 900 (1.5x). "
+                if (!s.phone) note(rows, g++, "Small is 712 x 450 (0.75x), Normal 950 x 600, Large 1425 x 900 (1.5x). "
                     + (web ? "Fill is the browser's window, Full the whole screen (F11, Esc goes back)." : "Full is the whole screen (also F11)."));
                 heading(rows, g++, "Skip parts of the game (applies on next server load)");
                 row(rows, g++, "Skip new-player intro", segments(ON_OFF, s.skip_intro, 74, "skip_intro"));

@@ -64,6 +64,9 @@ pub struct Settings {
     pub sides: String,
     /// The client's own border with its round corners; without, the game is a little larger.
     pub game_border: bool,
+    /// Phones: how the screen is held (see `ORIENTATIONS`), and whether the keyboard stays open.
+    pub orientation: String,
+    pub keyboard_always: bool,
     /// With smooth motion, how snowballs (things just made) move: 0 in steps as in Flash, 1
     /// gliding a frame behind, 2 on time.
     pub snowball: u8,
@@ -167,6 +170,8 @@ impl Default for Settings {
             still_dancers: false,
             sides: "blue".into(),
             game_border: true,
+            orientation: "sideways".into(),
+            keyboard_always: false,
             snowball: 1,
             puffle_ease: 0,
             puffle_curve: 0,
@@ -200,6 +205,8 @@ impl Settings {
 /// The choices for `Settings::sides`; blue is the client's own outer border's.
 pub const SIDES: [(&str, u32); 4] = [("blue", 0x22A4F3), ("navy", 0x00325F), ("grey", 0x202225), ("black", 0x000000)];
 
+const ORIENTATIONS: [&str; 3] = ["sideways", "upright", "auto"];
+
 /// How much of the game, at each edge, hides its border and corners: 6 of 480 pixels.
 const BORDER: f64 = 0.0125;
 
@@ -232,6 +239,8 @@ impl Renderer {
             return vec![backends];
         }
         match self {
+            // What most of the drawing was tuned on, then Windows' own.
+            Renderer::Auto if cfg!(windows) => vec![wgpu::Backends::VULKAN, wgpu::Backends::DX12, wgpu::Backends::GL],
             Renderer::Auto => vec![wgpu::Backends::PRIMARY, wgpu::Backends::GL],
             Renderer::Vulkan => vec![wgpu::Backends::VULKAN],
             Renderer::OpenGl | Renderer::Software => vec![wgpu::Backends::GL],
@@ -301,12 +310,17 @@ impl Settings {
         player.set_eased(vec!["puffleAvatarClip".to_owned()], puffle_ease, puffle_curve);
         player.set_sharp_text(self.sharp_text);
         player.set_letterbox_color(ruffle_core::Color::from_rgb(self.side_color(), 255));
-        player.set_stage_crop(if self.game_border { 0.0 } else { BORDER });
+        player.set_stage_crop(self.crop());
         player.set_inexact(optimizations);
         let skip_hidden = optimizations & ruffle_core::inexact::SKIP_HIDDEN != 0;
         damage::SKIP_HIDDEN.store(skip_hidden, std::sync::atomic::Ordering::Relaxed);
         let skip_tiny = optimizations & ruffle_core::inexact::SKIP_TINY_MOVES != 0;
         damage::SKIP_TINY_MOVES.store(skip_tiny, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// The share of the game left out at each edge.
+    fn crop(&self) -> f64 {
+        if self.game_border { 0.0 } else { BORDER }
     }
 
     pub fn side_color(&self) -> u32 {
@@ -321,6 +335,13 @@ impl Settings {
             ("window_size".to_owned(), Value::String(self.window.map_or("", WindowSize::name).to_owned())),
         ]);
         map.insert("sides".to_owned(), Value::String(self.sides.clone()));
+        map.insert("orientation".to_owned(), Value::String(self.orientation.clone()));
+        // For the launcher's connecting screen, which lays itself out.
+        map.insert("side_color".to_owned(), Value::Number(f64::from(self.side_color())));
+        map.insert("crop".to_owned(), Value::Number(self.crop()));
+        // Lists slide under a finger; a phone's window has one size.
+        map.insert("touch".to_owned(), Value::Bool(cfg!(target_os = "android")));
+        map.insert("phone".to_owned(), Value::Bool(cfg!(target_os = "android")));
         map.insert("redraws".to_owned(), Value::Bool(damage::flashing()));
         map.insert("stats_level".to_owned(), Value::Number(f64::from(self.stats_level())));
         for (key, level) in self.levels() {
@@ -368,7 +389,7 @@ impl Settings {
         [("master", self.master), ("music", self.music), ("ambience", self.ambience), ("effects", self.effects)]
     }
 
-    fn switches(&self) -> [(&'static str, bool); 13] {
+    fn switches(&self) -> [(&'static str, bool); 14] {
         [
             ("stats", self.stats),
             ("master_mute", self.master_mute),
@@ -383,6 +404,7 @@ impl Settings {
             ("still_dancers", self.still_dancers),
             ("sharp_text", self.sharp_text),
             ("game_border", self.game_border),
+            ("keyboard_always", self.keyboard_always),
         ]
     }
 
@@ -441,6 +463,7 @@ impl Settings {
             ("supersample_filter", Value::Number(n)) if (1.0..=3.0).contains(n) => self.supersample_filter = *n as u8,
             ("motion_hop", Value::Number(n)) => self.motion_hop = n.clamp(0.0, 50.0).round() as u8,
             ("sides", Value::String(name)) if SIDES.iter().any(|(n, _)| n == name) => self.sides = name.clone(),
+            ("orientation", Value::String(name)) if ORIENTATIONS.contains(&name.as_str()) => self.orientation = name.clone(),
             ("quality", Value::String(q)) if ["low", "medium", "high", "best"].contains(&q.as_str()) => self.quality = q.clone(),
             (key, Value::Number(n)) if self.levels().iter().any(|(k, _)| *k == key) => {
                 let level = n.clamp(0.0, 100.0).round() as u8;
@@ -468,6 +491,7 @@ impl Settings {
                 "still_dancers" => self.still_dancers = *on,
                 "sharp_text" => self.sharp_text = *on,
                 "game_border" => self.game_border = *on,
+                "keyboard_always" => self.keyboard_always = *on,
                 key if key.starts_with("opt:") => {
                     let key = &key[4..];
                     if !ruffle_core::inexact::ALL.iter().any(|o| o.key == key) {

@@ -26,14 +26,19 @@
 //! Input goes straight to the movie, so the desktop's pointer and focus are left alone.
 
 use crate::app::UserEvent;
+#[cfg(unix)]
 use std::io::{BufRead, BufReader, Write};
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
 use std::os::unix::net::{UnixListener, UnixStream};
+#[cfg(unix)]
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Duration;
 use winit::event_loop::EventLoopProxy;
 
+#[cfg(unix)]
 pub fn start(proxy: EventLoopProxy<UserEvent>) {
     let Some(path) = std::env::var_os("GLACIER_CONTROL").map(PathBuf::from) else {
         return;
@@ -64,6 +69,7 @@ pub fn ask(proxy: &EventLoopProxy<UserEvent>, line: &str) -> Option<String> {
     Some(answer.recv_timeout(Duration::from_secs(30)).unwrap_or_else(|_| "error: no answer".into()))
 }
 
+#[cfg(unix)]
 fn serve(stream: UnixStream, proxy: &EventLoopProxy<UserEvent>) {
     let Ok(mut out) = stream.try_clone() else { return };
     for line in BufReader::new(stream).lines().map_while(Result::ok) {

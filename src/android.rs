@@ -90,6 +90,20 @@ static ASKED: AtomicBool = AtomicBool::new(false);
 /// A tap this far (window pixels) above or below the field is still on it.
 const NEAR: i32 = 20;
 
+/// The keyboard stays open, also without a text field.
+static ALWAYS: AtomicBool = AtomicBool::new(false);
+
+/// How the screen is held ("sideways", "upright" or "auto") and whether the keyboard stays open.
+pub fn arrange(orientation: &str, keyboard_always: bool) {
+    static LAST: Mutex<Option<(String, bool)>> = Mutex::new(None);
+    let now = Some((orientation.to_owned(), keyboard_always));
+    if std::mem::replace(&mut *LAST.lock().expect("arrange lock"), now.clone()) == now {
+        return;
+    }
+    ALWAYS.store(keyboard_always, Relaxed);
+    call("arrange", "(Ljava/lang/String;Z)V", |env| Ok(vec![JObject::from(env.new_string(orientation)?).into(), keyboard_always.into()]));
+}
+
 pub fn want_keyboard(wanted: bool) {
     WANTED.store(wanted, Relaxed);
     ASKED.store(wanted, Relaxed);
@@ -112,10 +126,12 @@ pub fn tapped(y: f64, scale: f64) {
 /// Opens the keyboard for a field that ends this far down, or closes it.
 fn keyboard(at: Option<i32>) {
     static OPEN: AtomicBool = AtomicBool::new(false);
-    if !OPEN.swap(at.is_some(), Relaxed) && at.is_none() {
+    let always = ALWAYS.load(Relaxed);
+    let at = at.or(always.then_some(0));
+    if !OPEN.swap(at.is_some(), Relaxed) && at.is_none() && !always {
         return;
     }
-    let password = focus_tracker::PASSWORD_FOCUSED.load(Relaxed);
+    let password = WANTED.load(Relaxed) && focus_tracker::PASSWORD_FOCUSED.load(Relaxed);
     call("keyboard", "(ZZI)V", |_| Ok(vec![at.is_some().into(), password.into(), at.unwrap_or(0).into()]));
 }
 

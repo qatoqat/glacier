@@ -49,6 +49,8 @@ package {
                 change(value);
             };
             s.addEventListener(MouseEvent.MOUSE_DOWN, function (e:MouseEvent):void {
+                // Not for the list it is in, which slides under a finger.
+                e.stopPropagation();
                 follow(e);
                 s.stage.addEventListener(MouseEvent.MOUSE_MOVE, follow);
                 s.stage.addEventListener(MouseEvent.MOUSE_UP, release);

@@ -57,6 +57,11 @@ impl App {
             let settings = self.settings.lock().expect("settings lock");
             (settings.stats, settings.stats_more, settings.active.clone())
         };
+        #[cfg(target_os = "android")]
+        {
+            let settings = self.settings.lock().expect("settings lock");
+            crate::android::arrange(&settings.orientation, settings.keyboard_always);
+        }
         self.stats.more = more.then_some(active);
         if self.stats.set_enabled(stats) && !stats {
             self.show_stats("");

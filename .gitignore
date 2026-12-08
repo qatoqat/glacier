@@ -2,3 +2,5 @@
 /launcher/*.abc
 /web/target
 /web/dist
+/release/out
+/target-android

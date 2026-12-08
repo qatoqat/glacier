@@ -35,7 +35,19 @@ fn main() -> anyhow::Result<()> {
         }
         Some("build") => build(here, &dist),
         Some("serve") => serve(&dist),
-        Some(other) => anyhow::bail!("unknown command {other} (build, serve, or none for both)"),
+        // A release's notices (release/build.sh).
+        Some("licenses") => {
+            let mut args = std::env::args().skip(2);
+            let (system, file) = (args.next().context("licenses SYSTEM FILE")?, args.next().context("licenses SYSTEM FILE")?);
+            let (folder, package, target) = match system.as_str() {
+                "linux" => ("..", "glacier", "x86_64-unknown-linux-gnu"),
+                "windows" => ("..", "glacier", "x86_64-pc-windows-gnu"),
+                "android" => ("../android", "glacier-android", "aarch64-linux-android"),
+                other => anyhow::bail!("licenses for {other}?"),
+            };
+            Ok(std::fs::write(file, licenses::text(&here.join(folder), &here.join("../../ruffle"), package, target, "")?)?)
+        }
+        Some(other) => anyhow::bail!("unknown command {other} (build, serve, licenses SYSTEM FILE, or none for the first two)"),
     }
 }
 
@@ -87,7 +99,7 @@ fn build(here: &Path, dist: &Path) -> anyhow::Result<()> {
     let built = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_millis();
     let icon = base64::prelude::BASE64_STANDARD.encode(ICON);
     std::fs::write(dist.join("index.html"), PAGE.replace("{icon}", &icon).replace("{script}", &start).replace("{built}", &built.to_string()))?;
-    std::fs::write(dist.join("licenses.txt"), licenses::text(here)?)?;
+    std::fs::write(dist.join("licenses.txt"), licenses::text(here, &here.join("../../ruffle"), "glacier-page", "wasm32-unknown-unknown", "")?)?;
 
     let mut total = 0;
     for file in std::fs::read_dir(dist)? {

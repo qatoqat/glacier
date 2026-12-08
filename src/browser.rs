@@ -46,6 +46,11 @@ pub fn open(url: &str, token: Option<String>) -> std::io::Result<()> {
         crate::android::open_link(url);
         return Ok(());
     }
+    #[cfg(windows)]
+    if cfg!(windows) {
+        // Not a shell, which would read characters of the address as commands.
+        return command("rundll32", token).arg("url.dll,FileProtocolHandler").arg(url).spawn().map(drop);
+    }
     let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
     command(opener, token).arg(url).spawn().map(drop)
 }

@@ -10,6 +10,10 @@ pub fn install() {
     }
     let Some(data) = dirs::data_dir() else { return };
     let Ok(exe) = std::env::current_exe() else { return };
+    // A package brings its own.
+    if exe.starts_with("/usr") {
+        return;
+    }
     let icon = data.join("icons/hicolor/64x64/apps/glacier.png");
     let entry = format!(
         "[Desktop Entry]\nType=Application\nName=Glacier\nComment=Club Penguin private-server client\n\

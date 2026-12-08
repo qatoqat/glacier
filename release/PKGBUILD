@@ -1,0 +1,17 @@
+# Packs the files release/build.sh built.
+pkgname=glacier-client
+pkgver=$VERSION
+pkgrel=1
+pkgdesc='Club Penguin private-server client (unofficial)'
+arch=(x86_64)
+url='https://github.com/qatoqat/glacier'
+license=('MIT OR Apache-2.0')
+depends=(glibc gcc-libs openssl alsa-lib)
+optdepends=('vulkan-driver: drawing' 'libsecret: encrypted saved logins')
+options=(!strip !debug)
+source=("glacier-$pkgver-linux-files.tar.gz")
+
+package() {
+  cp -a "$srcdir/usr" "$pkgdir/"
+  install -D -m 644 "$pkgdir/usr/share/doc/glacier/copyright" "$pkgdir/usr/share/licenses/$pkgname/LICENSES"
+}

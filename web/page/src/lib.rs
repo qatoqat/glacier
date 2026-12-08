@@ -643,6 +643,8 @@ impl Glacier {
         let mut value = self.settings.borrow().to_value();
         if let Value::Object(map) = &mut value {
             map.insert("web".to_owned(), Value::Bool(true));
+            let coarse = web_sys::window().and_then(|w| w.match_media("(pointer: coarse)").ok()?).is_some_and(|m| m.matches());
+            map.insert("touch".to_owned(), Value::Bool(coarse));
             map.insert("active".to_owned(), Value::String(self.active.get().to_owned()));
             map.insert("built".to_owned(), Value::String(built().unwrap_or_default()));
             let size = if is_fullscreen() { "fullscreen" } else { self.size.get() };

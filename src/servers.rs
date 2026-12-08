@@ -18,9 +18,7 @@ fn config_path() -> PathBuf {
 fn defaults() -> Vec<Server> {
     let web = Some("https://newcp.net/play/".to_owned());
     let newcp = Server { name: "New Club Penguin".into(), web, ..Default::default() };
-    // The local one runs on a computer.
-    let local = (!cfg!(target_os = "android")).then(server::local_wand);
-    local.into_iter().chain([server::cpzero(), newcp]).collect()
+    vec![server::cpzero(), newcp]
 }
 
 pub fn load() -> Vec<Server> {

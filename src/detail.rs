@@ -20,7 +20,7 @@ pub struct Detail<'a> {
 impl Detail<'_> {
     pub fn lines(&self) -> String {
         let [whole, part, none, share, _] = std::array::from_fn(|i| self.redraws[i].saturating_sub(self.before[i]) as f64 / self.seconds);
-        let gpu = self.gpu.map_or("GPU not known here".to_owned(), |gpu| format!("GPU {gpu:.0}%"));
+        let gpu = self.gpu.map_or("GPU % unknown".to_owned(), |gpu| format!("GPU {gpu:.0}%"));
         // `share` is in thousandths of the frame, of all parts together.
         let area = if part > 0.0 { share / part / 10.0 } else { 0.0 };
         let (width, height) = self.size;
