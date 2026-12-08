@@ -41,6 +41,9 @@ pub struct Pane {
     modifiers: Modifiers,
     /// The finger that plays the mouse.
     finger: Option<u64>,
+    /// All fingers on the screen, and whether two of them zoom: until all are up none is the mouse.
+    fingers: Vec<(u64, PhysicalPosition<f64>)>,
+    pinching: bool,
     last_tick: Instant,
     /// When the movie's next frame is due (as of the last `tick`).
     pub next_frame: Instant,
@@ -79,6 +82,8 @@ impl Pane {
             hover_interval: HOVER_INTERVAL,
             modifiers: Modifiers::default(),
             finger: None,
+            fingers: Vec::new(),
+            pinching: false,
             last_tick: Instant::now(),
             next_frame: Instant::now(),
             last_move: Instant::now(),
@@ -318,8 +323,49 @@ impl Pane {
         None
     }
 
+    /// Two fingers zoom and move the movie. Returns whether the touch was for that.
+    fn pinch(&mut self, touch: Touch) -> bool {
+        let before = self.fingers.clone();
+        match touch.phase {
+            TouchPhase::Started => {
+                self.fingers.retain(|(id, _)| *id != touch.id);
+                self.fingers.push((touch.id, touch.location));
+            }
+            TouchPhase::Moved => {
+                if let Some((_, at)) = self.fingers.iter_mut().find(|(id, _)| *id == touch.id) {
+                    *at = touch.location;
+                }
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => self.fingers.retain(|(id, _)| *id != touch.id),
+        }
+        if !self.pinching && self.fingers.len() < 2 {
+            return false;
+        }
+        if !std::mem::replace(&mut self.pinching, !self.fingers.is_empty()) && self.finger.take().is_some() {
+            // The first finger was no click: its button goes up far from what it went down on.
+            let (x, y) = (-10_000.0, -10_000.0);
+            self.point(x, y);
+            self.send(PlayerEvent::MouseUp { x, y, button: RuffleButton::Left });
+        }
+        if touch.phase == TouchPhase::Moved
+            && let ([(_, a), (_, b), ..], [(_, c), (_, d), ..]) = (&before[..], &self.fingers[..])
+        {
+            let apart = |a: &PhysicalPosition<f64>, b: &PhysicalPosition<f64>| (a.x - b.x).hypot(a.y - b.y).max(1.0);
+            let middle = |a: &PhysicalPosition<f64>, b: &PhysicalPosition<f64>| self.to_viewport((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+            let (factor, from, to) = (apart(c, d) / apart(a, b), middle(a, b), middle(c, d));
+            if let Some(mut player) = self.player() {
+                player.pinch_stage(factor, from, to);
+            }
+            self.window.request_redraw();
+        }
+        true
+    }
+
     /// The first finger down is the mouse with its left button held.
     fn touch(&mut self, touch: Touch) {
+        if self.pinch(touch) {
+            return;
+        }
         match (touch.phase, self.finger) {
             (TouchPhase::Started, None) => self.finger = Some(touch.id),
             (TouchPhase::Started, _) => return,

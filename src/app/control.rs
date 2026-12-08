@@ -10,6 +10,8 @@ use ruffle_core::events::{
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 use winit::event::{ElementState, MouseButton as WinitButton, WindowEvent};
+#[cfg(feature = "devtools")]
+use winit::event::{DeviceId, Touch, TouchPhase};
 
 impl App {
     /// Shows the padlock as the input lock stands (hidden without the control socket).
@@ -96,6 +98,18 @@ impl App {
             ("up", Some((x, y))) => {
                 main.point(x, y);
                 main.send(PlayerEvent::MouseUp { x, y, button });
+                ok()
+            }
+            // touch X Y FINGER down|move|up
+            #[cfg(feature = "devtools")]
+            ("touch", Some((x, y))) => {
+                let phase = match rest.rsplit(' ').next() {
+                    Some("down") => TouchPhase::Started,
+                    Some("move") => TouchPhase::Moved,
+                    _ => TouchPhase::Ended,
+                };
+                let id = numbers.get(2).map_or(0, |id| *id as u64);
+                main.input(WindowEvent::Touch(Touch { device_id: DeviceId::dummy(), phase, location: (x, y).into(), force: None, id }));
                 ok()
             }
             ("wheel", _) if !numbers.is_empty() => {

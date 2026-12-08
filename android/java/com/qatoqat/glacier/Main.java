@@ -149,10 +149,16 @@ public class Main extends NativeActivity {
         getWindow().setAttributes(window);
         getWindow().setDecorFitsSystemWindows(false);
         super.onCreate(state);
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, Main::back);
-        }
-        field = new EditText(this);
+        listenForBack();
+        field = new EditText(this) {
+            @Override
+            public boolean onKeyPreIme(int key, android.view.KeyEvent event) {
+                // Android 12; later ones have listenForBack.
+                if (key != android.view.KeyEvent.KEYCODE_BACK || !always || android.os.Build.VERSION.SDK_INT >= 33) return super.onKeyPreIme(key, event);
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP) back();
+                return true;
+            }
+        };
         field.setAlpha(0);
         field.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -178,6 +184,19 @@ public class Main extends NativeActivity {
             lift();
             return view.onApplyWindowInsets(insets);
         });
+    }
+
+    /** What listenForBack registered (an OnBackInvokedCallback, which Android 12 doesn't have). */
+    private Object backListener;
+
+    /** The Back button closes the keyboard first, but not one that stays open. */
+    private void listenForBack() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        android.window.OnBackInvokedDispatcher buttons = getOnBackInvokedDispatcher();
+        if (backListener != null) buttons.unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backListener);
+        android.window.OnBackInvokedCallback listener = Main::back;
+        buttons.registerOnBackInvokedCallback(always ? android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY : android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, listener);
+        backListener = listener;
     }
 
     @Override
@@ -261,6 +280,7 @@ public class Main extends NativeActivity {
                 : orientation.equals("auto") ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
                 : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
             always = keyboardAlways;
+            listenForBack();
             keyboard(keyboardAlways, false, 0);
             lift();
         });

@@ -638,7 +638,13 @@ impl ApplicationHandler<UserEvent> for App {
                 _ => {}
             },
             #[cfg(target_os = "android")]
-            UserEvent::Back => self.hotkey(Hotkey::Menu),
+            UserEvent::Back => {
+                // All of the movie shows again: the menu is in its middle.
+                if let Some(mut player) = self.main.as_ref().and_then(|main| main.player()) {
+                    player.pinch_stage(0.0, (0.0, 0.0), (0.0, 0.0));
+                }
+                self.hotkey(Hotkey::Menu);
+            }
             #[cfg(target_os = "android")]
             UserEvent::Typed(back, text) => {
                 if let Some(main) = &mut self.main {
