@@ -39,6 +39,7 @@ mod settings;
 mod small_alloc;
 mod stats;
 mod surface;
+mod update;
 mod websocket;
 
 use tracing_subscriber::EnvFilter;

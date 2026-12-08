@@ -81,6 +81,7 @@ package {
                 }
                 row(rows, g++, "Side color", segments([["blue", "Blue"], ["navy", "Navy"], ["grey", "Grey"], ["black", "Black"]], s.sides, 66, "sides"));
                 row(rows, g++, "Border and corners", segments([[true, "Show"], [false, "Hide"]], s.game_border, 74, "game_border"));
+                if (s.release) row(rows, g++, "Look for updates at start", segments(ON_OFF, s.check_updates, 74, "check_updates"));
                 if (!s.phone) note(rows, g++, "Small is 712 x 450 (0.75x), Normal 950 x 600, Large 1425 x 900 (1.5x). "
                     + (web ? "Fill is the browser's window, Full the whole screen (F11, Esc goes back)." : "Full is the whole screen (also F11)."));
                 heading(rows, g++, "Skip parts of the game (applies on next server load)");

@@ -64,6 +64,8 @@ pub struct Settings {
     pub sides: String,
     /// The client's own border with its round corners; without, the game is a little larger.
     pub game_border: bool,
+    /// Downloaded releases: look for a newer one at the start (see `update.rs`).
+    pub check_updates: bool,
     /// Phones: how the screen is held (see `ORIENTATIONS`), and whether the keyboard stays open.
     pub orientation: String,
     pub keyboard_always: bool,
@@ -170,6 +172,7 @@ impl Default for Settings {
             still_dancers: false,
             sides: "blue".into(),
             game_border: true,
+            check_updates: true,
             orientation: "sideways".into(),
             keyboard_always: false,
             snowball: 1,
@@ -342,6 +345,7 @@ impl Settings {
         // Lists slide under a finger; a phone's window has one size.
         map.insert("touch".to_owned(), Value::Bool(cfg!(target_os = "android")));
         map.insert("phone".to_owned(), Value::Bool(cfg!(target_os = "android")));
+        map.insert("release".to_owned(), Value::Bool(crate::update::is_release()));
         map.insert("redraws".to_owned(), Value::Bool(damage::flashing()));
         map.insert("stats_level".to_owned(), Value::Number(f64::from(self.stats_level())));
         for (key, level) in self.levels() {
@@ -389,7 +393,7 @@ impl Settings {
         [("master", self.master), ("music", self.music), ("ambience", self.ambience), ("effects", self.effects)]
     }
 
-    fn switches(&self) -> [(&'static str, bool); 14] {
+    fn switches(&self) -> [(&'static str, bool); 15] {
         [
             ("stats", self.stats),
             ("master_mute", self.master_mute),
@@ -404,6 +408,7 @@ impl Settings {
             ("still_dancers", self.still_dancers),
             ("sharp_text", self.sharp_text),
             ("game_border", self.game_border),
+            ("check_updates", self.check_updates),
             ("keyboard_always", self.keyboard_always),
         ]
     }
@@ -491,6 +496,7 @@ impl Settings {
                 "still_dancers" => self.still_dancers = *on,
                 "sharp_text" => self.sharp_text = *on,
                 "game_border" => self.game_border = *on,
+                "check_updates" => self.check_updates = *on,
                 "keyboard_always" => self.keyboard_always = *on,
                 key if key.starts_with("opt:") => {
                     let key = &key[4..];

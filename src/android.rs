@@ -157,6 +157,11 @@ fn keyboard(at: Option<i32>) {
     call("keyboard", "(ZZI)V", |_| Ok(vec![at.is_some().into(), password.into(), at.unwrap_or(0).into()]));
 }
 
+/// Hands the downloaded update to Android's installer.
+pub fn install_update() {
+    call("installUpdate", "()V", |_| Ok(Vec::new()));
+}
+
 pub fn open_link(url: &str) {
     call("openLink", "(Ljava/lang/String;)V", |env| Ok(vec![JObject::from(env.new_string(url)?).into()]));
 }

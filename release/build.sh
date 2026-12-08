@@ -17,7 +17,7 @@ run() {
   podman run --rm --security-opt label=disable --cpus="${CORES:-3}" \
     -v "$(rustc --print sysroot)":/rust:ro -v "${CARGO_HOME:-$HOME/.cargo}/registry":/cargo/registry:O -v "${CARGO_HOME:-$HOME/.cargo}/git":/cargo/git:O \
     -v "$here":/src/glacier:ro -v "$ruffle":/src/ruffle:ro -v "$tools":/android:ro -v "$out":/out -v glacier-target:/target \
-    -e HOME=/tmp -e CARGO_HOME=/cargo -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_JOBS="${CORES:-3}" -e VERSION="$version" \
+    -e HOME=/tmp -e CARGO_HOME=/cargo -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_JOBS="${CORES:-3}" -e VERSION="$version" -e GLACIER_RELEASE=1 \
     -e CARGO_PROFILE_RELEASE_DEBUG=0 -e CARGO_PROFILE_RELEASE_STRIP=symbols \
     -e PATH=/rust/bin:/usr/bin:/bin -w /src/glacier glacier-build nice sh -euc "$1"
 }

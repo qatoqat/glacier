@@ -111,6 +111,7 @@ impl ExternalInterfaceProvider for Bridge {
             },
             ("isRuffle", _) => Value::Bool(true),
             ("glacier_menu", Some(Value::String(choice))) => self.send(UserEvent::Menu(choice.clone())),
+            ("glacier_update", _) => self.send(UserEvent::InstallUpdate),
             ("glacier_lock_toggle", _) => self.send(UserEvent::LockToggle),
             ("glacier_lock_area", _) => {
                 let n = |i: usize| match args.get(i) {

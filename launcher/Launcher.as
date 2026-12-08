@@ -39,6 +39,8 @@ package {
         private var form:AddServerForm;
         private var footer:TextField;
         private var status:TextField;
+        // Offers a newer glacier, at the top right.
+        private var update:Sprite;
         // Set by the first pick; the host then loads the server and later picks are ignored.
         private var busy:Boolean = false;
         // Per server row: its name label, moved right when the server's icon shows, and the icon.
@@ -54,6 +56,7 @@ package {
                 ExternalInterface.addCallback("glacier_ping", showPing);
                 ExternalInterface.addCallback("glacier_say", function (message:String):void { status.text = message; });
                 ExternalInterface.addCallback("glacier_servers", build);
+                ExternalInterface.addCallback("glacier_update", showUpdate);
             }
             build(loaderInfo.parameters);
         }
@@ -93,9 +96,38 @@ package {
             if (!ExternalInterface.available) {
                 status.text = "This player has no host bridge, so servers can't be opened.";
             }
+            update = new Sprite();
+            addChild(update);
+            showUpdate(params.update || "", false);
             // A browser's host gives back what it couldn't take; its other errors are about a saved server.
             if (params.typed) form.load(-1, params.typed_name, params.typed, params.typed_sockets, true);
             show(params.error && (!web || params.typed) ? form : list);
+        }
+
+        // `working`: it is being installed, and no server can be picked.
+        private function showUpdate(label:String, working:Boolean):void {
+            // A server is loading: its cover is up.
+            if (busy && !update.numChildren) return;
+            while (update.numChildren > 0) update.removeChildAt(0);
+            busy = working;
+            if (!label) return;
+            var button:Sprite = new Sprite();
+            button.graphics.lineStyle(4, 0x34B4F8);
+            button.graphics.beginFill(working ? 0x00529B : 0x0280CD);
+            button.graphics.drawRoundRect(0, 0, 200, 44, 44, 44);
+            button.graphics.endFill();
+            button.addChild(text(label, 19, 0xFFFFFF, 0, 8, 200, "center"));
+            button.x = W - 200 - 26;
+            button.y = 26;
+            button.mouseChildren = false;
+            button.buttonMode = !working;
+            button.addEventListener(MouseEvent.CLICK, function (e:MouseEvent):void {
+                if (busy) return;
+                status.text = "";
+                showUpdate("Updating…", true);
+                call("glacier_update", true);
+            });
+            update.addChild(button);
         }
 
         private function show(view:Sprite):void {

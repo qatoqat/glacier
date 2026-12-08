@@ -310,6 +310,21 @@ public class Main extends NativeActivity {
         });
     }
 
+    /** Called by the game: has the system's installer ask about the downloaded update. */
+    void installUpdate() {
+        runOnUiThread(() -> {
+            android.content.Intent install = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+            install.setDataAndType(android.net.Uri.parse("content://" + getPackageName() + ".update/glacier.apk"), Update.TYPE);
+            // A task of its own stays when this app is replaced, and offers to open the new one.
+            install.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(install);
+            } catch (android.content.ActivityNotFoundException e) {
+                android.widget.Toast.makeText(this, "No installer for apps", android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
     /** Called by the game: shows the server's page until its sign-in check is solved or closed. */
     void signIn(String url, String script) {
         runOnUiThread(() -> {

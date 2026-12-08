@@ -69,6 +69,13 @@ pub enum UserEvent {
     /// See `android::Java_com_qatoqat_glacier_Main_tour`.
     #[cfg(all(target_os = "android", feature = "tour"))]
     Tour(String),
+    /// There is a newer release.
+    Update(crate::update::Update),
+    /// The launcher's update button was clicked.
+    InstallUpdate,
+    /// How far the update is.
+    Updating(String),
+    Updated(Result<(), String>),
     /// The phone's Back button.
     #[cfg(target_os = "android")]
     Back,
@@ -111,6 +118,9 @@ pub struct App {
     quit: bool,
     /// Pages waiting for the desktop's activation token, oldest first.
     opening: std::collections::VecDeque<Page>,
+    /// The newer release there is, and whether it is being installed.
+    update: Option<crate::update::Update>,
+    updating: bool,
     /// The server whose client is playing, to reload it.
     current: Option<Server>,
     /// The connection attempt being prefetched; further connects are ignored until it ends.
@@ -151,6 +161,8 @@ impl App {
             pinging: None,
             quit: false,
             opening: Default::default(),
+            update: None,
+            updating: false,
             current: None,
             pending: None,
             attempts: 0,
@@ -209,6 +221,9 @@ impl App {
         if let Some((kind, text)) = message {
             flashvars.push((kind.to_owned(), text));
         }
+        if let Some(update) = &self.update {
+            flashvars.push(("update".to_owned(), self.update_label(update)));
+        }
         // For UI work: GLACIER_SWF=<file> opens that SWF in place of the launcher.
         let url = std::env::var_os("GLACIER_SWF")
             .and_then(|path| Url::from_file_path(std::path::absolute(path).ok()?).ok())
@@ -217,6 +232,43 @@ impl App {
         self.play(movie, None, "Glacier");
         self.on_launcher = true;
         self.set_icon(None);
+    }
+
+    fn update_label(&self, update: &crate::update::Update) -> String {
+        if self.updating { "Updating…".to_owned() } else { format!("Update to {}", update.version) }
+    }
+
+    /// `busy`: the launcher takes no clicks meanwhile.
+    fn show_update(&self, label: String, busy: bool) {
+        if self.on_launcher && self.pending.is_none() {
+            self.game_call("glacier_update", vec![Value::String(label), Value::Bool(busy)]);
+        }
+    }
+
+    fn updated(&mut self, result: Result<(), String>) {
+        self.updating = false;
+        let Some(update) = self.update.clone() else { return };
+        match result {
+            // On Android its installer goes on from here, or the player says no there.
+            Ok(()) if cfg!(target_os = "android") => self.show_update(self.update_label(&update), false),
+            Ok(()) => {
+                tracing::info!("Updated to {}", update.version);
+                self.update = None;
+                // Not out of a game: the next start is the new version.
+                if self.on_launcher && self.pending.is_none() && crate::update::restart() {
+                    self.quit = true;
+                } else {
+                    self.show_update(String::new(), false);
+                }
+            }
+            Err(e) => {
+                tracing::warn!("Update failed: {e}");
+                self.show_update(self.update_label(&update), false);
+                if self.on_launcher {
+                    self.game_call("glacier_say", vec![Value::String(format!("Update failed: {e}"))]);
+                }
+            }
+        }
     }
 
     fn connect(&mut self, server: Server) {
@@ -459,6 +511,10 @@ impl ApplicationHandler<UserEvent> for App {
         self.apply_settings();
         self.descriptors = Some(descriptors);
         crate::icons::fetch_missing(&self.servers, self.proxy.clone());
+        crate::update::clean_up();
+        if self.settings.lock().expect("settings lock").check_updates {
+            crate::update::check(self.proxy.clone());
+        }
         self.launcher(None);
     }
 
@@ -501,6 +557,10 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::Ping(..) => {}
             UserEvent::PingReady if self.on_launcher => {
                 self.pinging = Some(crate::ping::start(&self.servers, self.proxy.clone()));
+                // Found while the launcher was loading.
+                if let Some(update) = &self.update {
+                    self.show_update(self.update_label(update), false);
+                }
             }
             UserEvent::PingReady => {}
             UserEvent::CaptchaNeeded(url) => {
@@ -541,6 +601,19 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::PanelReady => {
                 self.game_calls(self.friends.panel_ready());
             }
+            UserEvent::Update(update) => {
+                let label = self.update_label(&update);
+                self.update = Some(update);
+                self.show_update(label, false);
+            }
+            UserEvent::InstallUpdate => {
+                if let Some(update) = self.update.clone().filter(|_| !self.updating) {
+                    self.updating = true;
+                    crate::update::install(update, self.proxy.clone());
+                }
+            }
+            UserEvent::Updating(label) => self.show_update(label, true),
+            UserEvent::Updated(result) => self.updated(result),
             UserEvent::SettingsChanged => self.apply_settings(),
             UserEvent::Control(line, reply) => self.control(&line, reply),
             UserEvent::UiReady => {
