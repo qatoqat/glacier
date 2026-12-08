@@ -116,6 +116,16 @@ public class Main extends NativeActivity {
     private boolean password;
     /** How much of the screen the keyboard covers while open. */
     private int covered;
+    /** The window ends where the keyboard was measured to begin. */
+    private boolean above;
+    /** Once the keyboard is all there: what it still covers then is added to what was measured. */
+    private final Runnable settle = () -> {
+        WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
+        int over = insets == null ? 0 : insets.getInsets(WindowInsets.Type.ime()).bottom;
+        if (covered == 0 || !above || over == 0) return;
+        covered += over;
+        lift();
+    };
 
     @Override
     protected void onCreate(Bundle state) {
@@ -160,7 +170,11 @@ public class Main extends NativeActivity {
             int over = insets.getInsets(WindowInsets.Type.ime()).bottom;
             // Measured once, before the window moves: moved up, the keyboard covers less of it.
             if (!insets.isVisible(WindowInsets.Type.ime())) covered = 0;
-            else if (covered == 0) covered = over;
+            else if (covered == 0) {
+                covered = over;
+                view.removeCallbacks(settle);
+                view.postDelayed(settle, 500);
+            }
             lift();
             return view.onApplyWindowInsets(insets);
         });
@@ -222,11 +236,13 @@ public class Main extends NativeActivity {
         // A keyboard that stays open leaves the game the rest of the screen instead.
         int y = top - (covered == 0 || always ? 0 : Math.max(0, Math.min(below, covered - 1)));
         int tall = height - top - (always ? covered : 0);
+        above = covered > 0 && always;
         int game = (int) Math.ceil((width - 2 * sides) / SHAPE);
         if (covered > 0 && height - top - covered >= game) {
             // Upright there is room for all of it: in the middle of what the keyboard leaves.
             y = top;
             tall = height - top - covered;
+            above = true;
         }
         WindowManager.LayoutParams window = getWindow().getAttributes();
         if (window.x != sides || window.y != y || window.width != width - 2 * sides || window.height != tall) {
