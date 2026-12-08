@@ -138,7 +138,10 @@ public class Main extends NativeActivity {
             bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             bars.hide(WindowInsets.Type.systemBars());
         }
-        if (focused && always) keyboard(true, password, 0);
+        // Refused until the system has taken note of the focus.
+        if (focused && field != null) field.postDelayed(() -> {
+            if (always && hasWindowFocus()) keyboard(true, password, 0);
+        }, 400);
     }
 
     private void changed(String text) {
