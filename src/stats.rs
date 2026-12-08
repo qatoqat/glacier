@@ -1,29 +1,55 @@
 //! F3 stats: frames drawn per second, process CPU and resident memory, measured about once a
-//! second; the app shows them in glacier's in-game UI or, without one, over the frame.
+//! second, and more with `detail`; the app shows them in glacier's in-game UI or, without one, over the frame.
 
+use crate::detail::Detail;
+use ruffle_render_wgpu::damage;
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 pub struct Stats {
     pub enabled: bool,
+    /// With the second level (see `detail`): what draws.
+    pub more: Option<String>,
     /// The latest lines, for the control socket's `stats`.
     pub last: String,
     frames: u32,
     since: Instant,
     /// The whole process's and the main thread's (Ruffle's) CPU time so far.
     cpu_ticks: Option<(u64, u64)>,
+    /// The last frame, and the longest time between two since the last lines.
+    last_frame: Instant,
+    longest: Duration,
+    redraws: [u64; 5],
+    /// How long the graphics card has worked for this process so far (ns).
+    gpu: Option<u64>,
 }
 
 impl Stats {
     pub fn new() -> Self {
-        Self { enabled: false, last: String::new(), frames: 0, since: Instant::now(), cpu_ticks: cpu_ticks() }
+        let now = Instant::now();
+        Self {
+            enabled: false,
+            more: None,
+            last: String::new(),
+            frames: 0,
+            since: now,
+            cpu_ticks: cpu_ticks(),
+            last_frame: now,
+            longest: Duration::ZERO,
+            redraws: damage::stats(),
+            gpu: None,
+        }
     }
 
     pub fn frame(&mut self) {
         self.frames += 1;
+        let before = std::mem::replace(&mut self.last_frame, Instant::now());
+        self.longest = self.longest.max(self.last_frame - before);
     }
 
-    /// Fresh lines about once a second while enabled.
-    pub fn update(&mut self) -> Option<String> {
+    /// Fresh lines about once a second while enabled. `drawn` is the size of what the movie is drawn
+    /// into, and how much larger than the window that is.
+    pub fn update(&mut self, drawn: impl FnOnce() -> ((u32, u32), f64)) -> Option<String> {
         let elapsed = self.since.elapsed();
         if !self.enabled || elapsed < Duration::from_secs(1) {
             return None;
@@ -45,6 +71,19 @@ impl Stats {
         self.cpu_ticks = ticks;
         let parts: Vec<String> = [Some(format!("{fps:.0} fps")), cpu, memory].into_iter().flatten().collect();
         self.last = parts.join("\n");
+        let (redraws, longest) = (damage::stats(), std::mem::take(&mut self.longest));
+        let before = std::mem::replace(&mut self.redraws, redraws);
+        // Only looked for when shown: it reads a file for each open one.
+        let gpu = self.more.as_ref().and_then(|_| gpu_time());
+        let gpu_before = std::mem::replace(&mut self.gpu, gpu);
+        if let Some(renderer) = &self.more {
+            let seconds = elapsed.as_secs_f64();
+            let (size, scale) = drawn();
+            let gpu = gpu.zip(gpu_before).map(|(now, before)| now.saturating_sub(before) as f64 / 1e7 / seconds);
+            let detail = Detail { seconds, redraws, before, gpu, longest: longest.as_secs_f64() * 1000.0, size, scale, renderer };
+            self.last += "\n";
+            self.last += &detail.lines();
+        }
         Some(self.last.clone())
     }
 
@@ -59,6 +98,21 @@ impl Stats {
         self.cpu_ticks = cpu_ticks();
         true
     }
+}
+
+/// The graphics card's time for this process (ns), from the drivers that tell (amdgpu, i915, xe).
+fn gpu_time() -> Option<u64> {
+    let mut clients = BTreeMap::new();
+    for file in std::fs::read_dir("/proc/self/fdinfo").ok()?.flatten() {
+        let Ok(info) = std::fs::read_to_string(file.path()) else { continue };
+        let value = |name: &str| info.lines().find_map(|line| line.strip_prefix(name)?.split_whitespace().next()?.parse::<u64>().ok());
+        let time = value("drm-engine-gfx:").or(value("drm-engine-render:"));
+        // Several files of one client tell the same.
+        if let (Some(client), Some(time)) = (value("drm-client-id:"), time) {
+            clients.insert(client, time);
+        }
+    }
+    (!clients.is_empty()).then(|| clients.values().sum())
 }
 
 /// User + system CPU time of the whole process and of the main thread (the caller), in clock

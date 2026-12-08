@@ -3,7 +3,7 @@
 //! (made owner-only). One command per line, one reply line each ("ok …" or "error: …"):
 //!
 //! - `move X Y`, `click X Y [right]`, `down X Y`, `up X Y` (window pixels), `wheel LINES`
-//! - `key NAME`: F2 F3 F11 F12 (glacier's hotkeys), Enter Tab Escape Backspace Delete Space
+//! - `key NAME`: F2 F3 F4 F11 F12 (glacier's hotkeys), Enter Tab Escape Backspace Delete Space
 //!   Left Right Up Down, ctrl+a ctrl+c ctrl+v ctrl+x
 //! - `type TEXT`: the text as typed characters
 //! - `shot FILE.png`: the next frame drawn, from glacier's own renderer

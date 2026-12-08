@@ -377,6 +377,7 @@ impl App {
                 main.window.set_fullscreen(next);
             }
             Hotkey::Stats => self.toggle_stats(),
+            Hotkey::Redraws => ruffle_render_wgpu::damage::toggle_flashes(),
             #[cfg(feature = "devtools")]
             Hotkey::Marks => {
                 // Marks on screen, and every draw recorded: saved to snowballs.txt in the cache
@@ -586,7 +587,8 @@ impl ApplicationHandler<UserEvent> for App {
                 next = next.map(|n| n.max(pane.next_frame.min(background_due)));
             }
         }
-        if let Some(lines) = self.stats.update() {
+        let drawn = || self.main.as_ref().map_or(((0, 0), 1.0), |main| main.drawn_size());
+        if let Some(lines) = self.stats.update(drawn) {
             self.show_stats(&lines);
         }
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));

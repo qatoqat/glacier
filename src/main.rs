@@ -5,6 +5,7 @@ mod control;
 mod crash;
 #[cfg(target_os = "linux")]
 mod desktop;
+mod detail;
 mod external;
 mod fonts;
 mod icons;

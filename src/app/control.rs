@@ -365,6 +365,7 @@ impl App {
         let hotkey = match name {
             "F2" => Some(Hotkey::Menu),
             "F3" => Some(Hotkey::Stats),
+            "F4" => Some(Hotkey::Redraws),
             #[cfg(feature = "devtools")]
             "F9" => Some(Hotkey::Marks),
             "F11" => Some(Hotkey::Fullscreen),

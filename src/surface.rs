@@ -259,6 +259,7 @@ impl RenderTarget for SharedTarget {
     /// recording waits for it or the window asked to be drawn.
     fn may_skip_present(&mut self) -> bool {
         !self.show_next.swap(false, Ordering::Relaxed)
+            && ruffle_render_wgpu::damage::flashes().is_empty()
             && self.capture.lock().expect("capture lock").is_none()
             && self.recording.lock().expect("recording lock").is_none()
     }

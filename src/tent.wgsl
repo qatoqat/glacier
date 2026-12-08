@@ -72,3 +72,14 @@ fn tent(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let total = (x.w[0] + x.w[1] + x.w[2]) * (y.w[0] + y.w[1] + y.w[2]);
     return clamp(sum / total, vec4<f32>(0.0), vec4<f32>(1.0));
 }
+
+// Over a part just redrawn (F4): green, or red for the whole frame.
+@fragment
+fn redrawn() -> @location(0) vec4<f32> {
+    return vec4<f32>(0.0, 0.12, 0.0, 0.12);
+}
+
+@fragment
+fn redrawn_whole() -> @location(0) vec4<f32> {
+    return vec4<f32>(0.12, 0.0, 0.0, 0.12);
+}

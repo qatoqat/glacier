@@ -18,6 +18,8 @@ use winit::window::Window;
 pub enum Hotkey {
     Fullscreen,
     Stats,
+    /// Shows what is redrawn.
+    Redraws,
     Settings,
     Menu,
     Launcher,
@@ -199,6 +201,12 @@ impl Pane {
         }
     }
 
+    /// The size of what the movie is drawn into, and how much larger than the window that is.
+    pub fn drawn_size(&self) -> ((u32, u32), f64) {
+        let (window, ss) = (self.window.inner_size(), self.surface.supersample());
+        (ss.frame_size(window.width, window.height), ss.scale)
+    }
+
     /// How movies are supersampled (see `crate::lanczos`).
     pub fn set_supersample(&mut self, ss: crate::lanczos::Supersample) {
         if self.surface.supersample() != ss {
@@ -312,6 +320,7 @@ impl Pane {
             match event.logical_key.as_ref() {
                 Key::Named(NamedKey::F11) => return Some(Hotkey::Fullscreen),
                 Key::Named(NamedKey::F3) => return Some(Hotkey::Stats),
+                Key::Named(NamedKey::F4) => return Some(Hotkey::Redraws),
                 #[cfg(feature = "devtools")]
                 Key::Named(NamedKey::F9) => return Some(Hotkey::Marks),
                 Key::Named(NamedKey::F12) => return Some(Hotkey::Settings),

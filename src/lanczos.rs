@@ -49,6 +49,8 @@ pub struct Lanczos {
     mid: wgpu::TextureView,
     /// With the tent filter, its single pass instead (`tent.wgsl`).
     tent: Option<Tent>,
+    /// What draws over redrawn parts and over a wholly redrawn frame (F4), made when first shown.
+    redrawn: std::cell::OnceCell<[wgpu::RenderPipeline; 2]>,
 }
 
 #[derive(Debug)]
@@ -241,6 +243,7 @@ impl Lanczos {
         });
         let s = sized(device, format, width, height, ss, &layout, tent.as_ref().map(|(_, l, s)| (l, s)));
         Self {
+            redrawn: Default::default(),
             passes: tent.is_none().then(|| [pipeline("across", MID_FORMAT), pipeline("down", format)]),
             tent: tent.zip(s.tent_group).map(|((pipeline, layout, sampler), group)| Tent { pipeline, layout, sampler, group }),
             format,
@@ -272,6 +275,59 @@ impl Lanczos {
         true
     }
 
+    /// Draws over the parts of `window` redrawn lately, while that is switched on (F4).
+    fn show_redrawn(&self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder, window: &wgpu::TextureView) {
+        let flashes = ruffle_render_wgpu::damage::flashes();
+        if flashes.is_empty() {
+            return;
+        }
+        let pipelines = self.redrawn.get_or_init(|| {
+            let shader = device.create_shader_module(wgpu::include_wgsl!("tent.wgsl"));
+            ["redrawn", "redrawn_whole"].map(|entry| {
+                device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some(entry),
+                    layout: None,
+                    vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some(entry),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: self.format,
+                            blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                    }),
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            })
+        });
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: window,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store },
+            })],
+            ..Default::default()
+        });
+        let (width, height) = (window.texture().width(), window.texture().height());
+        let down = |n: u32, most: u32| ((f64::from(n) / self.ss.scale) as u32).min(most);
+        for ([x, y, w, h], whole) in flashes {
+            let (left, top) = (down(x, width), down(y, height));
+            let (right, bottom) = (down(x + w, width), down(y + h, height));
+            if left < right && top < bottom {
+                pass.set_pipeline(&pipelines[usize::from(whole)]);
+                pass.set_scissor_rect(left, top, right - left, bottom - top);
+                pass.draw(0..3, 0..1);
+            }
+        }
+    }
+
     /// Shrinks the frame into `window` (the window's frame, as a view in the frame's format).
     pub fn resolve(&self, device: &wgpu::Device, window: &wgpu::TextureView) -> wgpu::CommandBuffer {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("lanczos") });
@@ -289,6 +345,7 @@ impl Lanczos {
             pass.set_bind_group(0, group, &[]);
             pass.draw(0..3, 0..1);
             drop(pass);
+            self.show_redrawn(device, &mut encoder, window);
             return encoder.finish();
         }
         let Some([across, down]) = &self.passes else { return encoder.finish() };
@@ -306,6 +363,7 @@ impl Lanczos {
             pass.set_bind_group(0, from, &[]);
             pass.draw(0..3, 0..1);
         }
+        self.show_redrawn(device, &mut encoder, window);
         encoder.finish()
     }
 }

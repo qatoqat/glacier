@@ -1,11 +1,12 @@
 //! The canvas as the renderer's target, supersampled like the desktop's window (src/surface.rs).
 
+use crate::gpu::Timer;
 use crate::lanczos::{Lanczos, Supersample};
 use ruffle_render::backend::RenderBackend;
 use ruffle_render_wgpu::backend::{WgpuRenderBackend, create_wgpu_instance, request_adapter_and_device};
 use ruffle_render_wgpu::descriptors::Descriptors;
 use ruffle_render_wgpu::target::{RenderTarget, RenderTargetFrame};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::error::Error;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -23,6 +24,7 @@ pub struct On {
 pub async fn renderer(
     webgpu: bool,
     supersample: Rc<Cell<Supersample>>,
+    gpu: Rc<RefCell<Option<Timer>>>,
 ) -> Result<(Box<dyn RenderBackend>, HtmlCanvasElement, On), Box<dyn Error>> {
     let document = web_sys::window().and_then(|w| w.document()).ok_or("no document")?;
     let canvas = document.create_element("canvas").map_err(|_| "no canvas")?;
@@ -40,7 +42,7 @@ pub async fn renderer(
     if !supersamples {
         supersample.set(Supersample::OFF);
     }
-    let target = CanvasTarget::new(surface, &descriptors, supersample);
+    let target = CanvasTarget::new(surface, &descriptors, supersample, gpu);
     let renderer = WgpuRenderBackend::new(Arc::new(descriptors), target)?;
     let name = if webgpu { "WebGPU in the browser" } else { "WebGL 2 in the browser" };
     Ok((Box::new(renderer), canvas, On { name, supersamples }))
@@ -52,12 +54,14 @@ struct CanvasTarget {
     config: wgpu::SurfaceConfiguration,
     supersample: Rc<Cell<Supersample>>,
     lanczos: Option<(Lanczos, Supersample)>,
+    /// Times the frames drawn (not those left out, which that would cost), if there is one.
+    gpu: Rc<RefCell<Option<Timer>>>,
     /// Changes with the supersampled frame texture (see `persistent_frame`).
     epoch: u64,
 }
 
 impl CanvasTarget {
-    fn new(surface: wgpu::Surface<'static>, descriptors: &Descriptors, supersample: Rc<Cell<Supersample>>) -> Self {
+    fn new(surface: wgpu::Surface<'static>, descriptors: &Descriptors, supersample: Rc<Cell<Supersample>>, gpu: Rc<RefCell<Option<Timer>>>) -> Self {
         // Flash blends in sRGB space, so like Ruffle prefer a non-sRGB format (or view one as such).
         let capabilities = surface.get_capabilities(&descriptors.adapter);
         let linear = |f: &&wgpu::TextureFormat| matches!(f, wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm);
@@ -76,7 +80,7 @@ impl CanvasTarget {
             view_formats: if linear == format { vec![format] } else { vec![format, linear] },
         };
         surface.configure(&descriptors.device, &config);
-        Self { surface, config, supersample, lanczos: None, epoch: 0 }
+        Self { surface, config, supersample, lanczos: None, gpu, epoch: 0 }
     }
 
     fn view(&self, texture: &wgpu::SurfaceTexture) -> wgpu::TextureView {
@@ -129,7 +133,7 @@ impl RenderTarget for CanvasTarget {
 
     /// The browser keeps showing a canvas nothing was drawn to.
     fn may_skip_present(&mut self) -> bool {
-        true
+        ruffle_render_wgpu::damage::flashes().is_empty()
     }
 
     fn format(&self) -> wgpu::TextureFormat {
@@ -145,6 +149,9 @@ impl RenderTarget for CanvasTarget {
     }
 
     fn get_next_texture(&mut self) -> Option<CanvasFrame> {
+        if let Some(gpu) = &*self.gpu.borrow() {
+            gpu.start();
+        }
         let texture = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
             state => {

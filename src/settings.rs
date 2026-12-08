@@ -13,6 +13,8 @@ use std::path::PathBuf;
 pub struct Settings {
     pub renderer: Renderer,
     pub stats: bool,
+    /// The stats with their second level (`detail`).
+    pub stats_more: bool,
     /// Volume levels, 0–100: all sound, then music, room ambience and other effects, each
     /// with its own mute.
     pub master: u8,
@@ -133,6 +135,7 @@ impl Default for Settings {
         Self {
             renderer: Renderer::Auto,
             stats: false,
+            stats_more: false,
             master: 100,
             music: 100,
             ambience: 100,
@@ -288,6 +291,7 @@ impl Settings {
             ("active".to_owned(), Value::String(self.active.clone())),
             ("window_size".to_owned(), Value::String(self.window.map_or("", WindowSize::name).to_owned())),
         ]);
+        map.insert("stats_level".to_owned(), Value::Number(f64::from(self.stats_level())));
         for (key, level) in self.levels() {
             map.insert(key.to_owned(), Value::Number(f64::from(level)));
         }
@@ -317,6 +321,16 @@ impl Settings {
         map.insert("supersample_filter".to_owned(), Value::Number(f64::from(self.supersample_filter)));
         map.insert("hide_new".to_owned(), Value::Number(f64::from(self.hide_new)));
         Value::Object(map)
+    }
+
+    /// 0: no stats, 1: the first level, 2: both.
+    fn stats_level(&self) -> u8 {
+        u8::from(self.stats) + u8::from(self.stats && self.stats_more)
+    }
+
+    /// F3: the next level, or none after the last.
+    pub fn next_stats(&self) -> Value {
+        Value::Number(f64::from((self.stats_level() + 1) % 3))
     }
 
     fn levels(&self) -> [(&'static str, u8); 4] {
@@ -404,6 +418,7 @@ impl Settings {
                     _ => self.effects = level,
                 }
             }
+            ("stats_level", Value::Number(level)) => (self.stats, self.stats_more) = (*level >= 1.0, *level >= 2.0),
             (key, Value::Bool(on)) => match key {
                 "stats" => self.stats = *on,
                 "master_mute" => self.master_mute = *on,

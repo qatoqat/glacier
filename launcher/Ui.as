@@ -132,7 +132,7 @@ package {
         // hudVisibilityChanged), in the corner otherwise. Nothing to show hides them.
         private function showStats(lines:String):void {
             if (!statsLine) {
-                statsLine = Pieces.text("", 0, 0, 400, 12);
+                statsLine = Pieces.text("", 0, 0, 500, 12);
                 statsLine.multiline = true;
                 // A hard #333333 edge like the client's name tags, not a soft shadow.
                 statsLine.filters = [new GlowFilter(0x333333, 1, 4, 4, 40, BitmapFilterQuality.LOW)];

@@ -65,7 +65,7 @@ package {
                     row(rows, 5 + i, opts[i].label, segments(ON_OFF, opts[i].on, 74, "opt:" + opts[i].key));
                 }
             } else {
-                row(rows, 0, "Show stats (F3)", segments(ON_OFF, s.stats, 74, "stats"));
+                row(rows, 0, "Show stats (F3)", segments([[0, "Off"], [1, "Basic"], [2, "Detailed"]], s.stats_level, 74, "stats_level"));
                 var sizes:Array = [["small", "Small"], ["normal", "Normal"], ["large", "Large"], ["fullscreen", "Full"]];
                 if (web) sizes.unshift(["fill", "Fill"]);
                 row(rows, 1, web ? "Game size" : "Window size", segments(sizes, s.window_size, web ? 62 : 74, "window_size"));

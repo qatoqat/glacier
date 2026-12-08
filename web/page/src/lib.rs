@@ -12,6 +12,8 @@
 #[allow(dead_code)] // The desktop's own parts.
 #[path = "../../../src/friends.rs"]
 mod friends;
+#[path = "../../../src/detail.rs"]
+mod detail;
 #[path = "../../../src/lanczos.rs"]
 mod lanczos;
 #[path = "../../../src/logs.rs"]
@@ -22,10 +24,12 @@ mod settings;
 #[path = "../../../src/server.rs"]
 mod server;
 mod servers;
+mod gpu;
 mod kept;
 mod saves;
 mod target;
 
+use detail::Detail;
 use friends::{Call, Friends};
 use futures::FutureExt;
 use futures::future::LocalBoxFuture;
@@ -42,7 +46,7 @@ use std::error::Error;
 use std::rc::Rc;
 use url::Url;
 use wasm_bindgen::prelude::*;
-use web_sys::{Event, HtmlElement, KeyboardEvent, Storage};
+use web_sys::{Event, HtmlCanvasElement, HtmlElement, KeyboardEvent, Storage};
 
 const LAUNCHER: &[u8] = include_bytes!("../../../launcher/launcher.swf");
 const UI: &[u8] = include_bytes!("../../../launcher/ui.swf");
@@ -102,6 +106,12 @@ struct Glacier {
     motion_due: Cell<f64>,
     /// Since the last stats: frames drawn, ms of work, and when that was.
     frames: Cell<u32>,
+    /// `damage::stats` then.
+    redraws: Cell<[u64; 5]>,
+    /// The longest time between two frames since then (ms).
+    longest: Cell<f64>,
+    /// Times the graphics card while the detailed stats show.
+    gpu: Rc<RefCell<Option<gpu::Timer>>>,
     worked: Cell<f64>,
     since: Cell<f64>,
 }
@@ -133,6 +143,10 @@ fn element(id: &str) -> Option<HtmlElement> {
     web_sys::window()?.document()?.get_element_by_id(id)?.dyn_into().ok()
 }
 
+fn game_canvas() -> Option<HtmlCanvasElement> {
+    element("player")?.query_selector("canvas").ok()??.dyn_into().ok()
+}
+
 #[wasm_bindgen(start)]
 async fn start() {
     let saved = storage().and_then(|s| s.get_item(SAVED).ok()?);
@@ -162,6 +176,9 @@ async fn start() {
         last_render: Cell::new(0.0),
         motion_due: Cell::new(0.0),
         frames: Cell::new(0),
+        redraws: Cell::default(),
+        longest: Cell::new(0.0),
+        gpu: Rc::default(),
         worked: Cell::new(0.0),
         since: Cell::new(0.0),
     });
@@ -420,9 +437,22 @@ impl Glacier {
         Some(Value::Undefined)
     }
 
+    /// Has the frames drawn timed (each until `busy`) while the detailed stats show.
+    fn time_gpu(&self) {
+        let mut gpu = self.gpu.borrow_mut();
+        let canvas = game_canvas().filter(|_| self.settings.borrow().stats && self.settings.borrow().stats_more);
+        let Some(canvas) = canvas else {
+            *gpu = None;
+            return;
+        };
+        if gpu.as_ref().is_none_or(|gpu| !gpu.is_for(&canvas)) {
+            *gpu = gpu::Timer::new(canvas);
+        }
+    }
+
     fn toggle_stats(&self) {
-        let on = !self.settings.borrow().stats;
-        self.set("stats", &Value::Bool(on));
+        let next = self.settings.borrow().next_stats();
+        self.set("stats_level", &next);
     }
 
     /// Starts the server's client again.
@@ -614,7 +644,18 @@ impl Glacier {
         if self.settings.borrow().stats {
             let memory = core::arch::wasm32::memory_size(0) / 16;
             let fps = f64::from(frames) * 1000.0 / elapsed;
-            self.show_stats(player, &format!("{fps:.0} fps\nCPU main {:.0}%\n{memory} MiB", 100.0 * worked / elapsed));
+            let mut lines = format!("{fps:.0} fps\nCPU main {:.0}%\n{memory} MiB", 100.0 * worked / elapsed);
+            let redraws = ruffle_render_wgpu::damage::stats();
+            let before = self.redraws.replace(redraws);
+            let (longest, gpu) = (self.longest.take(), self.gpu.borrow().as_ref().map(|gpu| 100.0 * gpu.take() / elapsed));
+            if self.settings.borrow().stats_more {
+                let scale = self.supersample.get().scale;
+                let up = |n: u32| (f64::from(n) * scale).round() as u32;
+                let size = game_canvas().map_or((0, 0), |canvas| (up(canvas.width()), up(canvas.height())));
+                let detail = Detail { seconds: elapsed / 1000.0, redraws, before, gpu, longest, size, scale, renderer: self.active.get() };
+                lines = format!("{lines}\n{}", detail.lines());
+            }
+            self.show_stats(player, &lines);
         }
     }
 
@@ -658,9 +699,10 @@ impl Page for Glacier {
     fn renderer(&self, webgpu: bool) -> LocalBoxFuture<'static, Result<Renderer, Box<dyn Error>>> {
         let lazy = self.settings.borrow().optimization_mask() & inexact::LAZY_PIPELINES != 0;
         ruffle_render_wgpu::LAZY_PIPELINES.store(lazy, std::sync::atomic::Ordering::Relaxed);
-        let (active, supersamples, supersample) = (self.active.clone(), self.supersamples.clone(), self.supersample.clone());
+        let (active, supersamples) = (self.active.clone(), self.supersamples.clone());
+        let (supersample, gpu) = (self.supersample.clone(), self.gpu.clone());
         async move {
-            let (renderer, canvas, on) = target::renderer(webgpu, supersample).await?;
+            let (renderer, canvas, on) = target::renderer(webgpu, supersample, gpu).await?;
             active.set(on.name);
             supersamples.set(on.supersamples);
             Ok((renderer, canvas))
@@ -704,14 +746,18 @@ impl Page for Glacier {
         }
         let draw = moving || (player.needs_render() && since >= RENDER_INTERVAL);
         if draw {
-            self.last_render.set(now);
+            self.longest.set(self.longest.get().max(now - self.last_render.replace(now)));
             self.frames.set(self.frames.get() + 1);
+            self.time_gpu();
         }
         draw
     }
 
     fn busy(&self, ms: f64) {
         self.worked.set(self.worked.get() + ms);
+        if let Some(gpu) = &*self.gpu.borrow() {
+            gpu.stop();
+        }
     }
 
     fn call(&self, context: &mut UpdateContext<'_>, name: &str, args: &[Value]) -> Option<Value> {
@@ -775,6 +821,7 @@ impl Page for Glacier {
             "F2" => self.call_ui("glacier_toggle_menu"),
             "F12" => self.call_ui("glacier_toggle_settings"),
             "F3" => self.toggle_stats(),
+            "F4" => ruffle_render_wgpu::damage::toggle_flashes(),
             "F11" => _ = set_fullscreen(!is_fullscreen()),
             _ => return false,
         }

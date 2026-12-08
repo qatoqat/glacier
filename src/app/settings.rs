@@ -37,15 +37,21 @@ impl App {
     }
 
     pub(super) fn toggle_stats(&mut self) {
-        let on = !self.stats.enabled;
-        self.settings.lock().expect("settings lock").set("stats", &Value::Bool(on));
+        let mut settings = self.settings.lock().expect("settings lock");
+        let next = settings.next_stats();
+        settings.set("stats_level", &next);
+        drop(settings);
         self.apply_settings();
     }
 
     /// Brings the running app in line with the settings; the renderer applies on restart,
     /// skipped modules on the next server load.
     pub(super) fn apply_settings(&mut self) {
-        let stats = self.settings.lock().expect("settings lock").stats;
+        let (stats, more, active) = {
+            let settings = self.settings.lock().expect("settings lock");
+            (settings.stats, settings.stats_more, settings.active.clone())
+        };
+        self.stats.more = more.then_some(active);
         if self.stats.set_enabled(stats) && !stats {
             self.show_stats("");
         }
