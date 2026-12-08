@@ -290,6 +290,8 @@ impl Settings {
         player.set_inexact(optimizations);
         let skip_hidden = optimizations & ruffle_core::inexact::SKIP_HIDDEN != 0;
         damage::SKIP_HIDDEN.store(skip_hidden, std::sync::atomic::Ordering::Relaxed);
+        let skip_tiny = optimizations & ruffle_core::inexact::SKIP_TINY_MOVES != 0;
+        damage::SKIP_TINY_MOVES.store(skip_tiny, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn to_value(&self) -> Value {
