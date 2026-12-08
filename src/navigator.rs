@@ -18,13 +18,11 @@ use url::{ParseError, Url};
 use winit::event_loop::EventLoopProxy;
 
 #[derive(Clone)]
-pub struct Interface;
+pub struct Interface(pub EventLoopProxy<UserEvent>);
 
 impl NavigatorInterface for Interface {
     fn navigate_to_website(&self, url: Url) {
-        if let Err(e) = crate::browser::open(url.as_str()) {
-            tracing::warn!("Couldn't open {url}: {e}");
-        }
+        let _ = self.0.send_event(UserEvent::OpenLink(url));
     }
 
     async fn open_file(&self, path: &Path) -> io::Result<File> {

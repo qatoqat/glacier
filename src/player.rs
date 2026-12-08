@@ -154,7 +154,7 @@ pub fn start(
         HashSet::new(),
         SocketMode::Allow,
         Rc::new(content),
-        Interface,
+        Interface(proxy.clone()),
     );
 
     let mut builder = PlayerBuilder::new()

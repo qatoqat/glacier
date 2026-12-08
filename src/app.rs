@@ -65,10 +65,19 @@ pub enum UserEvent {
     Control(String, std::sync::mpsc::Sender<String>),
     /// The padlock in glacier's UI was clicked.
     LockToggle,
+    /// The movie opens this page in the browser.
+    OpenLink(Url),
     /// The movie opened a socket to this host and port (a game world, perhaps).
     Socket(String, u16),
     /// Where the padlock is on the stage: x, y, width, height in stage pixels.
     LockArea([f64; 4]),
+}
+
+/// A page to open in the browser.
+enum Page {
+    /// A server's own site, in an app window; glacier then closes.
+    Server(Server),
+    Link(Url),
 }
 
 pub struct App {
@@ -91,6 +100,8 @@ pub struct App {
     pinging: Option<tokio::task::JoinHandle<()>>,
     /// Close glacier at the next chance (a server opened in a browser instead).
     quit: bool,
+    /// Pages waiting for the desktop's activation token, oldest first.
+    opening: std::collections::VecDeque<Page>,
     /// The server whose client is playing, to reload it.
     current: Option<Server>,
     /// The connection attempt being prefetched; further connects are ignored until it ends.
@@ -128,6 +139,7 @@ impl App {
             on_launcher: false,
             pinging: None,
             quit: false,
+            opening: Default::default(),
             current: None,
             pending: None,
             attempts: 0,
@@ -196,20 +208,48 @@ impl App {
         if self.pending.is_some() {
             return;
         }
-        if let Some(web) = &server.web {
-            // The site plays in its browser window; the server list has done its job.
-            match browser::open_app(web) {
-                Ok(by) => {
-                    tracing::info!("{} opened in {by}", server.name);
-                    self.quit = true;
-                }
-                Err(e) => self.launcher(Some(("error", format!("Couldn't open a browser: {e}")))),
+        if server.web.is_some() {
+            // (a second click while the first is on its way)
+            if !self.opening.iter().any(|p| matches!(p, Page::Server(_))) {
+                self.open_page(Page::Server(server));
             }
             return;
         }
         self.attempts += 1;
         self.pending = Some(self.attempts);
         prefetch::fetch(server, self.attempts, self.proxy.clone());
+    }
+
+    /// Asks the desktop for an activation token, then opens the page with it (at once where
+    /// there are none).
+    fn open_page(&mut self, page: Page) {
+        #[cfg(target_os = "linux")]
+        if let Some(main) = &self.main {
+            use winit::platform::startup_notify::WindowExtStartupNotify;
+            if main.window.request_activation_token().is_ok() {
+                self.opening.push_back(page);
+                return;
+            }
+        }
+        self.open_now(page, None);
+    }
+
+    fn open_now(&mut self, page: Page, token: Option<String>) {
+        match page {
+            Page::Server(server) => match browser::open_app(server.web.as_deref().unwrap_or_default(), token) {
+                // The site plays in its browser window; the server list has done its job.
+                Ok(by) => {
+                    tracing::info!("{} opened in {by}", server.name);
+                    self.quit = true;
+                }
+                Err(e) => self.launcher(Some(("error", format!("Couldn't open a browser: {e}")))),
+            },
+            Page::Link(url) => {
+                if let Err(e) = browser::open(url.as_str(), token) {
+                    tracing::warn!("Couldn't open {url}: {e}");
+                }
+            }
+        }
     }
 
     fn start(&mut self, server: Server, mut prefetched: Prefetched) {
@@ -472,6 +512,7 @@ impl ApplicationHandler<UserEvent> for App {
                     self.game_calls(vec![self.friends.refresh()]);
                 }
             }
+            UserEvent::OpenLink(url) => self.open_page(Page::Link(url)),
             UserEvent::LockToggle => self.toggle_lock(),
             UserEvent::Menu(choice) => self.menu(&choice),
             UserEvent::Reload => {
@@ -514,6 +555,11 @@ impl ApplicationHandler<UserEvent> for App {
                 pane.input(WindowEvent::Focused(focused));
                 self.focused = focused;
                 self.apply_sound();
+            }
+            WindowEvent::ActivationTokenDone { token, .. } => {
+                if let Some(page) = self.opening.pop_front() {
+                    self.open_now(page, Some(token.into_raw()));
+                }
             }
             other => {
                 if let Some(key) = pane.input(other) {
