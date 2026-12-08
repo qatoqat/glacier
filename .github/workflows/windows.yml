@@ -41,7 +41,7 @@ jobs:
       - name: Build
         run: cargo build --release --locked --target x86_64-pc-windows-msvc
       - name: Test the encryption of saves
-        run: cargo test --release --locked --target x86_64-pc-windows-msvc saves::
+        run: cargo test --release --locked --target x86_64-pc-windows-msvc saves
       - name: Pack
         run: |
           mkdir -p out/Glacier

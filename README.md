@@ -19,7 +19,7 @@ forked and optimized Ruffle 0.8.0
 | **Android** 12 or newer | [**Download the app**](https://github.com/qatoqat/glacier/releases/latest/download/glacier-android.apk), open it and allow your browser to install apps |
 | **Debian 12+, Ubuntu 22.04+** | [**Download the .deb**](https://github.com/qatoqat/glacier/releases/latest/download/glacier-debian-ubuntu.deb), then `sudo apt install ./glacier-debian-ubuntu.deb` |
 | **Arch Linux** | [**Download the package**](https://github.com/qatoqat/glacier/releases/latest/download/glacier-arch.pkg.tar.zst), then `sudo pacman -U glacier-arch.pkg.tar.zst` |
-| **Windows** 10 or newer | [**Download the zip**](https://github.com/qatoqat/glacier/releases/download/v0.1.0-windows/glacier-windows.zip), unpack it and start `glacier.exe`. [Built by GitHub](https://github.com/qatoqat/glacier/actions/workflows/windows.yml) from this code |
+| **Windows** 10 or newer | [**Download the zip**](https://github.com/qatoqat/glacier/releases/download/v0.1.1-windows/glacier-windows.zip), unpack it and start `glacier.exe`. [Built by GitHub](https://github.com/qatoqat/glacier/actions/workflows/windows.yml) from this code |
 
 Pick a server, or choose **Add new server** and type the address you play at. You need an account on
 that server.
