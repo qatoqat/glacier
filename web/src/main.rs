@@ -41,7 +41,7 @@ fn main() -> anyhow::Result<()> {
             let (system, file) = (args.next().context("licenses SYSTEM FILE")?, args.next().context("licenses SYSTEM FILE")?);
             let (folder, package, target) = match system.as_str() {
                 "linux" => ("..", "glacier", "x86_64-unknown-linux-gnu"),
-                "windows" => ("..", "glacier", "x86_64-pc-windows-gnu"),
+                "windows" => ("..", "glacier", "x86_64-pc-windows-msvc"),
                 "android" => ("../android", "glacier-android", "aarch64-linux-android"),
                 other => anyhow::bail!("licenses for {other}?"),
             };

@@ -1,0 +1,88 @@
+# Builds the Windows version on GitHub's machines, starts it there, and on a tag vX.Y.Z-windows
+# releases it with a signed record of what it was built from:
+#   gh attestation verify glacier-windows.zip -R qatoqat/glacier
+name: Windows
+on:
+  push:
+    tags: ["v*-windows"]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  # The commit of qatoqat/ruffle to build with.
+  RUFFLE: 461d93d76d0a086d040ae4add22fee326d34c29a
+jobs:
+  build:
+    runs-on: windows-2022
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: glacier
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: glacier
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: qatoqat/ruffle
+          ref: ${{ env.RUFFLE }}
+          path: ruffle
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile default --no-self-update && rustup default stable
+      - name: Build
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+        env:
+          # Microsoft's runtime built in: no other files to install.
+          RUSTFLAGS: -C target-feature=+crt-static
+          CARGO_PROFILE_RELEASE_DEBUG: "0"
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+      - name: Pack
+        run: |
+          mkdir -p out/Glacier
+          cp target/x86_64-pc-windows-msvc/release/{glacier,glacier-captcha}.exe out/Glacier/
+          (cd web && cargo run -q --locked -- licenses windows ../out/Glacier/licenses.txt)
+          (cd out && 7z a -bso0 glacier-windows.zip Glacier && sha256sum glacier-windows.zip)
+      - name: Start it
+        shell: pwsh
+        run: |
+          $p = Start-Process out/Glacier/glacier.exe -PassThru
+          Start-Sleep 20
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $i.Save("$PWD/out/screen.png")
+          Get-Content "$env:LOCALAPPDATA/glacier/crash.log" -ErrorAction SilentlyContinue
+          if ($p.HasExited) { throw "glacier stopped" }
+          Stop-Process $p
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: glacier-windows
+          path: |
+            glacier/out/glacier-windows.zip
+            glacier/out/screen.png
+      - uses: actions/attest-build-provenance@v4
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          subject-path: glacier/out/glacier-windows.zip
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          # Not "latest": the links to the other systems' files go there.
+          gh release create "$GITHUB_REF_NAME" out/glacier-windows.zip --verify-tag --latest=false --title "Glacier ${version%-windows} for Windows" --notes "Windows 10 or newer, 64-bit. Unpack the zip and start \`glacier.exe\`.
+
+          Built by GitHub from this repository: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          To check the file: \`gh attestation verify glacier-windows.zip -R $GITHUB_REPOSITORY\`
+
+          Windows may warn about an unknown publisher: the program has no paid code-signing certificate.
+
+          Unofficial: not affiliated with any organizations. Contains no game files."
+        env:
+          GH_TOKEN: ${{ github.token }}
