@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-built="{built}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,11 +10,13 @@
   <link rel="icon" href="data:image/svg+xml;base64,{icon}">
   <style>
     /* The size and the place chosen in the settings are the root's classes. --width and --height are the game's:
-       the one chosen, or as much of it as fits in the same shape. --above is what is left over it and its bar. */
-    :root { --bar: 2.5rem; --most: 100000px;
-      --height: round(down, min(100vh - 2 * var(--bar), 100vw * 12 / 19, var(--most)), 1px);
-      --width: round(down, min(100vw, (100vh - 2 * var(--bar)) * 19 / 12, var(--most) * 19 / 12), 1px);
-      --spare: max(0px, 100vh - 2 * var(--bar) - var(--height)); --above: 0px; }
+       the one chosen, or as much of it as fits in the same shape. --between is the space under its bar, --above what is left over that. */
+    :root { --bar: 2.5rem; --between: 0px; --room: calc(100vh - 2 * var(--bar) - var(--between)); --most: 100000px;
+      --height: round(down, min(var(--room), 100vw * 12 / 19, var(--most)), 1px);
+      --width: round(down, min(100vw, var(--room) * 19 / 12, var(--most) * 19 / 12), 1px);
+      --spare: max(0px, var(--room) - var(--height)); --above: 0px; }
+    :root.near { --between: 0.75rem; }
+    :root.far { --between: 1.75rem; }
     :root.small { --most: 450px; }
     :root.normal { --most: 600px; }
     :root.large { --most: 900px; }
@@ -22,9 +24,9 @@
     :root.centre { --above: calc(var(--spare) / 2); }
     html, body { margin: 0; height: 100%; background: #22a4f3; overflow: hidden; }
     /* No room for the bars (a phone on its side), or the whole screen is the game's. */
-    @media (max-height: 520px) { :root { --bar: 0px; } }
-    :root:fullscreen { --bar: 0px; --most: 100000px; --above: calc(var(--spare) / 2); }
-    body { display: grid; grid-template-rows: var(--bar) auto var(--bar); justify-items: center; align-content: start;
+    @media (max-height: 520px) { :root { --bar: 0px; --between: 0px !important; } }
+    :root:fullscreen { --bar: 0px; --between: 0px !important; --most: 100000px; --above: calc(var(--spare) / 2); }
+    body { display: grid; grid-template-rows: calc(var(--bar) + var(--between)) auto var(--bar); justify-items: center; align-content: start;
       box-sizing: border-box; padding-top: var(--above);
       font: 700 0.9375rem/1 "Nunito", "Baloo 2", ui-rounded, "Noto Sans", system-ui, sans-serif; color: #fff; }
     /* As wide as the game. */

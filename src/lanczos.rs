@@ -31,6 +31,9 @@ impl Supersample {
     }
 }
 
+/// How thick the outlines of redrawn parts are (F4).
+const OUTLINE: u32 = 2;
+
 const MID_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 #[derive(Debug)]
@@ -49,8 +52,9 @@ pub struct Lanczos {
     mid: wgpu::TextureView,
     /// With the tent filter, its single pass instead (`tent.wgsl`).
     tent: Option<Tent>,
-    /// What draws over redrawn parts and over a wholly redrawn frame (F4), made when first shown.
-    redrawn: std::cell::OnceCell<[wgpu::RenderPipeline; 2]>,
+    /// What draws over redrawn parts and over a wholly redrawn frame (F4), and their outlines; made
+    /// when first shown.
+    redrawn: std::cell::OnceCell<[wgpu::RenderPipeline; 4]>,
 }
 
 #[derive(Debug)]
@@ -283,7 +287,7 @@ impl Lanczos {
         }
         let pipelines = self.redrawn.get_or_init(|| {
             let shader = device.create_shader_module(wgpu::include_wgsl!("tent.wgsl"));
-            ["redrawn", "redrawn_whole"].map(|entry| {
+            ["redrawn", "redrawn_whole", "outline", "outline_whole"].map(|entry| {
                 device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                     label: Some(entry),
                     layout: None,
@@ -319,10 +323,21 @@ impl Lanczos {
         let down = |n: u32, most: u32| ((f64::from(n) / self.ss.scale) as u32).min(most);
         for ([x, y, w, h], whole) in flashes {
             let (left, top) = (down(x, width), down(y, height));
-            let (right, bottom) = (down(x + w, width), down(y + h, height));
-            if left < right && top < bottom {
-                pass.set_pipeline(&pipelines[usize::from(whole)]);
-                pass.set_scissor_rect(left, top, right - left, bottom - top);
+            let (w, h) = (down(x + w, width).saturating_sub(left), down(y + h, height).saturating_sub(top));
+            if w == 0 || h == 0 {
+                continue;
+            }
+            let (across, along) = (w.min(OUTLINE), h.min(OUTLINE));
+            let sides = [
+                (left, top, w, along),
+                (left, top + h - along, w, along),
+                (left, top, across, h),
+                (left + w - across, top, across, h),
+            ];
+            let kind = usize::from(whole);
+            for (pipeline, (x, y, w, h)) in std::iter::once((kind, (left, top, w, h))).chain(sides.map(|side| (kind + 2, side))) {
+                pass.set_pipeline(&pipelines[pipeline]);
+                pass.set_scissor_rect(x, y, w, h);
                 pass.draw(0..3, 0..1);
             }
         }

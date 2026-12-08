@@ -83,8 +83,10 @@ fn build(here: &Path, dist: &Path) -> anyhow::Result<()> {
     // The page's own policy lets no script in it run, so a file starts the module.
     let start = format!("start-{:016x}.js", hasher.finish());
     std::fs::write(dist.join(&start), format!("import start from \"./{name}.js\";\nstart();\n"))?;
+    // For the menu, in ms as scripts count time.
+    let built = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_millis();
     let icon = base64::prelude::BASE64_STANDARD.encode(ICON);
-    std::fs::write(dist.join("index.html"), PAGE.replace("{icon}", &icon).replace("{script}", &start))?;
+    std::fs::write(dist.join("index.html"), PAGE.replace("{icon}", &icon).replace("{script}", &start).replace("{built}", &built.to_string()))?;
     std::fs::write(dist.join("licenses.txt"), licenses::text(here)?)?;
 
     let mut total = 0;

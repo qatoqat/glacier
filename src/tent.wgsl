@@ -76,10 +76,21 @@ fn tent(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 // Over a part just redrawn (F4): green, or red for the whole frame.
 @fragment
 fn redrawn() -> @location(0) vec4<f32> {
-    return vec4<f32>(0.0, 0.12, 0.0, 0.12);
+    return vec4<f32>(0.0, 0.15, 0.0, 0.15);
 }
 
 @fragment
 fn redrawn_whole() -> @location(0) vec4<f32> {
-    return vec4<f32>(0.12, 0.0, 0.0, 0.12);
+    return vec4<f32>(0.15, 0.0, 0.0, 0.15);
+}
+
+// Their outlines.
+@fragment
+fn outline() -> @location(0) vec4<f32> {
+    return vec4<f32>(0.0, 1.0, 0.0, 1.0);
+}
+
+@fragment
+fn outline_whole() -> @location(0) vec4<f32> {
+    return vec4<f32>(1.0, 0.0, 0.0, 1.0);
 }

@@ -26,7 +26,11 @@ impl App {
         };
         let active = format!("{backend} on {device}");
         tracing::info!("Rendering with {active}");
-        self.settings.lock().expect("settings lock").active = active;
+        // The program's own file is as old as its build.
+        let built = std::env::current_exe().and_then(|exe| exe.metadata()?.modified());
+        let built = built.map_or(String::new(), |time| chrono::DateTime::<chrono::Local>::from(time).format("%Y-%m-%d %H:%M").to_string());
+        let mut settings = self.settings.lock().expect("settings lock");
+        (settings.active, settings.built) = (active, built);
     }
 
     /// Shown by glacier's UI on the movie's stage, so nothing while a movie is still loading.

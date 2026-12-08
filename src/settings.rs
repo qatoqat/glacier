@@ -85,6 +85,9 @@ pub struct Settings {
     /// The adapter this run actually renders with, for the settings window.
     #[serde(skip)]
     pub active: String,
+    /// When this build was made, for the menu.
+    #[serde(skip)]
+    pub built: String,
     /// The window's size now, and the one the settings window asked for.
     #[serde(skip)]
     pub window: Option<WindowSize>,
@@ -165,6 +168,7 @@ impl Default for Settings {
             supersample_scale: 0,
             supersample_filter: 3,
             active: String::new(),
+            built: String::new(),
             window: None,
             new_window: None,
         }
@@ -289,6 +293,7 @@ impl Settings {
         let mut map = BTreeMap::from([
             ("renderer".to_owned(), Value::String(self.renderer.name().to_owned())),
             ("active".to_owned(), Value::String(self.active.clone())),
+            ("built".to_owned(), Value::String(self.built.clone())),
             ("window_size".to_owned(), Value::String(self.window.map_or("", WindowSize::name).to_owned())),
         ]);
         map.insert("stats_level".to_owned(), Value::Number(f64::from(self.stats_level())));

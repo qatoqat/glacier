@@ -61,6 +61,9 @@ const SAVED_SIZE: &str = "glacier.size";
 const SAVED_PLACE: &str = "glacier.place";
 /// Where the game and its bar are in a taller window: at its top, a little below, or in the middle.
 const PLACES: [&str; 3] = ["top", "gap", "centre"];
+const SAVED_GAP: &str = "glacier.gap";
+/// How far below its bar the game is.
+const GAPS: [&str; 3] = ["none", "near", "far"];
 
 /// Frames are drawn at most this often (ms), unless things move smoothly; also how often pointer
 /// moves go to the movie while a button is held.
@@ -96,6 +99,7 @@ struct Glacier {
     not_found: RefCell<String>,
     size: Cell<&'static str>,
     place: Cell<&'static str>,
+    gap: Cell<&'static str>,
     /// The uncompressed bytes of the launcher and the UI, to know their code by.
     own: [Vec<u8>; 2],
     ui_loaded: Cell<bool>,
@@ -147,6 +151,15 @@ fn element(id: &str) -> Option<HtmlElement> {
     web_sys::window()?.document()?.get_element_by_id(id)?.dyn_into().ok()
 }
 
+/// When this build was made, by the visitor's clock: the tool that builds the page writes it there.
+fn built() -> Option<String> {
+    let root = web_sys::window()?.document()?.document_element()?;
+    let ms: f64 = root.get_attribute("data-built")?.parse().ok()?;
+    let date = js_sys::Date::new(&ms.into());
+    let (year, month, day) = (date.get_full_year(), date.get_month() + 1, date.get_date());
+    Some(format!("{year}-{month:02}-{day:02} {:02}:{:02}", date.get_hours(), date.get_minutes()))
+}
+
 fn game_canvas() -> Option<HtmlCanvasElement> {
     element("player")?.query_selector("canvas").ok()??.dyn_into().ok()
 }
@@ -172,6 +185,7 @@ async fn start() {
         not_found: RefCell::default(),
         size: Cell::new(SIZES[0]),
         place: Cell::new(PLACES[0]),
+        gap: Cell::new(GAPS[0]),
         own: [LAUNCHER, UI].map(|movie| swf::decompress_swf(movie).map(|movie| movie.data).unwrap_or_default()),
         ui_loaded: Cell::new(false),
         ui_ready: Cell::new(false),
@@ -191,8 +205,10 @@ async fn start() {
     if let Some(size) = storage().and_then(|s| s.get_item(SAVED_SIZE).ok()?) {
         page.resize(&size);
     }
-    if let Some(place) = storage().and_then(|s| s.get_item(SAVED_PLACE).ok()?) {
-        page.place(&place);
+    for (item, now) in [(SAVED_PLACE, &page.place), (SAVED_GAP, &page.gap)] {
+        if let Some(choice) = storage().and_then(|s| s.get_item(item).ok()?) {
+            page.choose(now, &choice);
+        }
     }
     button(&page, "menu", |page| page.call_ui("glacier_toggle_menu"));
     button(&page, "open-menu", |page| page.call_ui("glacier_toggle_menu"));
@@ -574,9 +590,11 @@ impl Glacier {
         }
     }
 
-    fn place(&self, place: &str) {
-        if let Some(place) = PLACES.into_iter().find(|p| *p == place) {
-            self.place.set(place);
+    /// Sets `now`, the game's place or the gap under its bar.
+    fn choose(&self, now: &Cell<&'static str>, choice: &str) {
+        let all = if std::ptr::eq(now, &self.gap) { GAPS } else { PLACES };
+        if let Some(choice) = all.into_iter().find(|c| *c == choice) {
+            now.set(choice);
             self.lay_out();
         }
     }
@@ -584,15 +602,16 @@ impl Glacier {
     /// The page's styles do the rest.
     fn lay_out(&self) {
         if let Some(root) = web_sys::window().and_then(|w| w.document()?.document_element()) {
-            root.set_class_name(&format!("{} {}", self.size.get(), self.place.get()));
+            root.set_class_name(&format!("{} {} {}", self.size.get(), self.place.get(), self.gap.get()));
         }
     }
 
     fn set(&self, key: &str, value: &Value) {
-        if let ("game_place", Value::String(place)) = (key, value) {
-            self.place(place);
+        if let ("game_place" | "bar_gap", Value::String(choice)) = (key, value) {
+            let (item, now) = if key == "bar_gap" { (SAVED_GAP, &self.gap) } else { (SAVED_PLACE, &self.place) };
+            self.choose(now, choice);
             if let Some(storage) = storage() {
-                let _ = storage.set_item(SAVED_PLACE, self.place.get());
+                let _ = storage.set_item(item, now.get());
             }
             return;
         }
@@ -625,9 +644,11 @@ impl Glacier {
         if let Value::Object(map) = &mut value {
             map.insert("web".to_owned(), Value::Bool(true));
             map.insert("active".to_owned(), Value::String(self.active.get().to_owned()));
+            map.insert("built".to_owned(), Value::String(built().unwrap_or_default()));
             let size = if is_fullscreen() { "fullscreen" } else { self.size.get() };
             map.insert("window_size".to_owned(), Value::String(size.to_owned()));
             map.insert("game_place".to_owned(), Value::String(self.place.get().to_owned()));
+            map.insert("bar_gap".to_owned(), Value::String(self.gap.get().to_owned()));
             if let Some(Value::List(rows)) = map.get_mut("optimizations") {
                 let hidden = |key: &str| inexact::ALL.iter().any(|o| o.key == key && o.bit & NOT_HERE != 0);
                 rows.retain(|row| !matches!(row, Value::Object(row) if matches!(row.get("key"), Some(Value::String(key)) if hidden(key))));
