@@ -2,21 +2,7 @@
   <defs><clipPath id="card"><rect width="1520" height="420" rx="28"/></clipPath></defs>
   <g clip-path="url(#card)">
     <rect width="1520" height="420" fill="#1279c4"/>
-    <!-- Mountains, and snow on their tops. -->
-    <path d="M610 300 768 176 846 232 962 84 1016 140 1064 98 1186 214 1268 158 1452 300Z" fill="#0b5fa3"/>
-    <path d="M962 84 924 132 950 150 972 132 992 148 1016 140ZM1064 98 1034 124 1062 146 1084 132 1106 138Z" fill="#e8f6fd" stroke="#e8f6fd"/>
-    <!-- The glacier comes down between them and ends in the sea. -->
-    <path d="M992 148 1034 124 1062 146C1050 172 1096 186 1088 218 1082 246 1172 262 1206 300V338H854V300C880 262 978 248 968 216 960 188 1006 176 992 148Z" fill="#f4fbff"/>
-    <g fill="none" stroke="#c3e5f6" stroke-width="5" stroke-linecap="round">
-      <path d="M1016 160C1014 190 996 198 1000 222 1004 246 958 264 944 290M1036 158C1040 186 1058 200 1054 222 1050 246 1098 264 1118 290M1027 206V288"/>
-    </g>
-    <path d="M580 300 742 214 814 246 936 196 968 216C978 248 880 262 854 300ZM1088 218 1122 182 1212 232 1304 198 1488 300H1206C1172 262 1082 246 1088 218Z" fill="#084b85"/>
-    <rect y="300" width="854" height="120" fill="#0a68b0"/>
-    <rect x="1206" y="300" width="314" height="120" fill="#0a68b0"/>
-    <rect x="854" y="338" width="352" height="82" fill="#0a68b0"/>
-    <!-- Its front. -->
-    <path d="M854 300 884 306 900 338H854ZM930 302 968 308 978 338H938ZM1020 304 1058 302 1066 338H1012ZM1112 308 1150 302 1164 338H1104Z" fill="#a9d9f2"/>
-    <path d="M884 306 930 302 938 338H900ZM968 308 1020 304 1012 338H978ZM1058 302 1112 308 1104 338H1066ZM1150 302 1206 300V338H1164Z" fill="#d3edfa"/>
-    <text x="236" y="248" font-size="122" font-weight="600" fill="#fff">Glacier</text>
+    <rect y="300" width="1520" height="120" fill="#0a68b0"/>
+    <text x="760" y="212" font-size="122" font-weight="600" text-anchor="middle" fill="#fff">Glacier</text>
   </g>
 </svg>
