@@ -24,6 +24,7 @@ mod player;
 mod prefetch;
 #[cfg(feature = "devtools")]
 mod quick_join;
+mod saves;
 mod server;
 mod servers;
 mod settings;

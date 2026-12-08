@@ -2,12 +2,12 @@ use crate::app::UserEvent;
 use crate::external::Bridge;
 use crate::navigator::{Interface, Rewriting};
 use crate::prefetch::Prefetched;
+use ruffle_core::backend::storage::{MemoryStorageBackend, StorageBackend};
 use ruffle_core::backend::navigator::{OwnedFuture, SocketMode};
 use ruffle_core::config::Letterbox;
 use ruffle_core::{LoadBehavior, Player, PlayerBuilder};
 use ruffle_frontend_utils::backends::audio::CpalAudioBackend;
 use ruffle_frontend_utils::backends::navigator::{ExternalNavigatorBackend, FutureSpawner};
-use ruffle_frontend_utils::backends::storage::DiskStorageBackend;
 use ruffle_frontend_utils::content::{ContentDescriptor, PlayingContent};
 use ruffle_render::quality::StageQuality;
 use ruffle_core::swf::Color;
@@ -138,7 +138,11 @@ pub fn start(
     let renderer = WgpuRenderBackend::new(descriptors.clone(), target)
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;
 
-    let saves = saves_folder(movie.page_url.as_ref(), &movie.url);
+    // glacier's own movies save nothing.
+    let saves: Box<dyn StorageBackend> = match &movie.page_url {
+        Some(page) => Box::new(crate::saves::Saves::new(saves_folder(Some(page), &movie.url))),
+        None => Box::new(MemoryStorageBackend::default()),
+    };
     let content = PlayingContent::DirectFile(ContentDescriptor::new_remote(movie.url.clone()));
     let navigator = ExternalNavigatorBackend::new(
         movie.page_url.unwrap_or_else(|| movie.url.clone()),
@@ -156,7 +160,7 @@ pub fn start(
     let mut builder = PlayerBuilder::new()
         .with_navigator(Rewriting::new(navigator, movie.media_root, movie.sockets, movie.prefetched.files, proxy.clone(), skip))
         .with_renderer(renderer)
-        .with_storage(Box::new(DiskStorageBackend::new(saves)))
+        .with_storage(saves)
         .with_ui(crate::fonts::FontUi::new(movie.prefetched.fonts))
         .with_video(ruffle_video_software::backend::SoftwareVideoBackend::new())
         .with_external_interface(Box::new(bridge))

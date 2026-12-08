@@ -50,6 +50,11 @@ the client's new-player intro or puffle/mine HUDs to save memory), **F3** FPS / 
 and mail buttons, **F11** fullscreen, **Ctrl+L** back to the launcher. Text fields take
 Ctrl+A / C / X / V with the system clipboard.
 
+**Saves.** Each server's game saves go to a folder of its own, encrypted with a key from the
+desktop's keyring (`src/saves.rs`, through libsecret's `secret-tool`): the client's "Remember my
+password" only scrambles the password. Without a keyring they are plain files. The web version
+keeps them only on the player's own computer (`127.0.0.1`), unencrypted.
+
 **Control socket.** `GLACIER_CONTROL=/path/to.sock` makes glacier take commands on a local,
 owner-only socket, one per line (`click X Y`, `type TEXT`, `key F12`, `shot frame.png`,
 `stats`, `wait MS`; see `src/control.rs`): input goes straight to the movie and frames come

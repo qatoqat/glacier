@@ -74,6 +74,8 @@ async fn get(url: &str) -> reqwest::Result<Vec<u8>> {
 pub fn fetch(mut server: Server, attempt: u64, proxy: EventLoopProxy<UserEvent>) {
     tokio::spawn(async move {
         let mut prefetched = Prefetched::default();
+        // Not in the window's thread: the keyring may ask for its password.
+        let _ = tokio::task::spawn_blocking(crate::saves::unlock).await;
         if let Some(found) = find(&server).await {
             prefetched.typed = Some(std::mem::replace(&mut server, found));
         }

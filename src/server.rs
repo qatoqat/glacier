@@ -243,8 +243,8 @@ pub fn play_pages(typed: &Url) -> Vec<Url> {
 /// `fontSources`.
 pub fn from_play_page(html: &str, page: &Url) -> Option<Server> {
     let http = |url: &Url| matches!(url.scheme(), "http" | "https");
-    let root = script_variable(html, "var media").unwrap_or_default();
-    let address = |key: &str| page.join(&script_value(html, key, &root)?).ok().filter(http);
+    let script = Script { html, page };
+    let address = |key: &str| page.join(&script.value(html, key)?).ok().filter(http);
     let sockets = script_list(html, "socketProxy").unwrap_or_default();
     let mut objects = html.split("<object").skip(1).filter_map(|tag| object_client(tag.split("</object").next()?, page));
     // A page with a movie but no game servers is any old website.
@@ -266,8 +266,8 @@ pub fn from_play_page(html: &str, page: &Url) -> Option<Server> {
     if client != server.client_url().ok()? {
         server.client = Some(client.into());
     }
-    for proxy in sockets.split('}') {
-        let value = |key: &str| script_value(proxy, key, "");
+    for proxy in script_objects(sockets) {
+        let value = |key: &str| script.value(proxy, key);
         let (Some(host), Some(port), Some(to)) = (value("host"), value("port"), value("proxyUrl")) else { continue };
         if port.parse::<u16>().is_ok() && Url::parse(&to).is_ok_and(|to| matches!(to.scheme(), "ws" | "wss")) {
             server.sockets.insert(format!("{host}:{port}"), to);
@@ -285,7 +285,7 @@ pub fn from_play_page(html: &str, page: &Url) -> Option<Server> {
     }
     let usual: BTreeMap<String, String> = server.flashvars().ok()?.into_iter().collect();
     for name in ["connectionID", "lang", "cacheVersion", "clientVersion", "configVersion", "contentVersion", "minigameVersion"] {
-        if let Some(value) = script_value(html, name, "").filter(|value| usual.get(name) != Some(value)) {
+        if let Some(value) = script.value(html, name).filter(|value| usual.get(name) != Some(value)) {
             server.flashvars.insert(name.to_owned(), value);
         }
     }
@@ -318,25 +318,97 @@ fn page_name(html: &str, page: &Url) -> String {
     name.or(page.host_str()).unwrap_or_default().replace("&amp;", "&")
 }
 
-/// The string of a script's `name = "…"`.
-fn script_variable(script: &str, name: &str) -> Option<String> {
-    let mut places = script.match_indices(name).map(|(at, _)| script[at + name.len()..].trim_start());
-    places.find_map(|rest| script_string(rest.strip_prefix('=')?.trim_start()))
+/// A page's scripts, to read what they set without running them.
+#[derive(Clone, Copy)]
+struct Script<'a> {
+    html: &'a str,
+    page: &'a Url,
 }
 
-/// The string or number of an object's `key: …`, where a string may follow `media +`.
-fn script_value(script: &str, key: &str, media: &str) -> Option<String> {
-    script.match_indices(key).find_map(|(at, _)| {
-        if script[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
+impl Script<'_> {
+    /// The value of an object's `key: …` in `object`, a part of the page.
+    fn value(self, object: &str, key: &str) -> Option<String> {
+        object.match_indices(key).find_map(|(at, _)| {
+            if object[..at].ends_with(is_name) {
+                return None;
+            }
+            let value = object[at + key.len()..].trim_start_matches(['"', '\'']).trim_start().strip_prefix(':')?;
+            Some(self.sum(value, 0)?.0)
+        })
+    }
+
+    /// An expression's value and what follows it: `a + b`, or `a === b ? c : d`. `depth` ends
+    /// variables that are made of themselves.
+    fn sum<'b>(self, text: &'b str, depth: u8) -> Option<(String, &'b str)> {
+        let (mut value, mut rest) = self.term(text, depth)?;
+        while let Some(more) = rest.strip_prefix('+') {
+            let (next, after) = self.term(more, depth)?;
+            value += &next;
+            rest = after;
+        }
+        let Some(other) = rest.strip_prefix("===").or(rest.strip_prefix("==")) else { return Some((value, rest)) };
+        let (other, rest) = self.term(other, depth)?;
+        let (yes, rest) = self.term(rest.strip_prefix('?')?, depth)?;
+        let (no, rest) = self.term(rest.strip_prefix(':')?, depth)?;
+        Some((if value == other { yes } else { no }, rest))
+    }
+
+    /// A string, a template, a number, a part of the page's address or a variable.
+    fn term<'b>(self, text: &'b str, depth: u8) -> Option<(String, &'b str)> {
+        let text = text.trim_start();
+        let first = text.chars().next()?;
+        if matches!(first, '"' | '\'' | '`') {
+            let (string, rest) = text[1..].split_once(first)?;
+            // PHP writes `/` as `\/`.
+            let mut pieces = string.split("${");
+            let mut value = pieces.next()?.replace("\\/", "/");
+            for piece in pieces {
+                let (name, after) = piece.split_once('}')?;
+                value += &self.name(name.trim(), depth)?;
+                value += after;
+            }
+            return Some((value, rest.trim_start()));
+        }
+        let end = text.find(|c| !is_name(c) && c != '.').unwrap_or(text.len());
+        let (name, rest) = text.split_at(end);
+        let value = if first.is_ascii_digit() { name.to_owned() } else { self.name(name, depth)? };
+        Some((value, rest.trim_start()))
+    }
+
+    fn name(self, name: &str, depth: u8) -> Option<String> {
+        if let Some(part) = name.trim_start_matches("window.").trim_start_matches("document.").strip_prefix("location.") {
+            let host = self.page.host_str()?;
+            let with_port = || self.page.port().map_or(host.to_owned(), |port| format!("{host}:{port}"));
+            return match part {
+                "host" => Some(with_port()),
+                "hostname" => Some(host.to_owned()),
+                "origin" => Some(format!("{}://{}", self.page.scheme(), with_port())),
+                "protocol" => Some(format!("{}:", self.page.scheme())),
+                _ => None,
+            };
+        }
+        if name.is_empty() || depth == 8 {
             return None;
         }
-        let value = script[at + key.len()..].trim_start_matches(['"', '\'']).trim_start().strip_prefix(':')?.trim_start();
-        if let Some(rest) = value.strip_prefix("media") {
-            return Some(format!("{media}{}", script_string(rest.trim_start().strip_prefix('+')?.trim_start())?));
-        }
-        let digits = value.len() - value.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        if digits > 0 { Some(value[..digits].to_owned()) } else { script_string(value) }
-    })
+        // Where it is set: `var name =` or `, name =`, not the attribute of a tag.
+        self.html.match_indices(name).find_map(|(at, _)| {
+            let before = self.html[..at].trim_end();
+            let set = [",", ";", "{", "var", "let", "const"].iter().any(|start| before.ends_with(start));
+            let value = self.html[at + name.len()..].trim_start().strip_prefix('=').filter(|value| set && !value.starts_with('='))?;
+            Some(self.sum(value, depth + 1)?.0)
+        })
+    }
+}
+
+fn is_name(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '_' | '$')
+}
+
+/// The objects of a list, each up to the next one. The `${` of a template starts none.
+fn script_objects(list: &str) -> impl Iterator<Item = &str> {
+    let starts: Vec<usize> = list.match_indices('{').map(|(at, _)| at).filter(|&at| !list[..at].ends_with('$')).collect();
+    let ends = starts.clone().into_iter().skip(1).chain([list.len()]);
+    starts.into_iter().zip(ends.collect::<Vec<_>>()).map(|(start, end)| &list[start..end])
 }
 
 /// What is between the brackets of `name = […]` or `name: […]`.
@@ -346,13 +418,6 @@ fn script_list<'a>(script: &'a str, name: &str) -> Option<&'a str> {
         let list = rest.strip_prefix(['=', ':'])?.trim_start().strip_prefix('[')?;
         list.split_once(']').map(|(list, _)| list)
     })
-}
-
-/// The string a script starts with, with `\/` for `/` as PHP writes it.
-fn script_string(script: &str) -> Option<String> {
-    let quote = script.chars().next().filter(|c| matches!(c, '"' | '\''))?;
-    let (string, _) = script[1..].split_once(quote)?;
-    Some(string.replace("\\/", "/"))
 }
 
 #[cfg(test)]
@@ -396,6 +461,17 @@ mod tests {
         assert_eq!(server.client_url().unwrap().as_str(), "https://media.example.net/boots.swf");
         assert_eq!(server.flashvars().unwrap(), [("lang", "en"), ("play", "https://media.example.net/play/")].map(|(a, b)| (a.to_owned(), b.to_owned())));
         assert!(from_play_page(&html.replace("socketProxy", "other"), &page).is_none());
+    }
+
+    #[test]
+    fn works_out_what_a_script_sets() {
+        let html = r#"<object data="/boots.swf"></object><script>const socketHost=window.location.host,
+            wsScheme="https:"===window.location.protocol?"wss":"ws",wsBase=`${wsScheme}://${socketHost}`,loginUrl=`${wsBase}/ws/6112`,loop=loop;
+            config={socketProxy:[{host:socketHost,port:6112,proxyUrl:loginUrl},{host:socketHost,port:9875,proxyUrl:`${wsBase}/ws/world`},
+            {host:"a"+".example",port:1,proxyUrl:"wss://"+location.hostname+"/x"},{host:loop,port:2,proxyUrl:loginUrl},...more]}</script>"#;
+        let sockets = from_play_page(html, &url("https://play.example.net/")).unwrap().sockets;
+        let expected = [("a.example:1", "x"), ("play.example.net:6112", "ws/6112"), ("play.example.net:9875", "ws/world")];
+        assert_eq!(sockets, expected.map(|(from, to)| (from.to_owned(), format!("wss://play.example.net/{to}"))).into());
     }
 
     #[test]
