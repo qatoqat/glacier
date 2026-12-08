@@ -37,6 +37,12 @@ fn axis(centre: f32, k: f32) -> Axis {
     return a;
 }
 
+// For a frame as large as the window.
+@fragment
+fn copy(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return textureLoad(src, vec2<i32>(pos.xy), 0);
+}
+
 // The same for a frame exactly twice as large: 2 fetches along each axis, weighted the same.
 @fragment
 fn tent_half(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {

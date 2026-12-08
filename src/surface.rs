@@ -238,15 +238,15 @@ impl RenderTarget for SharedTarget {
         self.config.height = down(height);
         self.surface.configure(device, &self.config);
         let (format, w, h) = (self.format(), self.config.width, self.config.height);
-        let kept = ss.on() && self.lanczos.as_mut().is_some_and(|(l, _)| l.resize(device, format, w, h, ss));
+        let kept = self.lanczos.as_mut().is_some_and(|(l, _)| l.resize(device, format, w, h, ss));
         if !kept {
-            self.lanczos = ss.on().then(|| (Lanczos::new(device, format, w, h, ss), ss));
+            self.lanczos = Some((Lanczos::new(device, format, w, h, ss), ss));
         }
         static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         self.epoch = EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
 
-    /// While supersampling, frames are drawn into the kept supersampled texture, so the renderer
+    /// Frames are drawn into a kept texture (see `lanczos`), so the renderer
     /// may redraw only what changed (Misc row "Redraw only what changed").
     fn persistent_frame(&self) -> Option<(wgpu::Texture, u64)> {
         if !ruffle_core::inexact::on(ruffle_core::inexact::PARTIAL_REDRAW) {

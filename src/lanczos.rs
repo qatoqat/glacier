@@ -1,6 +1,8 @@
 //! Supersampling: the movie is drawn larger than the window (1.5 or 2 times) and shrunk back
 //! with a Lanczos filter (`lanczos.wgsl`), which keeps edges sharper than averaging samples
 //! does and smooths everything drawn, bitmaps and text included, not only shape edges.
+//! Off, the frame is as large as the window and copied: it is kept, so only what changed is
+//! drawn anew (the window's own frames don't keep their pixels).
 
 /// How movies are supersampled.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -12,7 +14,7 @@ pub struct Supersample {
 }
 
 impl Supersample {
-    pub const OFF: Self = Self { scale: 1.0, lobes: 3.0 };
+    pub const OFF: Self = Self { scale: 1.0, lobes: 1.0 };
 
     /// From the settings: `scale` 0 (off), 15 (1.5x) or 20 (2x); `filter` 3, 2 or 1 (lobes).
     pub fn from_setting(scale: u8, filter: u8) -> Self {
@@ -20,10 +22,6 @@ impl Supersample {
             15 | 20 => Self { scale: f64::from(scale) / 10.0, lobes: f32::from(filter.clamp(1, 3)) },
             _ => Self::OFF,
         }
-    }
-
-    pub fn on(self) -> bool {
-        self.scale > 1.0
     }
 
     /// The frame's size for a window `width` x `height`.
@@ -44,8 +42,8 @@ pub struct Lanczos {
     format: wgpu::TextureFormat,
     ss: Supersample,
     layout: wgpu::BindGroupLayout,
-    across: wgpu::RenderPipeline,
-    down: wgpu::RenderPipeline,
+    /// The two Lanczos passes, across and down; none with the tent filter.
+    passes: Option<[wgpu::RenderPipeline; 2]>,
     from_frame: wgpu::BindGroup,
     from_mid: wgpu::BindGroup,
     mid: wgpu::TextureView,
@@ -99,7 +97,9 @@ fn sized(
     let frame = frame_texture.create_view(&wgpu::TextureViewDescriptor::default());
     // Not drawn into with the tent filter (else 8 bytes a pixel: 31 MB for a 1920x1012 window at 2x).
     let (mid_width, mid_height) = if tent.is_some() { (1, 1) } else { (width, frame_height) };
-    let mid = texture("supersample pass", MID_FORMAT, mid_width, mid_height)
+    // Float textures can't be drawn into everywhere on the web.
+    let mid_format = if tent.is_some() { format } else { MID_FORMAT };
+    let mid = texture("supersample pass", mid_format, mid_width, mid_height)
         .create_view(&wgpu::TextureViewDescriptor::default());
     // One pass's scale (source pixels per output pixel) and lobes, padded to 16 bytes.
     let bind = |view: &wgpu::TextureView, scale: f32| {
@@ -217,7 +217,11 @@ impl Lanczos {
                 vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
-                    entry_point: Some(if ss.scale == 2.0 { "tent_half" } else { "tent" }),
+                    entry_point: Some(match ss.scale {
+                        1.0 => "copy",
+                        2.0 => "tent_half",
+                        _ => "tent",
+                    }),
                     compilation_options: Default::default(),
                     targets: &[Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL })],
                 }),
@@ -237,9 +241,8 @@ impl Lanczos {
         });
         let s = sized(device, format, width, height, ss, &layout, tent.as_ref().map(|(_, l, s)| (l, s)));
         Self {
+            passes: tent.is_none().then(|| [pipeline("across", MID_FORMAT), pipeline("down", format)]),
             tent: tent.zip(s.tent_group).map(|((pipeline, layout, sampler), group)| Tent { pipeline, layout, sampler, group }),
-            across: pipeline("across", MID_FORMAT),
-            down: pipeline("down", format),
             format,
             ss,
             layout,
@@ -288,7 +291,8 @@ impl Lanczos {
             drop(pass);
             return encoder.finish();
         }
-        for (target, pipeline, from) in [(&self.mid, &self.across, &self.from_frame), (window, &self.down, &self.from_mid)] {
+        let Some([across, down]) = &self.passes else { return encoder.finish() };
+        for (target, pipeline, from) in [(&self.mid, across, &self.from_frame), (window, down, &self.from_mid)] {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: target,

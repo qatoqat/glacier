@@ -111,14 +111,14 @@ impl RenderTarget for CanvasTarget {
         self.config.height = down(height);
         self.surface.configure(device, &self.config);
         let (format, w, h) = (self.format(), self.config.width, self.config.height);
-        let kept = ss.on() && self.lanczos.as_mut().is_some_and(|(l, _)| l.resize(device, format, w, h, ss));
+        let kept = self.lanczos.as_mut().is_some_and(|(l, _)| l.resize(device, format, w, h, ss));
         if !kept {
-            self.lanczos = ss.on().then(|| (Lanczos::new(device, format, w, h, ss), ss));
+            self.lanczos = Some((Lanczos::new(device, format, w, h, ss), ss));
         }
         self.epoch += 1;
     }
 
-    /// While supersampling, frames are drawn into the kept supersampled texture, so the renderer
+    /// Frames are drawn into a kept texture (see `lanczos`), so the renderer
     /// may redraw only what changed.
     fn persistent_frame(&self) -> Option<(wgpu::Texture, u64)> {
         if !ruffle_core::inexact::on(ruffle_core::inexact::PARTIAL_REDRAW) {

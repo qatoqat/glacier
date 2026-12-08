@@ -53,7 +53,11 @@ Ctrl+A / C / X / V with the system clipboard.
 **Saves.** Each server's game saves go to a folder of its own, encrypted with a key from the
 desktop's keyring (`src/saves.rs`, through libsecret's `secret-tool`): the client's "Remember my
 password" only scrambles the password. Without a keyring they are plain files. The web version
-keeps them only on the player's own computer (`127.0.0.1`), unencrypted.
+encrypts them too (`web/page/src/saves.rs`), with a key the browser keeps and doesn't hand out.
+
+TODO: give the web version an address of its own (`glacier.qatoqat.com`). Browsers share storage
+between all pages of a site, so any page on qatoqat.com, and any script from elsewhere that one
+loads, could have the saves decrypted.
 
 **Control socket.** `GLACIER_CONTROL=/path/to.sock` makes glacier take commands on a local,
 owner-only socket, one per line (`click X Y`, `type TEXT`, `key F12`, `shot frame.png`,

@@ -23,12 +23,14 @@ mod settings;
 mod server;
 mod servers;
 mod kept;
+mod saves;
 mod target;
 
 use friends::{Call, Friends};
 use futures::FutureExt;
 use futures::future::LocalBoxFuture;
 use lanczos::Supersample;
+use ruffle_core::backend::storage::StorageBackend;
 use ruffle_core::context::UpdateContext;
 use ruffle_core::external::{ExternalInterface, Value};
 use ruffle_core::{Player, inexact, swf};
@@ -338,15 +340,20 @@ async fn client(server: &Server, others: &[Server]) -> Result<Movie, String> {
             Err(e) => tracing::warn!("{font}: {e:?}"),
         }
     }
+    let saves = match saves::Saves::open(server::save_folder(server.page_url().ok().as_ref(), &url)).await {
+        Ok(saves) => Some(Box::new(saves) as Box<dyn StorageBackend>),
+        Err(e) => {
+            tracing::warn!("The game's saves won't be kept: {e:?}");
+            None
+        }
+    };
     Ok(Movie {
         url: url.to_string(),
         data,
         flashvars: server.flashvars().map_err(wrong)?,
         page: Some(server.page_url().map_err(wrong)?),
         media_root: Some(server.media_root().map_err(wrong)?),
-        // What the game saves includes the password of "Remember my password", and the browser gives a
-        // site's storage to all of its pages: kept only on the player's own computer.
-        save_scope: is_local().then(|| format!("glacier.saves/{}/", server::save_folder(server.page_url().ok().as_ref(), &url))),
+        saves,
         sockets: server.sockets.clone().into_iter().collect(),
         fonts,
     })

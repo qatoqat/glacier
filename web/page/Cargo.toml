@@ -26,5 +26,5 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["r
 url = "2"
 wasm-bindgen = "=0.2.127"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Cache", "CacheStorage", "CanvasRenderingContext2d", "Document", "Element", "Event", "History", "HtmlCanvasElement", "HtmlElement", "HtmlImageElement", "KeyboardEvent", "Location", "Response", "Storage", "Window"] }
+web-sys = { version = "0.3", features = ["Cache", "CacheStorage", "CanvasRenderingContext2d", "Crypto", "CryptoKey", "Document", "Element", "Event", "History", "HtmlCanvasElement", "HtmlElement", "HtmlImageElement", "IdbDatabase", "IdbFactory", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "KeyboardEvent", "Location", "Response", "Storage", "SubtleCrypto", "Window"] }
 wgpu = "30.0.2"
