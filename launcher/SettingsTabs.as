@@ -68,8 +68,9 @@ package {
                 row(rows, 0, "Show stats (F3)", segments([[0, "Off"], [1, "Basic"], [2, "Detailed"]], s.stats_level, 74, "stats_level"));
                 var sizes:Array = [["small", "Small"], ["normal", "Normal"], ["large", "Large"], ["fullscreen", "Full"]];
                 if (web) sizes.unshift(["fill", "Fill"]);
-                row(rows, 1, web ? "Game size" : "Window size", segments(sizes, s.window_size, web ? 62 : 74, "window_size"));
-                var g:int = 2;
+                row(rows, 1, "Show redraws (F4)", segments(ON_OFF, s.redraws, 74, "redraws"));
+                row(rows, 2, web ? "Game size" : "Window size", segments(sizes, s.window_size, web ? 62 : 74, "window_size"));
+                var g:int = 3;
                 if (web) {
                     row(rows, g++, "Game position", segments([["top", "Top"], ["gap", "Lower"], ["centre", "Centre"]], s.game_place, 74, "game_place"));
                     row(rows, g++, "Space below the top bar", segments([["none", "None"], ["near", "Small"], ["far", "Large"]], s.bar_gap, 74, "bar_gap"));

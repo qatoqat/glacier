@@ -875,7 +875,10 @@ impl Page for Glacier {
             "F2" => self.call_ui("glacier_toggle_menu"),
             "F12" => self.call_ui("glacier_toggle_settings"),
             "F3" => self.toggle_stats(),
-            "F4" => ruffle_render_wgpu::damage::toggle_flashes(),
+            "F4" => {
+                ruffle_render_wgpu::damage::set_flashing(!ruffle_render_wgpu::damage::flashing());
+                self.call_ui("glacier_refresh");
+            }
             "F11" => _ = set_fullscreen(!is_fullscreen()),
             _ => return false,
         }

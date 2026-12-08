@@ -2,6 +2,7 @@
 //! in-game settings window (F12). Shared with the web page (web/page), which keeps them in the
 //! browser's storage instead.
 
+use ruffle_render_wgpu::damage;
 use ruffle_core::external::Value;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -296,6 +297,7 @@ impl Settings {
             ("built".to_owned(), Value::String(self.built.clone())),
             ("window_size".to_owned(), Value::String(self.window.map_or("", WindowSize::name).to_owned())),
         ]);
+        map.insert("redraws".to_owned(), Value::Bool(damage::flashing()));
         map.insert("stats_level".to_owned(), Value::Number(f64::from(self.stats_level())));
         for (key, level) in self.levels() {
             map.insert(key.to_owned(), Value::Number(f64::from(level)));
@@ -423,6 +425,8 @@ impl Settings {
                     _ => self.effects = level,
                 }
             }
+            // Not kept: for looking into something.
+            ("redraws", Value::Bool(on)) => damage::set_flashing(*on),
             ("stats_level", Value::Number(level)) => (self.stats, self.stats_more) = (*level >= 1.0, *level >= 2.0),
             (key, Value::Bool(on)) => match key {
                 "stats" => self.stats = *on,

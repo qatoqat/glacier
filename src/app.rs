@@ -377,7 +377,10 @@ impl App {
                 main.window.set_fullscreen(next);
             }
             Hotkey::Stats => self.toggle_stats(),
-            Hotkey::Redraws => ruffle_render_wgpu::damage::toggle_flashes(),
+            Hotkey::Redraws => {
+                ruffle_render_wgpu::damage::set_flashing(!ruffle_render_wgpu::damage::flashing());
+                self.game_call("glacier_refresh", Vec::new());
+            }
             #[cfg(feature = "devtools")]
             Hotkey::Marks => {
                 // Marks on screen, and every draw recorded: saved to snowballs.txt in the cache
