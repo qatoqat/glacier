@@ -63,8 +63,9 @@ package {
             });
             view.addEventListener(MouseEvent.MOUSE_WHEEL, function (e:MouseEvent):void { scrollTo(view.scrollRect.y - e.delta * step / 3); });
             if (touch) slide(view, scrollTo);
-            // Cheap, and only while shown: keeps up with content and scrolling done elsewhere.
-            s.addEventListener(Event.ENTER_FRAME, function (e:Event):void { place(); });
+            // Keeps up with content and scrolling done elsewhere. Closed windows get this event too, and
+            // measuring the content isn't cheap.
+            s.addEventListener(Event.ENTER_FRAME, function (e:Event):void { if (s.stage) place(); });
             scrollTo(0);
             return s;
         }
@@ -101,6 +102,7 @@ package {
                 if (slid) e.stopImmediatePropagation();
             }, true);
             view.addEventListener(Event.ENTER_FRAME, function (e:Event):void {
+                if (!view.stage) return;
                 if (held) {
                     var y:Number = view.parent.mouseY;
                     speed = slid ? (last - y + speed) / 2 : 0;

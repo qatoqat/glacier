@@ -1,4 +1,6 @@
 package {
+    import flash.display.Bitmap;
+    import flash.display.BitmapData;
     import flash.display.CapsStyle;
     import flash.display.DisplayObject;
     import flash.display.Graphics;
@@ -139,6 +141,31 @@ package {
             return y + Math.ceil(entries.length / 2) * CELL_H;
         }
 
+        // Avatars by address, and what to do with one still loading (for the tile that asked last:
+        // those before it are gone).
+        private static const avatars:Object = {};
+        private static const wanted:Object = {};
+
+        private static function withAvatar(url:String, show:Function):void {
+            if (avatars[url]) {
+                show(avatars[url]);
+                return;
+            }
+            var loading:Boolean = wanted[url] != null;
+            wanted[url] = show;
+            if (loading) return;
+            var loader:Loader = new Loader();
+            loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function (e:IOErrorEvent):void { delete wanted[url]; });
+            loader.contentLoaderInfo.addEventListener(Event.COMPLETE, function (e:Event):void {
+                var ready:Function = wanted[url], image:Bitmap = loader.content as Bitmap;
+                delete wanted[url];
+                if (!image) return;
+                avatars[url] = image.bitmapData;
+                ready(image.bitmapData);
+            });
+            loader.load(new URLRequest(url));
+        }
+
         // An avatar on a dark tile with a light rim, faded while offline.
         public static function tile(url:String, size:Number, offline:Boolean):Sprite {
             var t:Sprite = new Sprite();
@@ -149,20 +176,16 @@ package {
             g.drawRoundRect(2, 2, size - 4, size - 4, 10);
             g.endFill();
             if (url) {
-                var avatar:Loader = new Loader();
-                avatar.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, function (e:IOErrorEvent):void {});
-                avatar.contentLoaderInfo.addEventListener(Event.COMPLETE, function (e:Event):void {
-                    var img:DisplayObject = avatar.content;
-                    avatar.scaleX = avatar.scaleY = (size - 4) / Math.max(img.width, img.height, 1);
-                    if (img.hasOwnProperty("smoothing")) img["smoothing"] = true;
-                });
-                avatar.load(new URLRequest(url));
-                avatar.x = avatar.y = 2;
-                avatar.alpha = offline ? 0.5 : 1;
                 var clip:Sprite = new Sprite();
-                clip.addChild(avatar);
                 clip.scrollRect = new Rectangle(0, 0, size, size);
                 t.addChild(clip);
+                withAvatar(url, function (data:BitmapData):void {
+                    var avatar:Bitmap = new Bitmap(data, "auto", true);
+                    avatar.scaleX = avatar.scaleY = (size - 4) / Math.max(data.width, data.height, 1);
+                    avatar.x = avatar.y = 2;
+                    avatar.alpha = offline ? 0.5 : 1;
+                    clip.addChild(avatar);
+                });
             }
             t.buttonMode = true;
             t.mouseChildren = false;
@@ -176,25 +199,28 @@ package {
             // The web panel's own star markers when the server has them.
             var real:DisplayObject = FriendImages.icon(on ? "D_F_StarIconOn" : "D_F_StarIconOff", MARK, true);
             if (real) b.addChild(real);
-            var g:Graphics = real ? new Sprite().graphics : b.graphics;
+            else drawMark(b.graphics, on);
+            b.x = (CELL_W - TILE) / 2 + 2;
+            b.y = 2;
+            b.buttonMode = true;
+            b.addEventListener(MouseEvent.CLICK, function (e:MouseEvent):void { click(); });
+            return b;
+        }
+
+        private static function drawMark(g:Graphics, on:Boolean):void {
             g.beginFill(on ? 0xFFCC00 : 0x6DABD7, on ? 1 : 0.9);
             g.drawCircle(0, 0, 6);
             g.endFill();
             if (on) {
                 g.lineStyle(1.5, 0xFFFFFF);
                 g.drawCircle(0, 0, 6);
-            } else {
-                g.beginFill(0xFFFFFF);
-                for (var i:int = 0; i < 12; i++) {
-                    g.drawCircle(Math.cos(i * Math.PI / 6) * 6, Math.sin(i * Math.PI / 6) * 6, 0.9);
-                }
-                g.endFill();
+                return;
             }
-            b.x = (CELL_W - TILE) / 2 + 2;
-            b.y = 2;
-            b.buttonMode = true;
-            b.addEventListener(MouseEvent.CLICK, function (e:MouseEvent):void { click(); });
-            return b;
+            g.beginFill(0xFFFFFF);
+            for (var i:int = 0; i < 12; i++) {
+                g.drawCircle(Math.cos(i * Math.PI / 6) * 6, Math.sin(i * Math.PI / 6) * 6, 0.9);
+            }
+            g.endFill();
         }
 
         // A small round accept (tick) or deny (cross) button.
