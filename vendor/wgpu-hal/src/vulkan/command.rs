@@ -12,10 +12,10 @@ const ALLOCATION_GRANULARITY: u32 = 1;
 /// Free command buffers a pool keeps after a reset at most; the rest are freed with their memory.
 /// More than any usual frame needs: with 16, a frame of 40 passes freed and made anew 24 of them each
 /// time (on a Pixel 8 a sixth of the CPU time). `TRIM_WINDOW` lets go of what a burst needed.
-const KEEP_FREE: usize = 256;
+const KEEP_FREE: usize = 1024;
 /// Reset cycles after which a pool keeps only as many buffers as its busiest cycle in that
 /// window used: a room load's burst otherwise stayed in every pool it touched.
-const TRIM_WINDOW: u32 = 64;
+const TRIM_WINDOW: u32 = 256;
 const DST_IMAGE_LAYOUT: vk::ImageLayout = vk::ImageLayout::TRANSFER_DST_OPTIMAL;
 
 impl super::Texture {
