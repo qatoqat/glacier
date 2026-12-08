@@ -26,9 +26,13 @@ impl Detail<'_> {
         let (width, height) = self.size;
         let scale = if self.scale > 1.0 { format!(" ({}x)", self.scale) } else { String::new() };
         let why = ruffle_render_wgpu::damage::why_whole();
+        let hidden = match ruffle_render_wgpu::damage::hidden() {
+            0 => String::new(),
+            n => format!("\nhidden things skipped: {n}"),
+        };
         let why = if why.is_empty() { why } else { format!("\nwhole for {why}") };
         format!(
-            "{gpu}\nredraws/s: {whole:.0} whole, {part:.0} small ({area:.0}% each), {none:.0} not needed{why}\nlongest frame {:.0} ms\n{width} x {height}{scale}\n{}",
+            "{gpu}\nredraws/s: {whole:.0} whole, {part:.0} small ({area:.0}% each), {none:.0} not needed{why}{hidden}\nlongest frame {:.0} ms\n{width} x {height}{scale}\n{}",
             self.longest, self.renderer
         )
     }

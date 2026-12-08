@@ -288,6 +288,8 @@ impl Settings {
         player.set_eased(vec!["puffleAvatarClip".to_owned()], puffle_ease, puffle_curve);
         player.set_sharp_text(self.sharp_text);
         player.set_inexact(optimizations);
+        let skip_hidden = optimizations & ruffle_core::inexact::SKIP_HIDDEN != 0;
+        damage::SKIP_HIDDEN.store(skip_hidden, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn to_value(&self) -> Value {
