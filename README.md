@@ -1,4 +1,4 @@
-<p align="center"><a href="https://qatoqat.com/app/glacier/"><img src="docs/banner.png" alt="Glacier: play Club Penguin private servers, no Flash needed" width="100%"></a></p>
+<p align="center"><a href="https://qatoqat.com/app/glacier/"><img src="docs/banner.png" alt="Glacier" width="100%"></a></p>
 
 <p align="center">
   <a href="https://qatoqat.com/app/glacier/"><img src="https://img.shields.io/badge/play-in_your_browser-22a4f3?style=for-the-badge" alt="Play in your browser"></a>
@@ -8,8 +8,7 @@
   <img src="https://img.shields.io/badge/made_with-Rust-b7410e?style=for-the-badge&logo=rust" alt="Made with Rust">
 </p>
 
-Glacier plays Club Penguin private servers such as Club Penguin Zero. It needs no Flash Player, uses
-little memory and moves smoothly, up to your screen's own refresh rate.
+A client for Club Penguin private servers such as Club Penguin Zero. It works without Flash Player.
 
 ## Play
 
