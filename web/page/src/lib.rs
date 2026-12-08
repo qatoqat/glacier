@@ -58,6 +58,9 @@ const SAVED: &str = "glacier.settings";
 /// The game's size in the page (a class of `#game`), and its place in the browser's storage.
 const SIZES: [&str; 4] = ["fill", "small", "normal", "large"];
 const SAVED_SIZE: &str = "glacier.size";
+const SAVED_PLACE: &str = "glacier.place";
+/// Where the game and its bar are in a taller window: at its top, a little below, or in the middle.
+const PLACES: [&str; 3] = ["top", "gap", "centre"];
 
 /// Frames are drawn at most this often (ms), unless things move smoothly; also how often pointer
 /// moves go to the movie while a button is held.
@@ -92,6 +95,7 @@ struct Glacier {
     /// The typed address no game was found at.
     not_found: RefCell<String>,
     size: Cell<&'static str>,
+    place: Cell<&'static str>,
     /// The uncompressed bytes of the launcher and the UI, to know their code by.
     own: [Vec<u8>; 2],
     ui_loaded: Cell<bool>,
@@ -167,6 +171,7 @@ async fn start() {
         started: Cell::new(false),
         not_found: RefCell::default(),
         size: Cell::new(SIZES[0]),
+        place: Cell::new(PLACES[0]),
         own: [LAUNCHER, UI].map(|movie| swf::decompress_swf(movie).map(|movie| movie.data).unwrap_or_default()),
         ui_loaded: Cell::new(false),
         ui_ready: Cell::new(false),
@@ -185,6 +190,9 @@ async fn start() {
     PAGE.with(|p| *p.borrow_mut() = Some(page.clone()));
     if let Some(size) = storage().and_then(|s| s.get_item(SAVED_SIZE).ok()?) {
         page.resize(&size);
+    }
+    if let Some(place) = storage().and_then(|s| s.get_item(SAVED_PLACE).ok()?) {
+        page.place(&place);
     }
     button(&page, "menu", |page| page.call_ui("glacier_toggle_menu"));
     button(&page, "open-menu", |page| page.call_ui("glacier_toggle_menu"));
@@ -560,14 +568,34 @@ impl Glacier {
 
     /// The game's size in the page.
     fn resize(&self, size: &str) {
-        let Some(size) = SIZES.into_iter().find(|s| *s == size) else { return };
-        self.size.set(size);
-        if let Some(game) = element("game") {
-            game.set_class_name(size);
+        if let Some(size) = SIZES.into_iter().find(|s| *s == size) {
+            self.size.set(size);
+            self.lay_out();
+        }
+    }
+
+    fn place(&self, place: &str) {
+        if let Some(place) = PLACES.into_iter().find(|p| *p == place) {
+            self.place.set(place);
+            self.lay_out();
+        }
+    }
+
+    /// The page's styles do the rest.
+    fn lay_out(&self) {
+        if let Some(root) = web_sys::window().and_then(|w| w.document()?.document_element()) {
+            root.set_class_name(&format!("{} {}", self.size.get(), self.place.get()));
         }
     }
 
     fn set(&self, key: &str, value: &Value) {
+        if let ("game_place", Value::String(place)) = (key, value) {
+            self.place(place);
+            if let Some(storage) = storage() {
+                let _ = storage.set_item(SAVED_PLACE, self.place.get());
+            }
+            return;
+        }
         if let ("window_size", Value::String(size)) = (key, value) {
             let _ = set_fullscreen(size == "fullscreen");
             self.resize(size);
@@ -599,6 +627,7 @@ impl Glacier {
             map.insert("active".to_owned(), Value::String(self.active.get().to_owned()));
             let size = if is_fullscreen() { "fullscreen" } else { self.size.get() };
             map.insert("window_size".to_owned(), Value::String(size.to_owned()));
+            map.insert("game_place".to_owned(), Value::String(self.place.get().to_owned()));
             if let Some(Value::List(rows)) = map.get_mut("optimizations") {
                 let hidden = |key: &str| inexact::ALL.iter().any(|o| o.key == key && o.bit & NOT_HERE != 0);
                 rows.retain(|row| !matches!(row, Value::Object(row) if matches!(row.get("key"), Some(Value::String(key)) if hidden(key))));
@@ -656,6 +685,10 @@ impl Glacier {
                 lines = format!("{lines}\n{}", detail.lines());
             }
             self.show_stats(player, &lines);
+            // For scripts that test the page.
+            if let Some(element) = element("player") {
+                let _ = element.set_attribute("data-stats", &lines.replace('\n', " | "));
+            }
         }
     }
 

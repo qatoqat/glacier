@@ -9,16 +9,26 @@
   <title>Glacier</title>
   <link rel="icon" href="data:image/svg+xml;base64,{icon}">
   <style>
-    :root { --bar: 2.5rem; }
-    :root { --wide: min(100vw, (100vh - 2 * var(--bar)) * 19 / 12); }
+    /* The size and the place chosen in the settings are the root's classes. --width and --height are the game's:
+       the one chosen, or as much of it as fits in the same shape. --above is what is left over it and its bar. */
+    :root { --bar: 2.5rem; --most: 100000px;
+      --height: round(down, min(100vh - 2 * var(--bar), 100vw * 12 / 19, var(--most)), 1px);
+      --width: round(down, min(100vw, (100vh - 2 * var(--bar)) * 19 / 12, var(--most) * 19 / 12), 1px);
+      --spare: max(0px, 100vh - 2 * var(--bar) - var(--height)); --above: 0px; }
+    :root.small { --most: 450px; }
+    :root.normal { --most: 600px; }
+    :root.large { --most: 900px; }
+    :root.gap { --above: min(4rem, var(--spare) / 2); }
+    :root.centre { --above: calc(var(--spare) / 2); }
     html, body { margin: 0; height: 100%; background: #22a4f3; overflow: hidden; }
     /* No room for the bars (a phone on its side), or the whole screen is the game's. */
     @media (max-height: 520px) { :root { --bar: 0px; } }
-    :root:fullscreen { --bar: 0px; }
+    :root:fullscreen { --bar: 0px; --most: 100000px; --above: calc(var(--spare) / 2); }
     body { display: grid; grid-template-rows: var(--bar) auto var(--bar); justify-items: center; align-content: start;
+      box-sizing: border-box; padding-top: var(--above);
       font: 700 0.9375rem/1 "Nunito", "Baloo 2", ui-rounded, "Noto Sans", system-ui, sans-serif; color: #fff; }
-    /* As wide as the game's picture in the space between the bars. */
-    #top, #bottom { box-sizing: border-box; width: var(--wide); height: var(--bar);
+    /* As wide as the game. */
+    #top, #bottom { box-sizing: border-box; width: var(--width); height: var(--bar);
       padding: 0 12px; display: flex; align-items: center; gap: 8px; overflow: hidden; }
     #bottom { justify-content: center; align-items: flex-start; padding-top: 0.4em; }
     #top { container-type: inline-size; gap: 1.2em; }
@@ -41,23 +51,13 @@
     @container (max-width: 440px) { #top #stats, #top #then { display: none; } }
     #top kbd { font: inherit; }
     /* Below its button. */
-    #downloads { box-sizing: border-box; width: 16rem; margin: 0; padding: 0.4em; inset: var(--bar) calc((100vw - var(--wide)) / 2 + 12px) auto auto; border: 0; border-radius: 0.5em;
+    #downloads { box-sizing: border-box; width: 16rem; margin: 0; padding: 0.4em; inset: calc(var(--above) + var(--bar)) calc((100vw - var(--width)) / 2 + 12px) auto auto; border: 0; border-radius: 0.5em;
       background: #007ad2; color: #fff; box-shadow: 0 0.2em 0.8em #003f7880; }
     #downloads > * { display: flex; justify-content: space-between; align-items: center; height: 2.4em; padding: 0 0.7em; border-radius: 0.33em; }
     #downloads a { height: 3.2em; line-height: 1.25; color: inherit; text-decoration: none; }
     #downloads a:hover, #downloads a:focus-visible { background: #0069b8; }
     #downloads small { color: #bfe6ff; font-size: 0.8em; }
-    /* No taller than the picture, so the line below it is just below. */
-    #game { position: relative; width: 100vw; height: min(100vh - 2 * var(--bar), 100vw * 12 / 19); }
-    :root:fullscreen body { align-content: center; }
-    #game.small { --w: 712; --h: 450; }
-    #game.normal { --w: 950; --h: 600; }
-    #game.large { --w: 1425; --h: 900; }
-    /* That size, or as much of it as fits in the same shape. */
-    :root:not(:fullscreen) #game:is(.small, .normal, .large) {
-      width: round(down, min(var(--w) * 1px, 100vw, (100vh - 2 * var(--bar)) * var(--w) / var(--h)), 1px);
-      height: round(down, min(var(--h) * 1px, 100vh - 2 * var(--bar), 100vw * var(--h) / var(--w)), 1px);
-    }
+    #game { position: relative; width: var(--width); height: var(--height); }
     #player { width: 100%; height: 100%; outline: none; overflow: hidden; }
     #player canvas { width: 100%; height: 100%; display: block; }
     /* The way into the menu while the top bar is away. */

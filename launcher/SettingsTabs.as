@@ -69,13 +69,15 @@ package {
                 var sizes:Array = [["small", "Small"], ["normal", "Normal"], ["large", "Large"], ["fullscreen", "Full"]];
                 if (web) sizes.unshift(["fill", "Fill"]);
                 row(rows, 1, web ? "Game size" : "Window size", segments(sizes, s.window_size, web ? 62 : 74, "window_size"));
-                note(rows, 2, "Small is 712 x 450 (0.75x), Normal 950 x 600, Large 1425 x 900 (1.5x). "
+                var g:int = 2;
+                if (web) row(rows, g++, "Game position", segments([["top", "Top"], ["gap", "Gap"], ["centre", "Centre"]], s.game_place, 74, "game_place"));
+                note(rows, g++, "Small is 712 x 450 (0.75x), Normal 950 x 600, Large 1425 x 900 (1.5x). "
                     + (web ? "Fill is the browser's window, Full the whole screen (F11, Esc goes back)." : "Full is the whole screen (also F11)."));
-                heading(rows, 3, "Skip parts of the game (applies on next server load)");
-                row(rows, 4, "Skip new-player intro", segments(ON_OFF, s.skip_intro, 74, "skip_intro"));
-                row(rows, 5, "Skip puffle & mine HUDs", segments(ON_OFF, s.skip_huds, 74, "skip_huds"));
-                row(rows, 6, "Skip stamps & chat suggestions", segments(ON_OFF, s.skip_extras, 74, "skip_extras"));
-                note(rows, 7, "Skipping saves memory (about 100, 70 and 13 MB) but takes the tour and quests, puffle tricks, "
+                heading(rows, g++, "Skip parts of the game (applies on next server load)");
+                row(rows, g++, "Skip new-player intro", segments(ON_OFF, s.skip_intro, 74, "skip_intro"));
+                row(rows, g++, "Skip puffle & mine HUDs", segments(ON_OFF, s.skip_huds, 74, "skip_huds"));
+                row(rows, g++, "Skip stamps & chat suggestions", segments(ON_OFF, s.skip_extras, 74, "skip_extras"));
+                note(rows, g++, "Skipping saves memory (about 100, 70 and 13 MB) but takes the tour and quests, puffle tricks, "
                     + "the mine's coin count, the stamp book and phrase suggestions with it.");
             }
             return rows;
