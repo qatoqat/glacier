@@ -19,7 +19,7 @@ forked and optimized Ruffle 0.8.0
 | **Android** 12 or newer | [**Download the app**](https://github.com/qatoqat/glacier/releases/latest/download/glacier-android.apk), open it and allow your browser to install apps |
 | **Debian 12+, Ubuntu 22.04+** | [**Download the .deb**](https://github.com/qatoqat/glacier/releases/latest/download/glacier-debian-ubuntu.deb), then `sudo apt install ./glacier-debian-ubuntu.deb` |
 | **Arch Linux** | [**Download the package**](https://github.com/qatoqat/glacier/releases/latest/download/glacier-arch.pkg.tar.zst), then `sudo pacman -U glacier-arch.pkg.tar.zst` |
-| **Windows** 10 or newer | [**Download the zip**](https://github.com/qatoqat/glacier/releases/download/v0.1.2-windows/glacier-windows.zip), unpack it and start `glacier.exe`. [Built by GitHub](https://github.com/qatoqat/glacier/actions/workflows/windows.yml) from this code |
+| **Windows** 10 or newer | [**Download the zip**](https://github.com/qatoqat/glacier/releases/download/v0.1.3-windows/glacier-windows.zip), unpack it and start `glacier.exe`. [Built by GitHub](https://github.com/qatoqat/glacier/actions/workflows/windows.yml) from this code |
 
 Pick a server, or choose **Add new server** and type the address you play at. You need an account on
 that server.
@@ -161,6 +161,11 @@ client's own buddy button: a window like the player card (draggable by its heade
 2-wide grid of avatar tiles, requests first, and a name search that matches friends' names
 first and otherwise asks the game (`findPlayer` → `foundPlayer`), offering Add as friend.
 Tiles open player cards; best friends toggle when the server enables them.
+
+**Updates.** A downloaded release asks GitHub for a newer one when it starts (`src/update.rs`; Settings >
+General turns that off) and offers it at the top right of the server list. A click downloads it, checks
+its SHA-256 and installs it: through apt or pacman on Linux (which asks for the password), Android's
+installer, or by replacing its own files on Windows. Builds of your own don't look.
 
 **Media cache.** SWFs, sounds and images from servers are kept in `~/.cache/glacier/media`
 (`src/media_cache.rs`): used as is within the server's `max-age`, then revalidated with its
