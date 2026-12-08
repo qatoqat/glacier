@@ -1,0 +1,30 @@
+# glacier in a browser page: ruffle_web's player with glacier's in-game UI and settings (see src/lib.rs).
+# Built by ../src/main.rs.
+[package]
+name = "glacier-page"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ruffle_core = { path = "../../../ruffle/core" }
+ruffle_render = { path = "../../../ruffle/render" }
+ruffle_render_wgpu = { path = "../../../ruffle/render/wgpu" }
+ruffle_web = { path = "../../../ruffle/web", features = ["glacier"] }
+anyhow = "1"
+base64 = "0.23"
+futures = "0.3"
+js-sys = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry"] }
+url = "2"
+wasm-bindgen = "=0.2.127"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Cache", "CacheStorage", "CanvasRenderingContext2d", "Document", "Element", "Event", "History", "HtmlCanvasElement", "HtmlElement", "HtmlImageElement", "KeyboardEvent", "Location", "Response", "Storage", "Window"] }
+wgpu = "30.0.2"

@@ -1,0 +1,4 @@
+# Release builds group the code that runs every frame at the start of .text (fewer resident code
+# pages); see link/cc-order.sh. Falls back to a plain `cc` link when the linker is not lld.
+[target.x86_64-unknown-linux-gnu]
+linker = "link/cc-order.sh"

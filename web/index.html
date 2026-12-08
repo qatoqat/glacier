@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Only glacier's own script runs here; the servers' files are data to it. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:; connect-src * ws: wss: data: blob:; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Glacier</title>
+  <link rel="icon" href="data:image/svg+xml;base64,{icon}">
+  <style>
+    :root { --bar: 2.5rem; }
+    :root { --wide: min(100vw, (100vh - 2 * var(--bar)) * 19 / 12); }
+    html, body { margin: 0; height: 100%; background: #22a4f3; overflow: hidden; }
+    /* No room for the bars (a phone on its side), or the whole screen is the game's. */
+    @media (max-height: 520px) { :root { --bar: 0px; } }
+    :root:fullscreen { --bar: 0px; }
+    body { display: grid; grid-template-rows: var(--bar) auto var(--bar); justify-items: center; align-content: start;
+      font: 700 0.9375rem/1 "Nunito", "Baloo 2", ui-rounded, "Noto Sans", system-ui, sans-serif; color: #fff; }
+    /* As wide as the game's picture in the space between the bars. */
+    #top, #bottom { box-sizing: border-box; width: var(--wide); height: var(--bar);
+      padding: 0 12px; display: flex; align-items: center; gap: 8px; overflow: hidden; }
+    #bottom { justify-content: center; align-items: flex-start; padding-top: 0.4em; }
+    #top { container-type: inline-size; gap: 1.2em; }
+    #top button { display: flex; align-items: center; gap: 0.27em; height: 1.75em; padding: 0; border: 0; border-radius: 0.33em;
+      background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+    #top button:hover, #top button:focus-visible { color: #d5efff; }
+    #top svg { width: 1.07em; height: 1.07em; fill: currentColor; }
+    /* A house is heavier below: centred, it looks lower than the text. */
+    #top #home svg { width: 1.47em; height: 1.47em; transform: translateY(-0.13em); }
+    #top #then { width: 0.6em; height: 0.93em; margin: 0 -0.4em 0 -0.53em; transform: translateY(0.07em); fill: none; stroke: #0a78cc; stroke-width: 3.5; }
+    #top #full { margin-left: auto; }
+    #top .box { gap: 0.47em; padding: 0 0.67em; background: #007ad2; }
+    #top #full { gap: 0.67em; padding-right: 0; background: #008ce1; overflow: hidden; }
+    #top #full i { display: grid; place-items: center; width: 1.75em; height: 100%; background: #007ad2; }
+    #top #get { margin-left: -0.4em; }
+    #top .box:hover, #top .box:focus-visible, #top #full:hover i, #top #full:focus-visible i { color: #fff; background: #0069b8; }
+    #top #full:hover, #top #full:focus-visible { background: #007ad2; }
+    @container (max-width: 780px) { #top kbd { display: none; } }
+    @container (max-width: 640px) { #top .box span { display: none; } #top #full { padding-left: 0; } }
+    @container (max-width: 440px) { #top #stats, #top #then { display: none; } }
+    #top kbd { font: inherit; }
+    /* Below its button. */
+    #downloads { box-sizing: border-box; width: 16rem; margin: 0; padding: 0.4em; inset: var(--bar) calc((100vw - var(--wide)) / 2 + 12px) auto auto; border: 0; border-radius: 0.5em;
+      background: #007ad2; color: #fff; box-shadow: 0 0.2em 0.8em #003f7880; }
+    #downloads > * { display: flex; justify-content: space-between; align-items: center; height: 2.4em; padding: 0 0.7em; border-radius: 0.33em; }
+    #downloads a { color: inherit; text-decoration: none; }
+    #downloads a:hover, #downloads a:focus-visible { background: #0069b8; }
+    #downloads small { color: #bfe6ff; font-size: 0.8em; }
+    /* No taller than the picture, so the line below it is just below. */
+    #game { position: relative; width: 100vw; height: min(100vh - 2 * var(--bar), 100vw * 12 / 19); }
+    :root:fullscreen body { align-content: center; }
+    #game.small { --w: 712; --h: 450; }
+    #game.normal { --w: 950; --h: 600; }
+    #game.large { --w: 1425; --h: 900; }
+    /* That size, or as much of it as fits in the same shape. */
+    :root:not(:fullscreen) #game:is(.small, .normal, .large) {
+      width: round(down, min(var(--w) * 1px, 100vw, (100vh - 2 * var(--bar)) * var(--w) / var(--h)), 1px);
+      height: round(down, min(var(--h) * 1px, 100vh - 2 * var(--bar), 100vw * var(--h) / var(--w)), 1px);
+    }
+    #player { width: 100%; height: 100%; outline: none; overflow: hidden; }
+    #player canvas { width: 100%; height: 100%; display: block; }
+    /* The way into the menu while the top bar is away. */
+    #menu { display: none; position: absolute; left: 4px; bottom: 4px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px;
+      background: #00529b; color: #fff; font: 13px sans-serif; opacity: 0.45; cursor: pointer; }
+    #menu:hover { opacity: 1; }
+    :root:fullscreen body:not(.launcher) #menu { display: block; }
+    @media (max-height: 520px) { body:not(.launcher) #menu { display: block; } }
+    #message { position: fixed; inset: 40% 0 auto; text-align: center; font: 18px sans-serif; color: #fff;
+      text-shadow: 0 0 4px #000; pointer-events: none; white-space: pre-wrap; }
+    /* A script that is gone (a page kept from before an update) leaves the first message up. */
+    .loading::after { content: "\A Still nothing? Reload the page."; opacity: 0; animation: late 0s 20s forwards; }
+    @keyframes late { to { opacity: 1; } }
+    #about { visibility: hidden; font: 11px sans-serif; }
+    .launcher #about { visibility: visible; }
+    #about a { color: inherit; }
+  </style>
+</head>
+<body>
+  <header id="top">
+    <button id="home" title="Server list"><svg viewBox="0 0 24 24"><path d="M12 1.5 0.8 12.2l1.9 2L4 13v9.5h5.8v-7h4.4v7H20V13l1.3 1.2 1.9-2z"/></svg></button>
+    <svg id="then" viewBox="0 0 9 14"><path d="M1.5 1.5 7 7l-5.5 5.5"/></svg>
+    <button id="open-menu">Menu <kbd>(F2)</kbd></button>
+    <button id="stats">Status <kbd>(F3)</kbd></button>
+    <button id="settings">Settings <kbd>(F12)</kbd></button>
+    <button id="full" class="box" title="Full screen (F11)"><span>Go Full Screen</span><i><svg viewBox="0 0 24 24"><path d="M2 2h8v4H6v4H2zM14 2h8v8h-4V6h-4zM2 14h4v4h4v4H2zM18 14h4v8h-8v-4h4z"/></svg></i></button>
+    <button id="get" class="box" title="Download" popovertarget="downloads"><svg viewBox="0 0 24 24"><path d="M2.5 8v9.5a4 4 0 0 0 4 4h11a4 4 0 0 0 4-4V8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M10.2 5h3.6v5H18l-6 7-6-7h4.2z"/></svg><span>Download</span></button>
+  </header>
+  <main id="game">
+    <div id="player"></div>
+    <button id="menu" title="Glacier menu (F2)" tabindex="-1">&#9776;</button>
+  </main>
+  <footer id="bottom">
+    <div id="about">Unofficial: not affiliated with any organizations. <a href="licenses.txt" target="_blank" rel="noopener">Licenses</a></div>
+  </footer>
+  <div id="downloads" popover>
+    <div>Desktop (Linux) <small>Coming soon</small></div>
+    <div>Android <small>Coming soon</small></div>
+    <a href="https://github.com/qatoqat/glacier" target="_blank" rel="noopener">GitHub</a>
+  </div>
+  <div id="message"><span class="loading">Loading Glacier&hellip;</span></div>
+  <noscript>Glacier needs JavaScript.</noscript>
+  <script type="module" src="{script}"></script>
+</body>
+</html>

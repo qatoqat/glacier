@@ -1,0 +1,3 @@
+# Never every CPU (this machine resets under full load); the engine's build goes through `buildlock`.
+[build]
+jobs = 8

@@ -1,0 +1,137 @@
+[package]
+name = "glacier"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Minimal native Club Penguin private-server client built on Ruffle"
+
+[dependencies]
+ruffle_core = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf", features = ["audio", "mp3", "aac", "nellymoser", "lzma", "default_font", "default_compatibility_rules"] }
+ruffle_render_wgpu = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf" }
+ruffle_video_software = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf" }
+ruffle_frontend_utils = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf", features = ["cpal", "navigator"] }
+winit = "0.30.13"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
+async-task = "4.7.1"
+url = "2"
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+dirs = "6"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"
+serde_json = "1"
+encoding_rs = "0.8"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
+tokio-tungstenite = { version = "0.28", features = ["native-tls"] }
+tungstenite = { version = "0.28", default-features = false, features = ["handshake"], optional = true }
+async-channel = "2.5"
+futures = "0.3"
+ruffle_render = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf" }
+wgpu = "30.0.2"
+mimalloc = { version = "0.1.52", optional = true }
+memmap2 = "0.9"
+image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "gif"] }
+arboard = { version = "3", features = ["wayland-data-control"] }
+flate2 = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[[bin]]
+name = "glacier-captcha"
+path = "src/bin/glacier-captcha.rs"
+required-features = ["captcha"]
+
+[features]
+# Optimizations that may differ from Flash Player, behind Misc > Engine (vanilla or optimized). On by default;
+# leave them out of a release with `--no-default-features`.
+default = ["inexact", "captcha"]
+inexact = ["ruffle_core/inexact"]
+# Test tools, left out of release builds: quick join (`GLACIER_JOIN`) and the control socket's
+# cursor, connect, joined, tree and props commands.
+devtools = ["ruffle_core/inspect"]
+# mimalloc instead of the system allocator (see `main.rs`).
+mimalloc = ["dep:mimalloc"]
+# Sampling heap profiler (src/memprof.rs; control command `memprof PATH`, report with
+# glacier-testkit/memprof-report.py).
+memprof = ["devtools"]
+# The glacier-captcha helper: drives an installed Chromium-based browser over the DevTools protocol
+# (tungstenite is already built for tokio-tungstenite). Without it a captcha server reports it missing.
+captcha = ["dep:tungstenite"]
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+# One unit: ~9% smaller code (fewer pages resident) and a little faster, for a ~3x longer build.
+codegen-units = 1
+# Function names and lines in profiles (perf) without full debug info.
+debug = "line-tables-only"
+
+# Code that runs rarely (decoding, parsing, networking, shader translation) optimized for size
+# (binary ~0.9 MB smaller; no RSS or fps change measured).
+[profile.release.package.image]
+opt-level = "s"
+[profile.release.package.png]
+opt-level = "s"
+[profile.release.package.zune-jpeg]
+opt-level = "s"
+[profile.release.package.lzma-rs]
+opt-level = "s"
+[profile.release.package.flate2]
+opt-level = "s"
+[profile.release.package.miniz_oxide]
+opt-level = "s"
+[profile.release.package.regex]
+opt-level = "s"
+[profile.release.package.regex-automata]
+opt-level = "s"
+[profile.release.package.regex-syntax]
+opt-level = "s"
+[profile.release.package.naga]
+opt-level = "s"
+[profile.release.package.hyper]
+opt-level = "s"
+[profile.release.package.reqwest]
+opt-level = "s"
+[profile.release.package.rustls]
+opt-level = "s"
+[profile.release.package.h2]
+opt-level = "s"
+[profile.release.package.quick-xml]
+opt-level = "s"
+[profile.release.package.serde_json]
+opt-level = "s"
+[profile.release.package.toml]
+opt-level = "s"
+[profile.release.package.toml_edit]
+opt-level = "s"
+[profile.release.package.url]
+opt-level = "s"
+[profile.release.package.idna]
+opt-level = "s"
+[profile.release.package.winit]
+opt-level = "s"
+[profile.release.package.sctk-adwaita]
+opt-level = "s"
+[profile.release.package.ttf-parser]
+opt-level = "s"
+[profile.release.package.arboard]
+opt-level = "s"
+
+# Ruffle with glacier's patches: branch `main` of a local checkout at ../ruffle.
+[patch."https://github.com/ruffle-rs/ruffle"]
+ruffle_core = { path = "../ruffle/core" }
+ruffle_render = { path = "../ruffle/render" }
+ruffle_render_wgpu = { path = "../ruffle/render/wgpu" }
+ruffle_video_software = { path = "../ruffle/video/software" }
+ruffle_frontend_utils = { path = "../ruffle/frontend-utils" }
+
+# wgpu-core with a bounded pool of free command encoders (vendor/wgpu-core/src/command/allocator.rs).
+[patch.crates-io]
+wgpu-core = { path = "vendor/wgpu-core" }
+# wgpu-hal whose Vulkan encoders free surplus command buffers and their memory on reset
+# (vendor/wgpu-hal/src/vulkan/command.rs reset_all).
+wgpu-hal = { path = "vendor/wgpu-hal" }

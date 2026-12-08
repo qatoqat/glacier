@@ -1,0 +1,1378 @@
+# Functions that run in a room at rest, hottest first (link/hot-functions.py; used by link/cc-order.sh).
+<ruffle_core::display_object::container::DisplayObjectContainer as ruffle_core::display_object::container::TDisplayObjectContainer>::render_children
+ruffle_core::display_object::render_base
+<ruffle_core::display_object::movie_clip::MovieClip as ruffle_core::display_object::TDisplayObject>::enter_frame
+<ruffle_render::transform::TransformStack>::push
+<ruffle_core::display_object::movie_clip::MovieClip as ruffle_core::display_object::interactive::TInteractiveObject>::event_dispatch
+<ruffle_core::display_object::graphic::Graphic>::get_or_retessellate_handle::{closure#0}
+<cpal::platform::platform_impl::Device as cpal::traits::DeviceTrait>::build_output_stream::<f32, <ruffle_frontend_utils::backends::audio::CpalAudioBackend>::new::{closure#1}, <ruffle_frontend_utils::backends::audio::CpalAudioBackend>::new::{closure#0}>::{closure#0}
+<ruffle_core::display_object::graphic::Graphic as ruffle_core::display_object::TDisplayObject>::render_self
+<symphonia_bundle_mp3::layer3::Layer3 as symphonia_bundle_mp3::common::Layer>::decode
+<ruffle_core::avm1::activation::Activation>::run_actions
+<ruffle_render_wgpu::damage::State>::next
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::self_bounds
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::render_bounds_with_transform
+ruffle_render_wgpu::damage::hash_transform::<fnv::FnvHasher>
+<ruffle_core::display_object::motion::Motion>::glide::<ruffle_core::display_object::render_base::{closure#4}, ruffle_core::display_object::render_base::{closure#5}>
+<gc_arena::context::Context>::do_collection::<ruffle_core::player::GcRoot>
+<ruffle_core::avm1::property_map::PropertyMap<ruffle_core::avm1::property::Property>>::index_of
+wgpu_core::command::render::encode_render_pass
+<ruffle_core::player::Player>::run_actions
+<ruffle_core::display_object::container::DisplayObjectContainer as ruffle_core::display_object::container::TDisplayObjectContainer>::raw_container
+<ruffle_core::avm2::activation::Activation>::run_actions
+ruffle_core::avm1::object::search_prototype
+<ruffle_core::display_object::movie_clip::MovieClip>::run_frame_internal
+<ruffle_core::backend::audio::mixer::ConverterStream<ruffle_core::backend::audio::mixer::EventSoundStream, dasp_interpolate::linear::Linear<[i16; 2]>> as dasp_signal::Signal>::next
+<ruffle_core::display_object::movie_clip::MovieClip as ruffle_core::display_object::TDisplayObject>::construct_frame
+<gc_arena::context::Context>::sweep_one
+<ruffle_core::display_object::movie_clip::MovieClip>::run_frame_avm1
+ruffle_render_wgpu::damage::hash_command::<fnv::FnvHasher>
+<winit::platform_impl::linux::wayland::event_loop::EventLoop<glacier::app::UserEvent>>::poll_events_with_timeout::<&mut &mut <winit::event_loop::EventLoop<glacier::app::UserEvent>>::run_app<glacier::app::App>::{closure#0}>
+<ruffle_core::display_object::edit_text::EditText as ruffle_core::display_object::TDisplayObject>::render_self
+ruffle_render_wgpu::damage::hash_matrix::<fnv::FnvHasher>
+ruffle_core::avm2::function::exec
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::render_self
+<ruffle_core::player::Player>::tick
+<wgpu_core::device::queue::Queue>::submit
+<ruffle_render_wgpu::surface::commands::WgpuCommandHandler as ruffle_render::commands::CommandHandler>::render_shape
+<ruffle_core::avm1::function::Avm1Function>::exec
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::apply_place_object
+<ruffle_core::display_object::DisplayObjectBase>::put_matrix
+<bitstream_io::BigEndian>::read_bits_checked::<4294967295, &mut &[u8], u32>
+<ruffle_core::avm2::value::Value>::call_method_with_args
+<ruffle_core::avm2::Avm2>::may_have_listeners
+<ruffle_core::avm1::object::script_object::Object>::get_opt::<ruffle_common::avm_string::avm_string::AvmString>
+<wgpu_core::command::bind::Binder>::change_pipeline_layout
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::pre_render
+<wgpu_core::command::memory_init::CommandBufferTextureMemoryActions>::register_init_action
+<ruffle_core::display_object::loader_display::LoaderDisplay as ruffle_core::display_object::TDisplayObject>::enter_frame
+<ruffle_core::display_object::graphic::Graphic as ruffle_core::display_object::TDisplayObject>::construct_frame
+<ruffle_core::display_object::movie_clip::MovieClip>::place_object
+<winit::event_loop::EventLoop<glacier::app::UserEvent>>::run_app::<glacier::app::App>::{closure#0}
+core::iter::adapters::filter_map::filter_map_fold::<&ruffle_core::display_object::DisplayObject, ruffle_common::avm_string::avm_string::AvmString, (), <ruffle_core::display_object::container::ChildContainer>::may_have_name::{closure#0}, core::iter::adapters::map::map_fold<ruffle_common::avm_string::avm_string::AvmString, u64, (), <ruffle_core::display_object::container::ChildContainer>::may_have_name::{closure#1}, core::iter::adapters::map::map_fold<u64, (u64, ()), (), <hashbrown::set::HashSet<u64, foldhash::fast::FixedState> as core::iter::traits::collect::Extend<u64>>::extend<core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<core::iter::adapters::chain::Chain<core::slice::iter::Iter<ruffle_core::display_object::DisplayObject>, alloc::collections::btree::map::Values<i32, ruffle_core::display_object::DisplayObject>>, <ruffle_core::display_object::container::ChildContainer>::may_have_name::{closure#0}>, <ruffle_core::display_object::container::ChildContainer>::may_have_name::{closure#1}>>::{closure#0}, core::iter::traits::iterator::Iterator::for_each::call<(u64, ()), <hashbrown::map::HashMap<u64, (), foldhash::fast::FixedState> as core::iter::traits::collect::Extend<(u64, ())>>::extend<core::iter::adapters::map::Map<core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<core::iter::adapters::chain::Chain<core::slice::iter::Iter<ruffle_core::display_object::DisplayObject>, alloc::collections::btree::map::Values<i32, ruffle_core::display_object::DisplayObject>>, <ruffle_core::display_object::container::ChildContainer>::may_have_name::{closure#0}>, <ruffle_core::display_object::container::ChildContainer>::may_have_name::{closure#1}>, <hashbrown::set::HashSet<u64, foldhash::fast::FixedState> as core::iter::traits::collect::Extend<u64>>::extend<core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<core::iter::adapters::chain::Chain<core::slice::iter::Iter<ruffle_core::display_object::DisplayObject>, alloc::collections::btree::map::Values<i32, ruffle_core::display_object::DisplayObject>>, <ruffle_core::display_object::container::ChildContainer>::may_have_name::{closure#0}>, <ruffle_core::display_object::container::ChildContainer>::may_have_name::{closure#1}>>::{closure#0}>>::{closure#0}>::{closure#0}>::{closure#0}>::{closure#0}>::{closure#0}
+<wgpu_core::command::bind::Binder>::assign_group
+<ruffle_core::avm2::activation::Activation>::init_from_method
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::culled
+<ruffle_core::avm2::events::DispatchList>::get_event
+<ruffle_core::display_object::movie_clip::MovieClip>::run_goto_now
+<hashbrown::map::HashMap<u64, (u32, usize, u32, usize), core::hash::BuildHasherDefault<fnv::FnvHasher>>>::rustc_entry
+<wgpu_core::global::Global>::render_pass_set_bind_group
+<ruffle_render_wgpu::backend::WgpuRenderBackend<glacier::surface::SharedTarget> as ruffle_render::backend::RenderBackend>::submit_frame
+<swf::read::Reader>::read_place_object_2_or_3
+<ruffle_core::display_object::motion::Motion>::moved
+<ruffle_core::display_object::graphic::Graphic as ruffle_core::display_object::TDisplayObject>::replace_with
+<wgpu_core::track::texture::TextureUsageScope>::merge_single
+<ruffle_core::display_object::movie_clip::QueuedTagList>::queue_add
+core::ptr::drop_glue::<ruffle_render::commands::Command>
+<wgpu_core::global::Global>::render_pass_set_pipeline
+<ruffle_core::timer::Timers>::update_timers
+<ruffle_render_wgpu::surface::Surface>::draw_commands_into
+<ruffle_core::player::Player>::run_frame
+<ruffle_core::backend::audio::decoders::mp3::Mp3Decoder as core::iter::traits::iterator::Iterator>::next
+<ruffle_render::matrix::Matrix as core::ops::arith::Mul<swf::types::rectangle::Rectangle<swf::types::twips::Twips>>>::mul
+<wgpu_core::command::render::VertexState>::update_limits
+<ruffle_core::avm2::object::script_object::ScriptObjectData as gc_arena::collect::Collect>::trace::<gc_arena::context::Context>
+<ruffle_core::display_object::movie_clip::MovieClip as ruffle_core::display_object::TDisplayObject>::run_frame_scripts
+<ruffle_core::avm1::object::script_object::Object>::call_method
+glacier::media_cache::mapped::keep::{closure#0}::{closure#0}
+<ruffle_core::backend::audio::mixer::EventSoundStream as dasp_signal::Signal>::next
+<symphonia_core::audio::SampleBuffer<i16>>::copy_interleaved_ref
+<core::iter::adapters::flatten::FlattenCompat<_, _> as core::iter::traits::double_ended::DoubleEndedIterator>::try_rfold::flatten::<alloc::collections::btree::map::Iter<i32, alloc::vec::Vec<ruffle_core::avm2::events::EventHandler>>, (), core::ops::control_flow::ControlFlow<&ruffle_core::avm2::events::EventHandler>, core::iter::adapters::map::map_try_fold<(&i32, &alloc::vec::Vec<ruffle_core::avm2::events::EventHandler>), core::slice::iter::Iter<ruffle_core::avm2::events::EventHandler>, (), core::ops::control_flow::ControlFlow<&ruffle_core::avm2::events::EventHandler>, <ruffle_core::avm2::events::DispatchList>::iter_event_handlers::{closure#0}, <core::iter::adapters::flatten::FlattenCompat<_, _>>::iter_try_fold::flatten<core::slice::iter::Iter<ruffle_core::avm2::events::EventHandler>, (), core::ops::control_flow::ControlFlow<&ruffle_core::avm2::events::EventHandler>, <core::iter::adapters::flatten::FlattenCompat<_, _> as core::iter::traits::iterator::Iterator>::try_fold::flatten<core::slice::iter::Iter<ruffle_core::avm2::events::EventHandler>, (), core::ops::control_flow::ControlFlow<&ruffle_core::avm2::events::EventHandler>, core::iter::traits::iterator::Iterator::find::check<&ruffle_core::avm2::events::EventHandler, &mut <ruffle_core::avm2::events::DispatchList>::iter_event_handlers::{closure#1}>::{closure#0}>::{closure#0}>::{closure#0}>::{closure#0}>::{closure#0}
+<<gc_arena::types::CollectVtable>::vtable_for<gc_arena::lock::RefLock<ruffle_core::avm1::object::script_object::ObjectData>>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::drawing::Drawing>::render
+<ruffle_core::player::Player>::render
+core::ptr::drop_glue::<wgpu_core::track::Tracker>
+<ruffle_core::display_object::movie_clip::MovieClip>::may_have_event_method
+<wgpu_core::device::queue::PendingSubmission>::submit
+<ruffle_core::avm2::object::class_object::ClassObject>::call_init
+core::ptr::drop_glue::<wgpu_core::track::texture::TextureTracker>
+<ruffle_core::display_object::stage::Stage>::render_viewport
+<swf::read::Reader>::read_matrix
+<ruffle_core::avm1::object_reference::MovieClipReference>::resolve_reference
+<ruffle_core::avm1::activation::Activation>::get_variable
+<wgpu_profiler::profiler::GpuProfiler>::end_frame
+<swf::avm1::read::Reader>::read_push_value
+wgpu_core::command::pass::flush_bindings_helper
+<ruffle_core::avm1::property_map::PropertyMap<ruffle_core::avm1::property::Property>>::entry
+<wgpu_core::instance::Surface>::get_current_texture
+<ruffle_core::avm2::Avm2>::broadcast_event
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::set_render_pipeline
+ruffle_render_wgpu::damage::cull
+<wgpu_core::command::render::VertexState>::set_buffer
+<ruffle_core::avm2::activation::Activation>::coerce_and_setup_arguments
+<wgpu_core::device::resource::Device>::create_texture_view
+<ruffle_core::avm1::runtime::Avm1>::run_frame
+<alloc::raw_vec::RawVecInner>::finish_grow
+<wgpu_core::registry::Registry<wgpu_core::resource::Fallible<wgpu_core::resource::Buffer>>>::get
+<wgpu_core::track::buffer::BufferUsageScope>::merge_bind_group
+<wgpu_core::global::Global>::device_create_command_encoder
+<wgpu_core::global::Global>::command_encoder_begin_render_pass
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::construct_frame
+<wgpu_core::global::Global>::render_pass_set_vertex_buffer
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::local_to_global_matrix_without_own_scroll_rect
+<ruffle_core::avm2::value::Value>::coerce_to_type
+<ruffle_core::display_object::container::DisplayObjectContainer as ruffle_core::display_object::container::TDisplayObjectContainer>::child_by_name
+<wgpu_hal::vulkan::swapchain::native::NativeSwapchain as wgpu_hal::vulkan::swapchain::Swapchain>::acquire
+ruffle_core::avm2::events::dispatch_event_to_target
+<wgpu_core::storage::Storage<wgpu_core::resource::Fallible<wgpu_core::resource::Buffer>>>::get
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::reset_all
+<ruffle_core::backend::audio::mixer::ConverterStream<ruffle_core::backend::audio::mixer::EventSoundStream, dasp_interpolate::linear::Linear<[i16; 2]>> as dasp_signal::Signal>::is_exhausted
+<ruffle_core::avm1::object::script_object::Object>::get_data_hashed
+ceil
+<core::iter::adapters::filter::Filter<ruffle_core::display_object::container::RenderIter, <ruffle_core::display_object::movie_clip::MovieClip>::run_goto_now::{closure#2}> as core::iter::traits::iterator::Iterator>::next
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::CommandEncoder>::begin_encoding
+<ruffle_render_wgpu::surface::commands::WgpuCommandHandler>::add_to_current::<<ruffle_render_wgpu::surface::commands::WgpuCommandHandler as ruffle_render::commands::CommandHandler>::render_bitmap::{closure#0}>
+<ruffle_core::display_object::graphic::Graphic>::prefetch
+<ruffle_core::font::glyph::Glyph>::render
+core::ptr::drop_glue::<wgpu_core::track::texture::TextureUsageScope>
+<alloc::collections::btree::map::BTreeMap<ruffle_core::timer::TimerKey, ruffle_core::timer::Timer>>::range::<ruffle_core::timer::TimerKey, core::ops::range::RangeTo<ruffle_core::timer::TimerKey>>
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::run_frame_scripts
+<ruffle_core::avm1::object_reference::MovieClipReference>::try_from_stage_object
+<ruffle_core::avm1::object::script_object::Object>::get_data
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::set_parent
+<ruffle_core::display_object::container::DisplayObjectContainer as ruffle_core::display_object::container::TDisplayObjectContainer>::remove_child_directly
+<ruffle_core::player::Player>::update_sockets
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::CommandEncoder>::begin_render_pass
+<std::sync::mpsc::TryIter<ruffle_core::background_tessellation::Done> as core::iter::traits::iterator::Iterator>::next
+<ruffle_core::player::Player>::update_timers
+<wgpu_core::command::render::State>::is_ready
+<wgpu_core::command::CommandEncoder>::encode_commands
+<wgpu_core::track::texture::TextureTracker>::set_from_usage_scope
+<wgpu_core::track::buffer::BufferTracker>::set_from_usage_scope
+<wgpu_core::device::queue::Queue>::maintain
+<wgpu_core::global::Global>::command_encoder_finish
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::render_with_options
+<ruffle_core::backend::audio::AudioManager>::audio_skew_time
+<ruffle_core::avm1::object::script_object::Object>::has_property_hashed
+<wgpu_core::init_tracker::InitTracker<u64>>::create_action
+<wgpu_core::track::UsageScope as core::ops::drop::Drop>::drop
+<wgpu_core::lock::vanilla::RwLock<wgpu_core::init_tracker::InitTracker<u64>>>::read
+<wgpu::backend::wgpu_core::CoreSurface as wgpu::dispatch::SurfaceInterface>::get_current_texture
+<ruffle_core::socket::Sockets>::update_sockets
+<ruffle_core::display_object::graphic::Graphic>::from_shared
+<std::sys::pal::unix::time::Timespec>::now
+<hashbrown::map::HashMap<ruffle_common::avm_string::avm_string::AvmString, alloc::vec::Vec<ruffle_core::avm2::object::WeakObject>, core::hash::BuildHasherDefault<fnv::FnvHasher>>>::get::<ruffle_common::avm_string::avm_string::AvmString>
+<wgpu_core::registry::Registry<alloc::sync::Arc<wgpu_core::command::CommandEncoder>>>::get
+<ruffle_core::avm1::scope::Scope>::resolve
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::transition_textures
+ruffle_core::display_object::render_base::{closure#11}
+<wgpu_core::global::Global>::texture_create_view
+<ruffle_core::avm1::object::script_object::Object>::has_property
+<ruffle_render_wgpu::surface::buffers::ChunkBufferBuilder>::add_draw
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::bounds_with_transform
+<wgpu_core::command::render::State>::flush_vertex_buffers
+<wgpu::util::belt::StagingBelt>::receive_chunks
+<wgpu_hal::vulkan::Device as wgpu_hal::Device>::create_texture_view
+<wgpu_core::global::Global>::render_pass_end
+<calloop::sys::Poll>::poll
+core::ptr::drop_glue::<ruffle_render_wgpu::surface::buffers::DrawOffsets>
+cpal::host::alsa::output_stream_worker
+<ruffle_core::display_object::container::DisplayObjectContainer as ruffle_core::display_object::container::TDisplayObjectContainer>::replace_at_depth
+<ruffle_core::avm1::value::Value>::coerce_to_string
+<wgpu_hal::vulkan::Queue as wgpu_hal::Queue>::submit
+<std::sys::pal::unix::time::Timespec>::sub_timespec
+<ruffle_core::avm1::object::script_object::Object>::define_value::<ruffle_common::avm_string::avm_string::AvmString>
+<wgpu_core::device::queue::Queue>::present
+<ruffle_core::display_object::DisplayObjectBase>::note_children_changed
+symphonia_bundle_mp3::layer3::requantize::requantize_long
+<ruffle_render_wgpu::surface::buffers::ChunkBufferBuilder>::add_transform
+<ruffle_core::display_object::movie_clip::MovieClip>::run_goto_now::{closure#3}
+<ruffle_core::player::Player>::preload
+<wgpu_core::command::InnerCommandEncoder as core::ops::drop::Drop>::drop
+<ruffle_core::avm1::object::script_object::Object>::get_keys
+<wgpu_core::track::texture::TextureUsageScope>::clear
+<ruffle_core::avm1::activation::Activation>::pop_call_args
+core::ptr::drop_glue::<wgpu_core::track::stateless::StatelessTracker<wgpu_core::binding_model::BindGroup>>
+<ruffle_core::library::MovieLibrary>::materialize
+core::ptr::drop_glue::<wgpu_profiler::scope::Scope<wgpu::api::command_encoder::CommandEncoder>>
+<wgpu_hal::vulkan::Adapter as wgpu_hal::Adapter>::texture_format_capabilities
+<wgpu::api::render_pass::RenderPass>::draw_indexed
+<wgpu_core::track::buffer::BufferUsageScope>::merge_single
+ruffle_wstr::utils::swf_to_lowercase
+<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&u16>
+ruffle_core::display_object::motion::snaps
+<wgpu_core::track::texture::DeviceTextureTracker>::set_from_usage_scope_and_drain_transitions
+<ruffle_core::display_object::container::DisplayObjectContainer as ruffle_core::display_object::container::TDisplayObjectContainer>::raw_container_mut
+<wayland_backend::sys::client::Backend>::flush
+<wgpu_core::registry::Registry<alloc::sync::Arc<wgpu_core::instance::Surface>>>::get
+<ruffle_render_wgpu::surface::commands::WgpuCommandHandler as ruffle_render::commands::CommandHandler>::render_bitmap
+<core::cell::RefCell<calloop::sources::DispatcherInner<calloop_wayland_source::WaylandSource<winit::platform_impl::linux::wayland::state::WinitState>, <winit::platform_impl::linux::wayland::event_loop::EventLoop<glacier::app::UserEvent>>::new::{closure#1}>> as calloop::sources::EventDispatcher<winit::platform_impl::linux::wayland::state::WinitState>>::before_handle_events
+<ruffle_render_wgpu::backend::WgpuRenderBackend<glacier::surface::SharedTarget> as ruffle_render::backend::RenderBackend>::viewport_dimensions
+<ruffle_core::library::Library>::library_for_movie_mut
+<ruffle_core::player::Player>::update_net_connections
+<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::iter::adapters::filter::Filter<core::iter::adapters::map::Map<core::slice::iter::Iter<rustix::event::epoll::Event>, <polling::epoll::Events>::iter::{closure#0}>, <polling::Events>::iter::{closure#0}>, <calloop::sys::Poll>::poll::{closure#0}>, core::result::Result<core::convert::Infallible, core::io::error::Error>> as core::iter::traits::iterator::Iterator>::next
+<ruffle_core::font::glyph::Glyph>::glyph_render_data
+<ruffle_wstr::buf::WString>::push_str
+<polling::Poller>::wait_impl
+<wgpu_hal::vulkan::DeviceShared>::make_render_pass
+symphonia_bundle_mp3::header::parse_frame_header
+<ruffle_core::avm2::stack::Stack>::get_frame
+<wgpu_hal::vulkan::Fence as core::any::Any>::type_id
+ruffle_wstr::ops::str_eq_ignore_case
+<wgpu_core::global::Global>::render_pass_set_index_buffer
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::local_to_global_matrix
+<ruffle_core::player::GcRootData as gc_arena::collect::Collect>::trace::<gc_arena::context::Context>
+<ruffle_core::display_object::movie_clip::MovieClip>::run_local_frame_scripts
+<ruffle_core::avm2::object::stage_object::StageObject>::for_display_object
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::method::MethodData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::net_connection::NetConnections>::update_connections
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::create_texture_view
+core::ptr::drop_glue::<wgpu_core::track::stateless::StatelessTracker<wgpu_core::pipeline::RenderPipeline>>
+<lyon_tessellation::fill::FillTessellator>::process_events
+<ruffle_core::display_object::movie_clip::MovieClip>::run_abc_and_symbol_tags
+<wgpu_core::device::resource::Device>::new_usage_scope
+<ruffle_core::avm1::object::script_object::Object>::set_internal
+<wgpu_core::binding_model::BindGroup>::try_raw
+<ruffle_core::avm1::value::Value>::coerce_to_object
+<ruffle_render_wgpu::mesh::Mesh as core::any::Any>::type_id
+<alloc::collections::btree::map::BTreeMap<i32, ruffle_core::display_object::DisplayObject>>::insert
+<ruffle_core::avm1::property_map::Thin<ruffle_core::avm1::property::Property>>::reserve_exact
+<wgpu_core::device::resource::Device>::maintain
+<wgpu_core::device::resource::Device>::describe_format_features
+<ruffle_core::display_object::graphic::Graphic as ruffle_core::display_object::TDisplayObject>::post_instantiation
+<ruffle_core::loader::LoadManager>::preload_tick
+round
+<wgpu_core::resource::Buffer>::map_async
+<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>
+<ruffle_render::filters::Filter>::scale
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::vtable::VTableData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<core::iter::adapters::map::Map<core::iter::adapters::filter::Filter<core::iter::adapters::flatten::FlatMap<core::iter::adapters::rev::Rev<core::iter::adapters::flatten::Flatten<core::option::IntoIter<&alloc::collections::btree::map::BTreeMap<i32, alloc::vec::Vec<ruffle_core::avm2::events::EventHandler>>>>>, core::slice::iter::Iter<ruffle_core::avm2::events::EventHandler>, <ruffle_core::avm2::events::DispatchList>::iter_event_handlers::{closure#0}>, <ruffle_core::avm2::events::DispatchList>::iter_event_handlers::{closure#1}>, <ruffle_core::avm2::events::DispatchList>::iter_event_handlers::{closure#2}> as core::iter::traits::iterator::Iterator>::next
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::path
+<core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write
+<wgpu_core::device::RenderPassContext>::check_compatible::<wgpu_core::pipeline::RenderPipeline>
+<ruffle_core::library::MovieLibrary>::instantiate_by_id
+<wgpu::api::surface::Surface>::get_current_texture
+<wgpu_core::track::texture::DeviceTextureTracker>::set_single
+<wgpu_profiler::profiler::GpuProfiler>::process_timings_recursive
+<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&ruffle_core::events::KeyCode>
+<ruffle_core::avm2::value::Value>::is_of_type
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::destroy_texture_view
+<wgpu_core::track::texture::DeviceTextureTracker>::insert_single
+ruffle_core::display_object::container::dispatch_removed_event
+<ruffle_core::avm1::property_map::VacantEntry<ruffle_core::avm1::property::Property>>::insert
+<wgpu_core::registry::Registry<alloc::sync::Arc<wgpu_core::resource::Texture>>>::prepare
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::set_bind_group
+<ruffle_render_wgpu::buffer_pool::TexturePool>::get_globals
+<wgpu_hal::vulkan::Texture as core::any::Any>::type_id
+<wgpu::util::belt::StagingBelt>::recall::{closure#0}
+ruffle_core::background_tessellation::drain
+<wgpu_hal::vulkan::Surface as wgpu_hal::dynamic::surface::DynSurface>::acquire_texture
+<wgpu::util::belt::StagingBelt>::allocate
+<wgpu_core::registry::Registry<alloc::sync::Arc<wgpu_core::device::queue::Queue>>>::get
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::property_map::PropertyMap<ruffle_core::avm2::property::Property>>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_render_wgpu::surface::buffers::ChunkBufferBuilder>::new
+ruffle_core::avm2::object::script_object::scriptobject_allocator
+<wayland_backend::sys::client_impl::Dispatcher>::dispatch_pending
+core::ptr::drop_glue::<alloc::vec::Vec<alloc::sync::Arc<wgpu_core::resource::TextureView>>>
+<ruffle_core::avm2::object::event_object::EventObject>::bare_event
+<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&ruffle_common::tag_utils::SwfMovie>
+<ruffle_render_wgpu::buffer_pool::TexturePool>::get_texture
+<wgpu_hal::vulkan::semaphore_list::SemaphoreList>::push_inner
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::transition_buffers
+wgpu_core::track::metadata::resize_bitvec::<usize>
+<ruffle_wstr::buf::WString>::push_byte
+symphonia_bundle_mp3::header::sync_frame::<symphonia_core::io::media_source_stream::MediaSourceStream>
+ruffle_core::display_object::release_bitmap_caches
+<ruffle_core::player::Player>::mutate_with_update_context::<<ruffle_core::player::Player>::update_mouse_state::{closure#0}, bool>
+<core::cell::RefCell<calloop::sources::DispatcherInner<calloop_wayland_source::WaylandSource<winit::platform_impl::linux::wayland::state::WinitState>, <winit::platform_impl::linux::wayland::event_loop::EventLoop<glacier::app::UserEvent>>::new::{closure#1}>> as calloop::sources::EventDispatcher<winit::platform_impl::linux::wayland::state::WinitState>>::before_sleep
+<ruffle_core::avm2::script::Script>::ensure_globals
+core::ptr::drop_glue::<wgpu_profiler::scope::OwningScope<wgpu::api::render_pass::RenderPass>>
+<ruffle_render_wgpu::buffer_builder::BufferBuilder as core::ops::drop::Drop>::drop
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::set_vertex_buffer
+<wgpu_core::identity::IdentityManager<wgpu_core::id::markers::Texture>>::free
+<ruffle_core::display_object::movie_clip::MovieClip>::instantiate_child
+<wgpu_core::command::render::RecycledCommands as core::ops::drop::Drop>::drop
+<ruffle_core::player::Player>::time_til_next_frame
+trunc
+core::fmt::write
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::array_object::ArrayObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::avm1::value::Value>::abstract_eq
+<wgpu_hal::vulkan::Buffer as core::any::Any>::type_id
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::allow_as_mask
+<wgpu::backend::wgpu_core::CoreTexture as wgpu::dispatch::TextureInterface>::create_view
+__floattidf
+<ruffle_core::avm1::object::script_object::Object>::length
+core::str::converts::from_utf8
+<wgpu_hal::vulkan::Device as wgpu_hal::Device>::map_buffer
+<wgpu_hal::vulkan::Texture as wgpu_hal::dynamic::DynResource>::as_any
+<wgpu::api::queue::Queue>::submit::<[wgpu::api::command_buffer::CommandBuffer; 1]>::{closure#0}
+ruffle_core::avm2::object::event_object::event_allocator
+<ruffle_common::avm_string::repr::AvmStringRepr>::from_raw_exact
+<wgpu_hal::vulkan::swapchain::native::NativeSurfaceTextureMetadata as wgpu_hal::vulkan::swapchain::SurfaceTextureMetadata>::get_semaphore_guard
+<ruffle_core::display_object::container::DisplayObjectContainer as ruffle_core::display_object::container::TDisplayObjectContainer>::remove_child
+<wgpu_core::command::bind::compat::BoundBindGroupLayouts>::get_invalid
+<wgpu_core::binding_model::BindGroup as wgpu_core::resource::ParentDevice>::same_device
+<ruffle_core::avm2::object::WeakObject>::upgrade
+<winit::platform_impl::linux::wayland::window::state::WindowState>::refresh_frame
+<wgpu_core::resource::Texture>::new
+<wgpu_core::resource::Buffer as wgpu_core::resource::ParentDevice>::same_device
+<wgpu_hal::vulkan::Fence as wgpu_hal::dynamic::DynResource>::as_any
+<ruffle_common::avm_string::interner::WeakSet<ruffle_common::avm_string::repr::AvmStringRepr>>::entry::<ruffle_wstr::common::WStr>
+<ruffle_core::display_object::edit_text::EditText as ruffle_core::display_object::TDisplayObject>::construct_frame
+floor
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_common::avm_string::repr::AvmStringRepr>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+core::ptr::drop_glue::<wgpu_core::device::queue::EncoderInFlight>
+<wgpu_core::track::texture::TextureTracker>::set_size
+<symphonia_bundle_mp3::decoder::MpaDecoder as symphonia_core::codecs::Decoder>::decode
+<ruffle_core::display_object::movie_clip::MovieClip>::remove_object
+<wgpu_core::global::Global>::texture_view_drop
+<wgpu_core::global::Global>::texture_drop
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm1::function::Avm1Function>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::avm2::object::array_object::ArrayObject>::from_storage
+<wayland_backend::sys::client_impl::InnerBackend>::dispatch_inner_queue
+<ruffle_render_wgpu::surface::commands::WgpuCommandHandler>::push_command
+<ruffle_render_wgpu::surface::commands::WgpuCommandHandler as ruffle_render::commands::CommandHandler>::draw_rect
+<swf::tag_code::TagCode>::from_u16
+<ruffle_core::loader::LoadManager>::run_exit_frame
+<ruffle_core::avm1::object::script_object::Object>::native
+<wgpu_core::resource::Buffer>::get_mapped_range
+ruffle_core::avm1::globals::function::apply
+<ruffle_core::display_object::edit_text::EditText>::layout_to_local_matrix
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::begin_render_pass
+<wgpu::api::buffer::BufferSlice>::get_mapped_range_mut
+core::ptr::drop_glue::<wgpu_core::resource::TextureView>
+glacier::run::{closure#0}::{closure#1}
+<wgpu_hal::vulkan::swapchain::native::NativeSwapchain as wgpu_hal::vulkan::swapchain::Swapchain>::present
+<wgpu_core::resource::Buffer>::resolve_binding_size
+<ruffle_frontend_utils::backends::audio::CpalAudioBackend as ruffle_core::backend::audio::AudioBackend>::position_resolution
+<wgpu_core::global::Global>::queue_submit
+core::ptr::drop_glue::<ruffle_core::avm1::property_map::Repr<ruffle_core::avm1::property::Property>>
+<wgpu_hal::vulkan::Buffer as wgpu_hal::dynamic::DynResource>::as_any
+<wgpu::util::belt::StagingBelt>::recall
+<ruffle_core::avm1::globals::array::ArrayBuilder>::new
+core::slice::sort::stable::quicksort::quicksort::<(i32, ruffle_core::display_object::movie_clip::QueuedTag), <[(i32, ruffle_core::display_object::movie_clip::QueuedTag)]>::sort_by_key<u64, <ruffle_core::display_object::movie_clip::MovieClip>::unqueue_filtered<<ruffle_core::display_object::movie_clip::MovieClip as ruffle_core::display_object::TDisplayObject>::enter_frame::{closure#0}>::{closure#1}>::{closure#0}>
+<ruffle_core::avm2::value::Value>::coerce_to_string
+<wgpu_core::track::metadata::ResourceMetadata<alloc::sync::Arc<wgpu_core::resource::Texture>>>::set_size
+<wgpu_hal::vulkan::Queue as wgpu_hal::dynamic::queue::DynQueue>::submit
+<wayland_backend::sys::client_impl::InnerReadEventsGuard>::read
+<wgpu::backend::wgpu_core::CoreCommandEncoder as wgpu::dispatch::CommandEncoderInterface>::begin_render_pass
+core::ptr::drop_glue::<alloc::vec::drain::Drain<winit::event::Event<()>>>
+<ruffle_core::avm1::value::Value as core::cmp::PartialEq>::eq
+core::slice::sort::shared::smallsort::insertion_sort_shift_left::<(i32, ruffle_core::display_object::movie_clip::QueuedTag), <[(i32, ruffle_core::display_object::movie_clip::QueuedTag)]>::sort_by_key<u64, <ruffle_core::display_object::movie_clip::MovieClip>::unqueue_filtered<<ruffle_core::display_object::movie_clip::MovieClip>::run_frame_internal::{closure#1}>::{closure#1}>::{closure#0}>
+<i32 as core::fmt::Display>::fmt
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::class::ClassData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::avm1::value::Value>::abstract_lt
+<wgpu_profiler::profiler::GpuProfiler>::begin_query::<wgpu::api::command_encoder::CommandEncoder, &str>
+roundf
+<ruffle_core::avm2::array::ArrayStorage>::splice
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::script::TranslationUnitData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<wgpu_core::command::render::RenderPassInfo>::finish
+<ruffle_core::avm2::Avm2>::has_broadcast_listeners
+<ruffle_render::recycle::VecPool<ruffle_render::commands::Command>>::give_used
+<ruffle_render_wgpu::buffer_builder::BufferBuilder>::add::<ruffle_render_wgpu::PosUvVertex>
+core::ptr::drop_glue::<wgpu::api::buffer::BufferViewMut>
+<alloc::vec::Vec<u8> as core::convert::AsRef<[u8]>>::as_ref
+<hashbrown::raw::RawTable<((wgpu_core::track::TrackerIndex, u32, u32), ())>>::reserve_rehash::<hashbrown::map::make_hasher<(wgpu_core::track::TrackerIndex, u32, u32), (), core::hash::BuildHasherDefault<rustc_hash::FxHasher>>::{closure#0}>
+ruffle_core::avm2::globals::flash::display::display_object::new_rectangle
+<wgpu::util::belt::StagingBelt>::finish
+<wgpu_core::global::Global>::command_buffer_drop
+<wgpu_hal::vulkan::PrivateCapabilities>::map_texture_format
+<wgpu_hal::vulkan::BindGroup as core::any::Any>::type_id
+<wgpu_core::resource::TextureView as wgpu_core::resource::ParentDevice>::same_device
+<wgpu_core::pipeline::RenderPipeline as wgpu_core::resource::ParentDevice>::same_device
+<ruffle_core::player::Player>::update_drag
+<wgpu_core::global::Global>::command_encoder_copy_buffer_to_buffer
+<memmap2::Mmap as core::convert::AsRef<[u8]>>::as_ref
+core::ptr::drop_glue::<wgpu_core::resource::Texture>
+<wgpu_core::registry::FutureId<alloc::sync::Arc<wgpu_core::resource::Texture>>>::assign
+<ruffle_core::timer::Timers>::due_within
+ruffle_core::display_object::motion::blend
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::set_filters
+<ruffle_render::commands::CommandList>::execute::<ruffle_render_wgpu::surface::commands::WgpuCommandHandler>
+core::ptr::drop_glue::<wgpu_core::command::render::VertexState>
+<wgpu_core::global::Global>::surface_get_current_texture
+<wgpu_core::registry::Registry<alloc::sync::Arc<wgpu_core::device::resource::Device>>>::get
+<wgpu_core::instance::Surface>::present
+alloc::fmt::format::format_inner
+<hashbrown::raw::RawTableInner>::fallible_with_capacity::<allocator_api2::stable::alloc::global::Global>
+<ruffle_core::backend::audio::mixer::AudioMixer>::get_sound_position
+<wgpu_hal::vulkan::Surface as core::any::Any>::type_id
+<wgpu_hal::vulkan::TextureView as core::any::Any>::type_id
+<wgpu_types::texture::format::TextureFormat>::sample_type
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::filters
+core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<alloc::rc::Rc<core::cell::RefCell<dyn calloop::sources::IdleDispatcher<winit::platform_impl::linux::wayland::state::WinitState>>>>>
+<alloc::raw_vec::RawVec<core::option::Option<&wgpu_core::resource::TextureInner>>>::grow_one
+<ruffle_core::display_object::DisplayObjectBase>::set_filters
+<wgpu_core::command::render::RenderPassInfo>::start::check_attachment_overlap::{closure#0}
+core::ptr::drop_glue::<wgpu_core::indirect_validation::draw::DrawResources>
+<ruffle_render::filters::Filter as core::clone::Clone>::clone
+<hashbrown::raw::RawTable<(u32, alloc::vec::Vec<wgpu_profiler::profiler_query::GpuProfilerQuery>)>>::reserve_rehash::<hashbrown::map::make_hasher<u32, alloc::vec::Vec<wgpu_profiler::profiler_query::GpuProfilerQuery>, std::hash::random::RandomState>::{closure#0}>
+<ruffle_core::avm1::object::script_object::Object>::new_impl
+<alloc::vec::Vec<wgpu_core::init_tracker::buffer::BufferInitTrackerAction>>::extend_trusted::<core::option::IntoIter<wgpu_core::init_tracker::buffer::BufferInitTrackerAction>>
+<wayland_backend::sys::client_impl::InnerReadEventsGuard>::try_new
+<wgpu_core::global::Global>::buffer_unmap
+<ruffle_core::avm1::function::FunctionObject>::exec
+<wgpu::util::belt::StagingBelt>::write_buffer
+<wgpu_hal::vulkan::RenderPipeline as core::any::Any>::type_id
+core::ptr::drop_glue::<wgpu_core::command::bind::compat::BoundBindGroupLayouts>
+core::ptr::drop_glue::<wgpu_core::command::render::RenderPass>
+<alloc::collections::btree::map::BTreeMap<ruffle_core::timer::TimerKey, ruffle_core::timer::Timer>>::insert
+<wgpu_core::binding_model::BindGroup>::validate_dynamic_bindings
+<wgpu_core::command::memory_init::CommandBufferTextureMemoryActions>::register_implicit_init
+<wgpu_core::weak_vec::WeakVec<wgpu_core::binding_model::BindGroup>>::push
+<wgpu::backend::wgpu_core::CoreQueue as wgpu::dispatch::QueueInterface>::present
+<ruffle_core::avm2::method::Method>::resolve_info
+<wgpu_hal::vulkan::SurfaceTexture as core::borrow::Borrow<dyn wgpu_hal::dynamic::DynTexture>>::borrow
+<ruffle_common::avm_string::avm_string::AvmString>::new_utf8::<alloc::borrow::Cow<str>>
+<wgpu_core::resource::Buffer>::map
+<ruffle_core::display_object::movie_clip::MovieClipData>::from_gc
+<ruffle_core::avm1::property_map::PropertyMap<ruffle_core::avm1::property::Property>>::contains_key::<ruffle_common::avm_string::avm_string::AvmString>
+<ruffle_core::avm2::Avm2>::update_pending_workers
+<ruffle_core::display_object::stage::Stage as ruffle_core::display_object::TDisplayObject>::enter_frame
+core::ptr::drop_glue::<core::option::Option<wgpu_core::command::render::RenderPassColorAttachment<wgpu_core::resource::Fallible<wgpu_core::resource::TextureView>>>>
+<wgpu::backend::wgpu_core::CoreQueue as wgpu::dispatch::QueueInterface>::submit
+<alloc::string::String as core::fmt::Write>::write_str
+<wgpu_hal::vulkan::PipelineLayout as core::any::Any>::type_id
+<wgpu_core::device::queue::Queue>::flush_writes_for_buffer
+<std::time::Instant as core::ops::arith::Add<core::time::Duration>>::add
+<wgpu_core::device::life::LifetimeTracker>::map
+<wgpu_core::global::Global>::command_encoder_drop
+<swf::types::drop_shadow_filter::DropShadowFilter>::calculate_dest_rect
+<ruffle_core::avm2::value::Value>::abstract_eq
+floorf
+<alloc::vec::Vec<wgpu_hal::TextureBarrier<dyn wgpu_hal::dynamic::DynTexture>> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<wgpu_hal::TextureBarrier<dyn wgpu_hal::dynamic::DynTexture>, core::iter::adapters::map::Map<alloc::vec::drain::Drain<wgpu_core::track::PendingTransition<wgpu_types::texture::TextureUses>>, <wgpu_core::track::texture::DeviceTextureTracker>::set_from_usage_scope_and_drain_transitions::{closure#0}>>>::from_iter
+<ruffle_core::player::Player>::collect
+<wgpu_profiler::profiler::GpuProfiler>::process_finished_frame
+<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, i32, ruffle_core::display_object::DisplayObject, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::KV>>::remove_leaf_kv::<<alloc::collections::btree::map::entry::OccupiedEntry<i32, ruffle_core::display_object::DisplayObject>>::remove_kv::{closure#0}, alloc::alloc::Global>
+<hashbrown::raw::RawTable<(wgpu_core::track::TrackerIndex, alloc::sync::Arc<wgpu_core::resource::Texture>)>>::reserve_rehash::<hashbrown::map::make_hasher<wgpu_core::track::TrackerIndex, alloc::sync::Arc<wgpu_core::resource::Texture>, core::hash::BuildHasherDefault<rustc_hash::FxHasher>>::{closure#0}>
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::copy_buffer_to_buffer
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::cached_local_bounds
+core::ptr::drop_glue::<wgpu_core::command::render::RenderPassErrorInner>
+<ruffle_core::display_object::DisplayObjectBase>::recheck_cache_as_bitmap
+rint
+core::ptr::drop_glue::<wgpu_core::command::bind::EntryPayload>
+<ruffle_core::avm1::runtime::Avm1>::run_stack_frame_for_method
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::get_fence_value
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::on_parent_removed
+core::ptr::drop_glue::<wgpu_core::command::InnerCommandEncoder>
+<std::time::Instant>::elapsed
+<wgpu_core::track::buffer::BufferTracker>::set_single
+<wgpu_hal::vulkan::Queue as wgpu_hal::Queue>::present
+<wgpu_core::device::UserClosures>::fire
+core::ptr::drop_glue::<wgpu_core::command::BasePass<wgpu_core::command::render_command::RenderCommand<wgpu_core::command::encoder_command::ArcReferences>, core::convert::Infallible>>
+<ruffle_render::filters::Filter>::calculate_dest_rect
+<symphonia_bundle_mp3::demuxer::MpaReader as symphonia_core::formats::FormatReader>::next_packet
+<wgpu_hal::vulkan::RenderPipeline as wgpu_hal::dynamic::DynResource>::as_any
+lyon_tessellation::monotone::flush_side_impl
+<ruffle_core::avm2::object::loaderinfo_object::LoaderInfoObject>::fire_init_and_complete_events
+core::ptr::drop_glue::<(wgpu::api::texture::Texture, wgpu::api::texture_view::TextureView)>
+ruffle_core::avm2::globals::array::splice
+<alloc::collections::btree::map::BTreeMap<ruffle_core::timer::TimerKey, ruffle_core::timer::Timer>>::remove::<ruffle_core::timer::TimerKey>
+<wgpu_core::resource::Buffer>::unmap
+<<gc_arena::types::CollectVtable>::vtable_for<alloc::boxed::Box<[ruffle_common::avm_string::interner::AvmAtom]>>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<hashbrown::map::HashMap<ruffle_common::avm_string::avm_string::AvmString, alloc::vec::Vec<ruffle_core::avm2::object::WeakObject>, core::hash::BuildHasherDefault<fnv::FnvHasher>>>::rustc_entry
+<ruffle_core::avm2::value::Value>::abstract_lt
+<wgpu_hal::vulkan::Device as wgpu_hal::Device>::get_fence_value
+<wgpu_core::device::queue::PendingWrites>::insert_texture
+ruffle_core::avm1::globals::array::concat
+<ruffle_core::avm1::scratch::Args as core::ops::drop::Drop>::drop
+<wgpu_hal::vulkan::swapchain::native::NativeSurfaceTextureMetadata as core::any::Any>::type_id
+ruffle_core::display_object::container::dispatch_added_event_only
+core::ptr::drop_glue::<arrayvec::arrayvec::ArrayVec<core::option::Option<wgpu_core::command::render::RenderPassColorAttachment<alloc::sync::Arc<wgpu_core::resource::TextureView>>>, 8>>
+<wgpu_core::device::queue::Queue>::allocate_submission
+<wgpu::backend::wgpu_core::CoreDevice as wgpu::dispatch::DeviceInterface>::create_command_encoder
+<wgpu_core::track::texture::TextureTracker>::drain_transitions
+<std::sync::mpmc::waker::SyncWaker>::notify
+<ruffle_render_wgpu::Texture as core::any::Any>::type_id
+<alloc::boxed::Box<[ruffle_render::filters::Filter]> as core::iter::traits::collect::FromIterator<ruffle_render::filters::Filter>>::from_iter::<core::iter::adapters::map::Map<core::slice::iter::Iter<swf::types::Filter>, <ruffle_render::filters::Filter as core::convert::From<&swf::types::Filter>>::from>>
+<wgpu_core::init_tracker::InitTrackerDrain<u32> as core::iter::traits::iterator::Iterator>::next
+core::ptr::drop_glue::<core::iter::adapters::inspect::Inspect<alloc::vec::splice::Splice<core::iter::adapters::map::Map<core::slice::iter::Iter<ruffle_core::avm2::value::Value>, <ruffle_core::avm2::array::ArrayStorage>::splice::{closure#0}>>, <ruffle_core::avm2::array::ArrayStorage>::splice::{closure#1}>>
+<gpu_allocator::allocator::free_list_allocator::FreeListAllocator as gpu_allocator::allocator::SubAllocator>::allocate
+core::ptr::drop_glue::<wgpu::api::render_pass::RenderPass>
+<wgpu_hal::vulkan::CommandBuffer as core::any::Any>::type_id
+core::ptr::drop_glue::<wgpu_core::command::CommandEncoder>
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::check_if_oom
+<arrayvec::arrayvec::ArrayVec<wgpu_types::texture::format::TextureFormat, 8> as core::iter::traits::collect::FromIterator<wgpu_types::texture::format::TextureFormat>>::from_iter::<core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<core::option::Option<wgpu_core::command::render::RenderPassColorAttachment<alloc::sync::Arc<wgpu_core::resource::TextureView>>>>, <wgpu_core::command::render::RenderPassInfo>::start::{closure#5}>>
+<hashbrown::map::HashMap<*const wgpu_core::resource::Texture, alloc::sync::Arc<wgpu_core::resource::Texture>, core::hash::BuildHasherDefault<rustc_hash::FxHasher>>>::insert
+core::ptr::drop_glue::<alloc::vec::Vec<alloc::sync::Arc<wgpu_core::command::CommandBuffer>>>
+<swf::read::Reader>::read_color_transform
+<alloc::vec::Vec<ruffle_render::commands::Command>>::push_mut
+<wgpu_profiler::profiler::GpuProfiler>::resolve_queries
+<wgpu_hal::vulkan::TextureView as wgpu_hal::dynamic::DynResource>::as_any
+<hashbrown::raw::RawTable<(i32, &ruffle_core::display_object::movie_clip::GotoPlaceObject)>>::reserve_rehash::<hashbrown::map::make_hasher<i32, &ruffle_core::display_object::movie_clip::GotoPlaceObject, std::hash::random::RandomState>::{closure#0}>
+__udivti3
+<ruffle_core::avm1::property_map::PropertyMap<ruffle_core::avm1::property::Property>>::insert
+<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, ruffle_core::timer::TimerKey, ruffle_core::timer::Timer, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::KV>>::remove_leaf_kv::<<alloc::collections::btree::map::entry::OccupiedEntry<ruffle_core::timer::TimerKey, ruffle_core::timer::Timer>>::remove_kv::{closure#0}, alloc::alloc::Global>
+<core::iter::adapters::enumerate::Enumerate<_> as core::iter::traits::iterator::Iterator>::try_fold::enumerate::<&ruffle_core::avm1::value::Value, (), core::result::Result<(), ruffle_core::avm1::error::Error>, core::iter::traits::iterator::Iterator::try_for_each::call<(usize, &ruffle_core::avm1::value::Value), core::result::Result<(), ruffle_core::avm1::error::Error>, ruffle_core::avm1::globals::array::concat::{closure#0}>::{closure#0}>::{closure#0}
+ruffle_core::avm2::events::dispatch_event
+<ruffle_core::avm1::property_map::PropertyMap<ruffle_core::avm1::property::Property>>::get::<ruffle_common::avm_string::avm_string::AvmString>
+core::slice::sort::unstable::quicksort::quicksort::<u128, <u128 as core::cmp::PartialOrd>::lt>
+core::ptr::drop_glue::<alloc::vec::Vec<alloc::sync::Arc<wgpu_core::resource::Tlas>>>
+<wgpu_types::texture::TextureDescriptor<alloc::string::String, alloc::vec::Vec<wgpu_types::texture::format::TextureFormat>>>::compute_render_extent
+<symphonia_core::io::media_source_stream::MediaSourceStream as symphonia_core::io::ReadBytes>::read_buf_exact
+<wgpu_core::resource::Texture as core::ops::drop::Drop>::drop
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::unmap_buffer
+<hashbrown::raw::RawTableInner>::fallible_with_capacity::<alloc::alloc::Global>
+<ruffle_core::avm1::object::script_object::Object>::set_data
+<wgpu::api::buffer::MapContext>::validate_and_add
+wgpu_core::conv::map_texture_usage
+<ruffle_core::avm1::property_map::PropertyMap<ruffle_core::avm1::object::stage_object::DisplayProperty>>::index_of
+<<wgpu::backend::wgpu_core::CoreBuffer as wgpu::dispatch::BufferInterface>::map_async::{closure#0} as core::ops::function::FnOnce<(core::result::Result<(), wgpu_core::resource::BufferAccessError>,)>>::call_once::{shim:vtable#0}
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::begin_encoding
+<wgpu_hal::vulkan::swapchain::native::NativeSwapchainSubmissionSemaphoreGuard as wgpu_hal::vulkan::swapchain::SwapchainSubmissionSemaphoreGuard>::get_submit_signal_semaphore
+<hashbrown::raw::RawTable<(*const wgpu_core::resource::Texture, alloc::sync::Arc<wgpu_core::resource::Texture>)>>::reserve_rehash::<hashbrown::map::make_hasher<*const wgpu_core::resource::Texture, alloc::sync::Arc<wgpu_core::resource::Texture>, core::hash::BuildHasherDefault<rustc_hash::FxHasher>>::{closure#0}>
+<wgpu_core::indirect_validation::draw::DrawResources as core::ops::drop::Drop>::drop
+core::ptr::drop_glue::<std::sync::mpsc::Sender<wgpu::util::belt::Chunk>>
+wgpu_core::device::map_buffer
+<alloc::raw_vec::RawVec<ruffle_core::html::text_format::TextFormat>>::grow_one
+core::ptr::drop_glue::<wgpu::dispatch::DispatchCommandEncoder>
+<ruffle_core::library::MovieLibrary>::instantiate_display_object
+<ruffle_core::avm2::object::stage3d_object::Stage3DObject>::update_context3d_status
+<ruffle_core::orphan_manager::OrphanManager>::cleanup_dead_orphans
+<wgpu_core::storage::Storage<wgpu_core::resource::Fallible<wgpu_core::resource::TextureView>>>::get
+ruffle_core::avm1::object::stage_object::resolve_path_property
+<wgpu_core::global::Global>::buffer_map_async
+<wgpu::api::command_buffer_actions::DeferredCommandBufferActions>::execute
+<wgpu_core::resource::TextureView as wgpu_core::resource::RawResourceAccess>::try_raw
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::end_encoding
+<alloc::collections::btree::map::BTreeMap<i32, ruffle_core::display_object::DisplayObject>>::remove::<i32>
+core::ptr::drop_glue::<ruffle_render_wgpu::surface::chunk::DrawCommand>
+<lyon_tessellation::geometry_builder::BuffersBuilder<ruffle_render::tessellator::Vertex, u32, ruffle_render::tessellator::RuffleVertexCtor> as lyon_tessellation::geometry_builder::FillGeometryBuilder>::add_fill_vertex
+core::ptr::drop_glue::<winit::event::WindowEvent>
+core::ptr::drop_glue::<ruffle_render_wgpu::buffer_pool::PoolEntry<(wgpu::api::texture::Texture, wgpu::api::texture_view::TextureView), ruffle_render_wgpu::buffer_pool::AlwaysCompatible>>
+ruffle_core::avm1::globals::object::method
+<ruffle_core::avm1::object::script_object::Object>::has_own_property
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::map_buffer
+<ruffle_render::commands::CommandList as core::ops::drop::Drop>::drop
+<ruffle_core::avm1::object::script_object::Object>::set_native
+compiler_builtins::math::libm_math::fmod::fmod
+<<wgpu::util::belt::StagingBelt>::recall::{closure#0} as core::ops::function::FnOnce<(core::result::Result<(), wgpu::api::buffer::BufferAsyncError>,)>>::call_once::{shim:vtable#0}
+<wgpu_core::command::CommandBuffer>::take_finished
+<wgpu_core::registry::Registry<alloc::sync::Arc<wgpu_core::resource::Texture>>>::get
+core::ptr::drop_glue::<winit::platform_impl::linux::wayland::event_loop::sink::EventSink>
+<ruffle_core::backend::audio::mixer::ConverterStream<ruffle_core::backend::audio::mixer::EventSoundStream, dasp_interpolate::linear::Linear<[i16; 2]>> as ruffle_core::backend::audio::mixer::Stream>::source_position
+<ruffle_common::tag_utils::SwfSlice>::entire_data
+<ruffle_render_wgpu::buffer_builder::BufferBuilder>::add::<ruffle_render_wgpu::PosVertex>
+fmod
+<wgpu_hal::vulkan::Surface as wgpu_hal::dynamic::DynResource>::as_any
+<alloc::raw_vec::RawVec<wgpu_types::surface::CompositeAlphaMode>>::grow_one
+<wgpu_core::command::InnerCommandEncoder>::close_and_insert_at
+<ruffle_render_wgpu::surface::target::FrameBuffer>::new_manual
+<lyon_tessellation::monotone::AdvancedMonotoneTessellator>::vertex
+core::ptr::drop_glue::<ruffle_render::commands::CommandList>
+<wgpu_core::command::InnerCommandEncoder>::close_if_open
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::set_index_buffer
+<wgpu_hal::vulkan::Queue as wgpu_hal::dynamic::queue::DynQueue>::present
+core::ptr::drop_glue::<wgpu_hal::vulkan::swapchain::native::NativeSurfaceTextureMetadata>
+wgpu_core::command::pass::change_pipeline_layout::<wgpu_core::command::render::RenderPassErrorInner, wgpu_core::command::render::set_pipeline::{closure#0}>
+<wgpu_types::texture::format::TextureFormat>::has_stencil_aspect
+<smallvec::SmallVec<[(i32, ruffle_core::display_object::movie_clip::QueuedTag); 4]>>::reserve_one_unchecked
+<wgpu_core::device::resource::Device>::get_queue
+<wgpu_hal::vulkan::PipelineLayout as wgpu_hal::dynamic::DynResource>::as_any
+<alloc::rc::Rc<alloc::vec::Vec<ruffle_core::display_object::DisplayObject>>>::make_mut
+<wgpu_core::command::query::QueryResetMap>::reset_queries
+ceilf
+<wgpu_core::command::CommandEncoder>::drain_barriers
+<symphonia_core::io::media_source_stream::MediaSourceStream as std::io::Read>::read
+<alloc::sync::Arc<wgpu::util::mutex::Mutex<wgpu::api::command_buffer_actions::DeferredCommandBufferActions>>>::drop_slow
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::local_mouse_position
+core::ptr::drop_glue::<alloc::vec::drain::Drain<glacier::app::UserEvent>>
+<ruffle_render_wgpu::surface::target::CommandTarget>::new
+ruffle_core::avm2::globals::flash::display::display_object::get_dobj_bounds
+<arrayvec::arrayvec::ArrayVec<core::option::Option<wgpu_types::texture::format::TextureFormat>, 8> as core::iter::traits::collect::FromIterator<core::option::Option<wgpu_types::texture::format::TextureFormat>>>::from_iter::<core::iter::adapters::map::Map<core::slice::iter::Iter<core::option::Option<wgpu_core::command::render::RenderPassColorAttachment<alloc::sync::Arc<wgpu_core::resource::TextureView>>>>, <wgpu_core::command::render::RenderPassInfo>::start::{closure#4}>>
+core::slice::sort::stable::drift::sort::<(i32, ruffle_core::display_object::movie_clip::QueuedTag), <[(i32, ruffle_core::display_object::movie_clip::QueuedTag)]>::sort_by_key<u64, <ruffle_core::display_object::movie_clip::MovieClip>::unqueue_filtered<<ruffle_core::display_object::movie_clip::MovieClip as ruffle_core::display_object::TDisplayObject>::enter_frame::{closure#0}>::{closure#1}>::{closure#0}>
+<ruffle_wstr::ops::WStrToUtf8>::to_utf8_lossy
+<wayland_client::event_queue::EventQueue<winit::platform_impl::linux::wayland::state::WinitState>>::dispatching_impl
+<wgpu::api::queue::Queue>::submit::<core::iter::adapters::chain::Chain<core::option::IntoIter<wgpu::api::command_buffer::CommandBuffer>, core::option::IntoIter<wgpu::api::command_buffer::CommandBuffer>>>
+<core::fmt::Formatter>::pad_integral
+<wgpu::api::buffer::BufferViewMut as core::ops::drop::Drop>::drop
+<wgpu_core::track::buffer::BufferTracker>::set_size
+<wgpu_core::command::CommandEncoder as core::ops::drop::Drop>::drop
+<wgpu_core::registry::FutureId<wgpu_core::resource::Fallible<wgpu_core::resource::TextureView>>>::assign
+<ruffle_common::avm_string::avm_string::AvmString>::concat_wstr
+core::ptr::drop_glue::<wgpu_core::command::bind::Binder>
+<core::fmt::Formatter>::pad
+core::ptr::drop_glue::<core::iter::adapters::rev::Rev<alloc::vec::drain::Drain<wgpu_core::command::query::DeferredQuerySetResolve>>>
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::on_construction_complete
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::draw_indexed
+<wgpu::api::buffer::Buffer>::unmap
+symphonia_bundle_mp3::demuxer::read_mpeg_frame
+<alloc::raw_vec::RawVec<ruffle_render_wgpu::damage::signature_into::Mask>>::grow_one
+core::ptr::drop_glue::<[ruffle_render::backend::BitmapCacheEntry]>
+<wgpu_core::command::InnerCommandEncoder>::close
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::set_stencil_reference
+<wgpu_core::global::Global>::buffer_get_mapped_range
+<core::hash::BuildHasherDefault<rustc_hash::FxHasher> as core::hash::BuildHasher>::hash_one::<&wgpu_hal::vulkan::RenderPassKey>
+<gc_arena::context::Context as gc_arena::collect::Trace>::trace::<ruffle_core::library::MovieLibrary>
+calloop_wayland_source::flush_queue::<winit::platform_impl::linux::wayland::state::WinitState>
+<ruffle_core::library::Library>::release_idle_tessellations
+<core::cell::RefCell<calloop::sources::DispatcherInner<calloop_wayland_source::WaylandSource<winit::platform_impl::linux::wayland::state::WinitState>, <winit::platform_impl::linux::wayland::event_loop::EventLoop<glacier::app::UserEvent>>::new::{closure#1}>> as calloop::sources::EventDispatcher<winit::platform_impl::linux::wayland::state::WinitState>>::process_events
+<wgpu_core::track::metadata::ResourceMetadata<alloc::sync::Arc<wgpu_core::resource::Buffer>>>::set_size
+ruffle_core::avm2::globals::flash::display::display_object::set_alpha
+core::ptr::drop_glue::<gc_arena::lock::RefLock<ruffle_core::display_object::movie_clip::MovieClipDataMut>>
+<ruffle_render_wgpu::buffer_builder::BufferBuilder>::add::<ruffle_render_wgpu::PosColorVertex>
+<wgpu_hal::vulkan::swapchain::native::NativeSwapchainSubmissionSemaphoreGuard as wgpu_hal::vulkan::swapchain::SwapchainSubmissionSemaphoreGuard>::get_acquire_wait_semaphore
+<ruffle_core::display_object::movie_clip::MovieClip as ruffle_core::display_object::TDisplayObject>::post_instantiation
+<ruffle_core::backend::audio::decoders::mp3::Mp3Decoder as ruffle_core::backend::audio::decoders::Decoder>::sample_rate
+<ruffle_render_wgpu::backend::WgpuRenderBackend<glacier::surface::SharedTarget>>::upload_mesh
+ruffle_core::avm2::globals::flash::utils::get_timer
+<core::hash::BuildHasherDefault<fnv::FnvHasher> as core::hash::BuildHasher>::hash_one::<&ruffle_render_wgpu::buffer_pool::TextureKey>
+core::ptr::drop_glue::<[wgpu::dispatch::DispatchCommandBuffer]>
+ruffle_core::avm1::object::stage_object::get_property
+<lyon_tessellation::event_queue::EventQueueBuilder>::cubic_bezier_segment::{closure#0}
+<core::iter::adapters::map::Map<core::iter::adapters::chain::Chain<core::option::IntoIter<wgpu::api::command_buffer::CommandBuffer>, core::option::IntoIter<wgpu::api::command_buffer::CommandBuffer>>, <wgpu::api::queue::Queue>::submit<core::iter::adapters::chain::Chain<core::option::IntoIter<wgpu::api::command_buffer::CommandBuffer>, core::option::IntoIter<wgpu::api::command_buffer::CommandBuffer>>>::{closure#0}> as core::iter::traits::iterator::Iterator>::size_hint
+core::ptr::drop_glue::<alloc::vec::Vec<core::option::Option<wgpu_core::command::render::RenderPassColorAttachment<wgpu_core::resource::Fallible<wgpu_core::resource::TextureView>>>>>
+core::ptr::drop_glue::<wgpu::api::surface_texture::SurfaceTexture>
+core::ptr::drop_glue::<wgpu_core::track::stateless::StatelessTracker<wgpu_core::command::bundle::RenderBundle>>
+<ruffle_render::tessellator::ShapeTessellator>::tessellate_shape_with_scale
+<wgpu_hal::vulkan::CommandBuffer as wgpu_hal::dynamic::DynResource>::as_any
+<wgpu_hal::vulkan::Adapter as wgpu_hal::dynamic::adapter::DynAdapter>::texture_format_capabilities
+core::ptr::drop_glue::<wgpu_hal::vulkan::swapchain::native::NativeSwapchainSubmissionSemaphoreGuard>
+<wgpu_core::resource::TextureView as core::ops::drop::Drop>::drop
+<glacier::pane::Pane>::player
+<hashbrown::raw::RawTable<(i32, ruffle_core::display_object::movie_clip::QueuedTagList)>>::reserve_rehash::<hashbrown::map::make_hasher<i32, ruffle_core::display_object::movie_clip::QueuedTagList, core::hash::BuildHasherDefault<fnv::FnvHasher>>::{closure#0}>
+<core::fmt::Formatter>::pad_integral::write_prefix
+<wgpu_core::command::render::PassChannel<core::option::Option<u32>>>::resolve::<<wgpu_core::command::CommandEncoder>::begin_render_pass::fill_arc_desc::{closure#1}>
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::avm1_text_field_bindings
+core::ptr::drop_glue::<[core::option::Option<wgpu_core::command::render::RenderPassColorAttachment<alloc::sync::Arc<wgpu_core::resource::TextureView>>>]>
+<core::iter::adapters::map::Map<core::iter::adapters::chain::Chain<core::option::IntoIter<wgpu::api::command_buffer::CommandBuffer>, core::option::IntoIter<wgpu::api::command_buffer::CommandBuffer>>, <wgpu::api::queue::Queue>::submit<core::iter::adapters::chain::Chain<core::option::IntoIter<wgpu::api::command_buffer::CommandBuffer>, core::option::IntoIter<wgpu::api::command_buffer::CommandBuffer>>>::{closure#0}> as core::iter::traits::iterator::Iterator>::next
+ruffle_core::avm1::object::stage_object::parse_level
+core::ptr::drop_glue::<wgpu_core::track::blas::BlasTracker>
+<ruffle_core::font::font_face::FontFace>::get_glyph
+<ruffle_core::avm1::object::script_object::Object>::call::<ruffle_common::avm_string::avm_string::AvmString>
+core::ptr::drop_glue::<alloc::vec::drain::Drain<wgpu::util::belt::Chunk>>
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::set_on_parent_field
+<ruffle_common::avm_string::avm_string::AvmString>::concat_int
+core::ptr::drop_glue::<wgpu_core::command::CommandEncoderError>
+core::ptr::drop_glue::<wgpu_hal::vulkan::SurfaceTexture>
+<wgpu_hal::vulkan::SurfaceTexture as core::any::Any>::type_id
+<wgpu::api::render_pass::RenderPass>::draw
+<ruffle_core::avm1::activation::Activation>::set_variable
+<wgpu_core::resource::TrackingData as core::ops::drop::Drop>::drop
+<wgpu_profiler::profiler::GpuProfiler>::reset_and_cache_unused_query_pools
+core::ptr::drop_glue::<wgpu_core::track::query_set::QuerySetTracker>
+<lyon_tessellation::fill::FillTessellator>::tessellate_impl
+<ruffle_core::avm1::object::script_object::Object>::get_local_stored::<ruffle_common::avm_string::avm_string::AvmString>
+<wgpu_core::pipeline::RenderPipeline>::layout
+ruffle_render_wgpu::backend::commands_for_cull
+ruffle_core::avm2::globals::flash::display::display_object::get_stage
+ruffle_core::avm2::globals::flash::events::event_dispatcher::dispatch_event_function
+core::ptr::drop_glue::<wgpu_core::track::stateless::StatelessTracker<wgpu_core::pipeline::ComputePipeline>>
+<wgpu::api::render_pass::RenderPass>::set_stencil_reference
+<wgpu::backend::wgpu_core::CoreCommandEncoder as wgpu::dispatch::CommandEncoderInterface>::finish
+<wgpu_core::device::resource::Device>::create_bind_group
+core::ptr::drop_glue::<core::option::Option<ruffle_core::display_object::DrawCacheInfo>>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::domain::DomainData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm1::function::FunctionObject>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<wgpu_core::command::memory_init::TextureSurfaceDiscard>>
+core::ptr::drop_glue::<alloc::vec::Vec<wgpu_profiler::profiler_query::GpuTimerQueryResult>>
+<wgpu_core::registry::FutureId<alloc::sync::Arc<wgpu_core::command::CommandEncoder>>>::assign
+<core::time::Duration>::from_secs_f64
+core::ptr::drop_glue::<wgpu_core::command::draw::DrawError>
+<ruffle_core::avm1::object::script_object::Object>::get_local_stored_hashed
+<ruffle_core::avm1::object::stage_object::DisplayPropertyMap>::get_by_name
+<wgpu_hal::vulkan::Queue as wgpu_hal::dynamic::queue::DynQueue>::get_timestamp_period
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::set_scissor_rect
+<symphonia_core::io::bit::BitReaderLtr as symphonia_core::io::bit::private::FetchBitsLtr>::fetch_bits
+<wgpu_core::track::texture::DeviceTextureTracker>::allow_index
+<ruffle_core::avm2::activation::Activation>::collect_all_arguments
+ruffle_core::avm2::globals::flash::display::display_object::get_bounds
+<alloc::raw_vec::RawVec<wgpu_core::command::encoder_command::Command<wgpu_core::command::encoder_command::ArcReferences>>>::grow_one
+core::ptr::drop_glue::<wgpu::backend::wgpu_core::CoreTexture>
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::avm1_root
+<alloc::sync::Arc<wgpu_core::resource::Texture>>::drop_slow
+<ruffle_core::backend::audio::decoders::mp3::Mp3Decoder>::next_frame
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::edit_text::EditTextData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::movie_clip::MovieClipData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<glacier::pane::Pane>::flush_mouse
+core::slice::sort::shared::smallsort::insertion_sort_shift_left::<ruffle_core::display_object::movie_clip::GotoPlaceObject, <[ruffle_core::display_object::movie_clip::GotoPlaceObject]>::sort_by_key<usize, <ruffle_core::display_object::movie_clip::MovieClip>::run_goto_now::{closure#4}>::{closure#0}>
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::draw
+core::ptr::drop_glue::<ruffle_render_wgpu::backend::RenderTargetMode>
+<&str as core::fmt::Display>::fmt
+<alloc::raw_vec::RawVec<wgpu_core::command::memory_init::TextureSurfaceDiscard>>::grow_one
+<ruffle_core::html::layout::LayoutBox>::from_text
+wgpu_core::command::memory_init::fixup_discarded_surfaces::<alloc::vec::into_iter::IntoIter<wgpu_core::command::memory_init::TextureSurfaceDiscard>>
+core::ptr::drop_glue::<arrayvec::arrayvec::ArrayVec<wgpu_core::command::memory_init::TextureSurfaceDiscard, 17>>
+<wgpu_hal::vulkan::CommandEncoder as wgpu_hal::dynamic::command::DynCommandEncoder>::end_render_pass
+<ruffle_core::display_object::movie_clip::MovieClip>::current_scene
+<ruffle_core::avm1::scratch::Registers as core::ops::drop::Drop>::drop
+<swf::read::Reader>::read_shape_record
+<wgpu_hal::vulkan::BindGroup as wgpu_hal::dynamic::DynResource>::as_any
+<ruffle_core::avm1::scope::Scope>::set
+<i32 as alloc::string::SpecToString>::spec_to_string
+<alloc::sync::Arc<core::sync::atomic::Atomic<u32>>>::drop_slow
+<ruffle_core::avm1::object::script_object::Object>::call::<&str>
+<alloc::sync::Arc<wgpu::backend::wgpu_core::CoreSurfaceOutputDetail>>::drop_slow
+<wgpu_core::command::CommandEncoder>::insert_barriers_from_scope
+<alloc::sync::Arc<wgpu::backend::wgpu_core::CoreTextureView>>::drop_slow
+<wgpu_core::global::Global>::device_create_bind_group
+core::ptr::drop_glue::<ruffle_core::avm2::object::script_object::ScriptObjectData>
+<wgpu_hal::vulkan::swapchain::native::NativeSurfaceTextureMetadata as wgpu_hal::vulkan::swapchain::SurfaceTextureMetadata>::as_any
+<ruffle_core::avm2::events::DispatchList>::has_event_listener
+<<gc_arena::types::CollectVtable>::vtable_for<alloc::vec::Vec<ruffle_core::avm2::scope::Scope>>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+core::ptr::drop_glue::<alloc::vec::drain::Drain<alloc::sync::Arc<wgpu_profiler::profiler::QueryPool>>>
+<wgpu::backend::wgpu_core::CoreBuffer as wgpu::dispatch::BufferInterface>::unmap
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::post_instantiation
+<glacier::app::App>::game_call
+<swf::read::Reader>::read_define_shape
+<symphonia_core::io::media_source_stream::MediaSourceStream>::fetch
+core::ptr::drop_glue::<smallvec::SmallVec<[core::option::Option<wgpu_core::command::render::RenderPassColorAttachment<alloc::sync::Arc<wgpu_core::resource::TextureView>>>; 1]>>
+<wgpu::api::render_pass::RenderPass>::set_scissor_rect
+<bitstream_io::BigEndian as bitstream_io::private::Endianness>::read_signed_counted::<4294967295, bitstream_io::read::BitReader<&mut &[u8], bitstream_io::BigEndian>, i32>
+<ruffle_render_wgpu::surface::target::CommandTarget>::ensure_cleared
+<ruffle_common::avm_string::context::StringContext>::intern
+core::ptr::drop_glue::<hashbrown::map::HashMap<usize, wgpu_core::track::texture::ComplexTextureState, core::hash::BuildHasherDefault<rustc_hash::FxHasher>>>
+core::ptr::drop_glue::<smallvec::IntoIter<[wgpu_core::device::DeviceLostInvocation; 1]>>
+<lyon_tessellation::event_queue::EventQueueBuilder>::quadratic_bezier_segment
+<alloc::raw_vec::RawVec<u64>>::grow_one
+<core::cell::once::OnceCell<ruffle_render_wgpu::surface::target::StencilBuffer>>::try_init::<<core::cell::once::OnceCell<ruffle_render_wgpu::surface::target::StencilBuffer>>::get_or_init<<ruffle_render_wgpu::surface::target::CommandTarget>::stencil_attachment::{closure#0}>::{closure#0}, !>
+ruffle_core::avm1::globals::array::push
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::graphic::GraphicData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<ruffle_core::display_object::stage::Stage as ruffle_core::display_object::TDisplayObject>::run_frame_scripts
+<wgpu_core::global::Global>::queue_get_timestamp_period
+core::ptr::drop_glue::<ruffle_render_wgpu::buffer_pool::TexturePool>
+<lyon_tessellation::event_queue::EventQueueBuilder>::build
+<gpu_allocator::allocator::free_list_allocator::FreeListAllocator as gpu_allocator::allocator::SubAllocator>::free
+core::ptr::drop_glue::<[alloc::boxed::Box<dyn core::ops::function::FnOnce<(), Output = ()> + core::marker::Send>]>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::multiname::Multiname>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+core::ptr::drop_glue::<alloc::vec::drain::Drain<wgpu_core::init_tracker::texture::TextureInitTrackerAction>>
+<alloc::raw_vec::RawVec<wgpu_profiler::profiler_query::GpuProfilerQuery>>::grow_one
+<ruffle_core::display_object::movie_clip::MovieClip>::from_shared
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::x
+<wgpu_hal::vulkan::Device as wgpu_hal::Device>::create_bind_group
+core::ptr::drop_glue::<alloc::vec::drain::Drain<wgpu_core::command::render_command::RenderCommand<wgpu_core::command::encoder_command::ArcReferences>>>
+core::ptr::drop_glue::<wgpu_core::command::CommandBuffer>
+core::ptr::drop_glue::<ruffle_render_wgpu::surface::target::CommandTarget>
+alloc::boxed::box_new_uninit
+core::ptr::drop_glue::<core::iter::adapters::peekable::Peekable<alloc::vec::into_iter::IntoIter<ruffle_render_wgpu::surface::chunk::Chunk>>>
+<ruffle_core::backend::audio::AudioManager>::update_sounds
+<ruffle_render::shape_utils::ShapeConverter>::flush_layer
+<alloc::vec::Vec<ruffle_core::backend::audio::SoundInstance>>::retain::<<ruffle_core::backend::audio::AudioManager>::update_sounds::{closure#0}>::{closure#0}
+<ruffle_core::display_object::movie_clip::MovieClip>::preload
+<alloc::sync::Arc<wgpu_core::binding_model::BindGroup>>::downgrade
+<ruffle_render_wgpu::buffer_builder::BufferBuilder>::copy_to
+<wgpu_hal::vulkan::DeviceShared>::wait_for_fence
+<alloc::vec::Vec<alloc::rc::Weak<ruffle_core::display_object::graphic::ShapeData>>>::retain::<<ruffle_core::library::Library>::release_idle_tessellations::{closure#0}>::{closure#0}
+<ruffle_core::avm1::object::script_object::Object>::new_without_proto
+core::slice::sort::shared::smallsort::insertion_sort_shift_left::<[u32; 4], <[u32; 4] as core::cmp::PartialOrd>::lt>
+core::ptr::drop_glue::<alloc::vec::Vec<wgpu_core::command::memory_init::TextureSurfaceDiscard>>
+<gc_arena::context::Context as gc_arena::collect::Trace>::trace::<ruffle_core::display_object::interactive::InteractiveObjectBase>
+ruffle_core::avm2::globals::flash::display::display_object::get_visible
+core::ptr::drop_glue::<smallvec::IntoIter<[alloc::boxed::Box<dyn core::ops::function::FnOnce<(), Output = ()> + core::marker::Send>; 1]>>
+core::ptr::drop_glue::<alloc::vec::Vec<alloc::sync::Arc<wgpu_profiler::profiler::QueryPool>>>
+<<gc_arena::types::CollectVtable>::vtable_for<gc_arena::lock::RefLock<ruffle_core::avm1::object::script_object::ObjectData>>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<lyon_tessellation::event_queue::EventQueueBuilder>::line_segment
+<ruffle_core::local_connection::LocalConnections>::update_connections
+__rustc::__rust_alloc
+<wgpu_core::snatch::SnatchLock>::read
+__divti3
+core::ptr::drop_glue::<alloc::vec::Vec<wgpu_core::lock::vanilla::RwLockReadGuard<alloc::vec::Vec<alloc::sync::Arc<wgpu_core::resource::Blas>>>>>
+<ruffle_render::shape_utils::ShapeConverter>::visit_point
+<alloc::raw_vec::RawVec<u8>>::grow_one
+ruffle_core::avm1::object::script_object::delete_array_elements_in_range
+core::ptr::drop_glue::<[(core::option::Option<alloc::boxed::Box<dyn core::ops::function::FnOnce<(core::result::Result<(), wgpu_core::ray_tracing::BlasPrepareCompactError>,), Output = ()> + core::marker::Send>>, core::result::Result<(), wgpu_core::ray_tracing::BlasPrepareCompactError>)]>
+<alloc::sync::Arc<wgpu_core::command::CommandEncoder>>::drop_slow
+core::ptr::drop_glue::<wgpu_core::device::queue::PendingSubmission>
+<ruffle_render::commands::CommandList as ruffle_render::commands::CommandHandler>::blend
+<alloc::sync::Arc<wgpu::backend::wgpu_core::CoreTexture>>::drop_slow
+<ruffle_core::loader::LoadManager>::movie_clip_on_load
+<wgpu_core::command::render::RenderPassInfo>::add_pass_texture_init_actions::<u32>
+<std::time::Instant>::saturating_duration_since
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::function_object::FunctionObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<std::io::default_write_fmt::Adapter<core::io::cursor::Cursor<&mut [u8]>> as core::fmt::Write>::write_str
+<wgpu_core::track::buffer::DeviceBufferTracker>::set_single
+<wgpu_hal::vulkan::swapchain::native::NativeSwapchainSubmissionSemaphoreGuard as wgpu_hal::vulkan::swapchain::SwapchainSubmissionSemaphoreGuard>::set_used_fence_value
+<lyon_tessellation::fill::Spans>::begin_span
+<ruffle_render::shape_utils::DistilledShape as core::convert::From<&swf::types::Shape>>::from
+core::ptr::drop_glue::<hashbrown::map::HashMap<(wgpu_core::track::TrackerIndex, u64, usize), wgpu_core::indirect_validation::draw::DrawIndirectValidationBatch, core::hash::BuildHasherDefault<rustc_hash::FxHasher>>>
+<wgpu_hal::vulkan::Device as wgpu_hal::Device>::create_buffer
+core::ptr::drop_glue::<wgpu_core::command::render::RecycledCommands>
+core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<(wgpu_core::resource::BufferMapOperation, core::result::Result<(), wgpu_core::resource::BufferAccessError>)>>
+<ruffle_core::library::Library>::get_or_sort_device_fonts
+<wgpu_core::command::render::RenderPassInfo>::start::check_attachment_overlap
+<alloc::vec::Vec<wgpu_hal::BufferBarrier<dyn wgpu_hal::dynamic::DynBuffer>> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<wgpu_hal::BufferBarrier<dyn wgpu_hal::dynamic::DynBuffer>, core::iter::adapters::chain::Chain<core::option::IntoIter<wgpu_hal::BufferBarrier<dyn wgpu_hal::dynamic::DynBuffer>>, core::option::IntoIter<wgpu_hal::BufferBarrier<dyn wgpu_hal::dynamic::DynBuffer>>>>>::from_iter
+<lyon_tessellation::geometry_builder::BuffersBuilder<ruffle_render::tessellator::Vertex, u32, ruffle_render::tessellator::RuffleVertexCtor> as lyon_tessellation::geometry_builder::GeometryBuilder>::add_triangle
+<ruffle_render_wgpu::damage::State>::flags
+core::slice::sort::stable::driftsort_main::<(i32, ruffle_core::display_object::movie_clip::QueuedTag), <[(i32, ruffle_core::display_object::movie_clip::QueuedTag)]>::sort_by_key<u64, <ruffle_core::display_object::movie_clip::MovieClip>::unqueue_filtered<<ruffle_core::display_object::movie_clip::MovieClip as ruffle_core::display_object::TDisplayObject>::enter_frame::{closure#0}>::{closure#1}>::{closure#0}, alloc::vec::Vec<(i32, ruffle_core::display_object::movie_clip::QueuedTag)>>
+core::ptr::drop_glue::<ruffle_render_wgpu::surface::buffers::ChunkBufferBuilder>
+<alloc::vec::Vec<ruffle_core::loader::LoaderHandle>>::retain::<<ruffle_core::loader::LoadManager>::movie_clip_on_load::{closure#0}>::{closure#0}
+core::ptr::drop_glue::<ruffle_core::display_object::movie_clip::MovieClipData>
+<ruffle_core::orphan_manager::OrphanManager>::orphans_mut
+core::ptr::drop_glue::<core::cell::RefCell<ruffle_core::display_object::DisplayObjectBaseMut>>
+<hashbrown::map::HashMap<ruffle_common::avm_string::avm_string::AvmString, smallvec::SmallVec<[(ruffle_core::avm2::namespace::Namespace, ruffle_core::avm2::property::Property); 1]>, core::hash::BuildHasherDefault<fnv::FnvHasher>>>::get::<ruffle_common::avm_string::avm_string::AvmString>
+ruffle_core::avm1::globals::math::method
+<ruffle_common::avm_string::repr::AvmStringRepr>::try_append_inline
+symphonia_bundle_mp3::layer3::requantize::requantize
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_common::avm_string::repr::AvmStringRepr>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::dispatch_object::DispatchObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<wgpu_core::track::stateless::StatelessTracker<wgpu_core::resource::TextureView>>::insert_single
+<wgpu_hal::vulkan::Device as wgpu_hal::Device>::destroy_bind_group
+<ruffle_frontend_utils::backends::audio::CpalAudioBackend as ruffle_core::backend::audio::AudioBackend>::get_sound_position
+<ruffle_core::display_object::stage::Stage as ruffle_core::display_object::TDisplayObject>::construct_frame
+<alloc::raw_vec::RawVec<wgpu_core::device::queue::EncoderInFlight>>::grow_one
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::set_opaque_background
+core::ptr::drop_glue::<swf::error::Error>
+<alloc::collections::btree::node::BalancingContext<i32, ruffle_core::display_object::DisplayObject>>::bulk_steal_right
+<wgpu_core::device::resource::Device>::create_texture
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::movie_clip::MovieClipShared>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::html::layout::LayoutBuilder>::fixup_line
+<wgpu_core::command::InnerCommandEncoder>::open_pass
+ruffle_core::html::layout::lower_from_text_spans_known_width
+<core::option::Option<alloc::borrow::Cow<str>> as wgpu_core::LabelHelpers>::to_string
+ruffle_core::background_tessellation::worker
+<ruffle_core::display_object::graphic::Graphic as ruffle_core::display_object::TDisplayObject>::on_construction_complete
+<hashbrown::map::HashMap<wgpu_hal::vulkan::descriptor::BucketKey, wgpu_hal::vulkan::descriptor::Bucket>>::get_mut::<wgpu_hal::vulkan::descriptor::BucketKey>
+<wgpu::backend::wgpu_core::CoreBuffer as wgpu::dispatch::BufferInterface>::map_async
+<ruffle_core::avm1::globals::array::ArrayBuilder>::init_with::<core::iter::adapters::cloned::Cloned<core::slice::iter::Iter<ruffle_core::avm1::value::Value>>>
+<wgpu_core::init_tracker::InitTrackerDrain<u64> as core::iter::traits::iterator::Iterator>::next
+<gpu_allocator::vulkan::Allocator>::allocate
+core::ptr::drop_glue::<ruffle_render::filters::Filter>
+<alloc::string::String as core::fmt::Write>::write_char
+ruffle_core::avm2::globals::flash::display::sprite::construct_children
+<alloc::sync::Arc<wgpu_core::resource::TextureView>>::drop_slow
+core::ptr::drop_glue::<wgpu_core::resource::BufferMapState>
+core::ptr::drop_glue::<alloc::vec::Vec<ruffle_render::commands::Command>>
+<lyon_tessellation::monotone::BasicMonotoneTessellator>::monotone_vertex
+core::ptr::drop_glue::<alloc::vec::Vec<wgpu_core::init_tracker::texture::TextureInitTrackerAction>>
+<core::str::pattern::CharSearcher as core::str::pattern::Searcher>::next_match
+core::ptr::drop_glue::<smallvec::SmallVec<[wgpu_core::device::DeviceLostInvocation; 1]>>
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::create_buffer
+<ruffle_common::avm_string::avm_string::AvmString>::concat
+core::ptr::drop_glue::<core::array::iter::IntoIter<(tiff::tags::Tag, tiff::decoder::ifd::Entry), 1>>
+<wgpu_core::device::resource::Device>::create_buffer
+<wgpu_hal::vulkan::SurfaceTexture as wgpu_hal::dynamic::DynResource>::as_any
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::class_object::ClassObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<wgpu_core::device::queue::Queue>::write_buffer
+<wgpu_core::command::CommandBuffer as core::ops::drop::Drop>::drop
+<core::str::iter::Split<core::str::IsWhitespace> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::traits::iterator::Iterator::find::check<&str, &mut core::str::IsNotEmpty>::{closure#0}, core::ops::control_flow::ControlFlow<&str>>
+<alloc::raw_vec::RawVec<wgpu_core::track::PendingTransition<wgpu_types::buffer::BufferUses>>>::grow_one
+<ruffle_render::shape_utils::PathSegment>::new
+<ruffle_core::avm1::globals::movie_clip::PROTO_DECLS::{closure#0}::{K#0}::{closure#4} as core::ops::function::FnOnce<(&mut ruffle_core::avm1::activation::Activation, ruffle_core::avm1::object::script_object::Object, &[ruffle_core::avm1::value::Value])>>::call_once
+<hashbrown::map::HashMap<core::num::nonzero::NonZero<u64>, gpu_allocator::allocator::free_list_allocator::MemoryChunk>>::insert
+compiler_builtins::int::specialized_div_rem::u128_div_rem
+<wgpu_hal::vulkan::Device as wgpu_hal::Device>::create_texture
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::date_object::DateObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<wgpu_hal::vulkan::Device as wgpu_hal::Device>::destroy_texture
+<ruffle_core::display_object::edit_text::EditText as ruffle_core::display_object::TDisplayObject>::set_x
+ruffle_core::avm2::globals::flash::events::event::init
+core::ptr::drop_glue::<alloc::vec::Vec<wgpu_core::ray_tracing::AsAction>>
+core::ptr::drop_glue::<hashbrown::map::IntoValues<wgpu_core::track::TrackerIndex, (alloc::sync::Arc<wgpu_core::resource::Buffer>, alloc::vec::Vec<core::ops::range::Range<u64>>)>>
+<alloc::raw_vec::RawVec<ruffle_core::display_object::interactive::InteractiveObject>>::grow_one
+<wgpu::backend::wgpu_core::CoreDevice as wgpu::dispatch::DeviceInterface>::create_bind_group
+<wgpu_core::global::Global>::device_create_buffer
+ruffle_core::avm1::object::stage_object::x
+core::ptr::drop_glue::<wgpu_core::track::UsageScope>
+core::num::imp::flt2dec::strategy::grisu::format_exact_opt
+<alloc::raw_vec::RawVec<wgpu_hal::TextureBinding<dyn wgpu_hal::dynamic::DynTextureView>>>::grow_one
+<ruffle_core::display_object::edit_text::EditText>::relayout
+<<gc_arena::types::CollectVtable>::vtable_for<alloc::vec::Vec<ruffle_core::avm2::namespace::Namespace>>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<gpu_allocator::allocator::free_list_allocator::FreeListAllocator>::merge_free_chunks
+<ruffle_core::display_object::container::ChildContainer>::should_delay_removal
+<ruffle_core::display_object::Avm1TextFieldBinding>::unregister_bindings
+<wgpu_core::resource::TrackingData>::new
+core::slice::sort::shared::smallsort::sort8_stable::<u128, <u128 as core::cmp::PartialOrd>::lt>
+symphonia_bundle_mp3::layer3::requantize::requantize_short
+<ruffle_core::avm1::object::script_object::Object>::set_element
+<wgpu_core::resource::Buffer>::check_destroyed
+<alloc::raw_vec::RawVec<ruffle_core::font::glyph::Glyph>>::grow_one
+<ruffle_render_wgpu::filters::blur::BlurFilter>::apply
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::avm1_unload
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::script::ScriptData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_render_wgpu::descriptors::Descriptors>::pipelines
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::y
+core::ptr::drop_glue::<alloc::vec::Vec<wgpu_core::init_tracker::buffer::BufferInitTrackerAction>>
+<wgpu_hal::vulkan::Device as wgpu_hal::Device>::destroy_buffer
+<alloc::collections::btree::node::BalancingContext<i32, ruffle_core::display_object::DisplayObject>>::merge_tracking_child_edge::<alloc::alloc::Global>
+__rustc::__rust_realloc
+lyon_geom::quadratic_bezier::flattened_segments_wang::<f32>
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::create_bind_group
+core::fmt::float::float_to_decimal_common_exact::<f64>
+core::ptr::drop_glue::<alloc::collections::btree::map::BTreeMap<i32, ruffle_core::display_object::DisplayObject>>
+<ruffle_core::html::layout::LayoutBuilder>::resolve_font_uncached
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::avm1_button::Avm1ButtonData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::avm2::object::script_object::ScriptObject>::custom_object
+<wgpu_core::track::buffer::DeviceBufferTracker>::insert_single
+<ruffle_render::shape_utils::ActivePath>::flush_fill
+core::ptr::drop_glue::<wgpu_core::track::buffer::BufferUsageScope>
+<ruffle_core::font::Font>::get_glyph_for_char
+<ruffle_core::avm1::object::script_object::Object>::set_length
+<wgpu_core::device::resource::Device>::create_texture_binding
+<wgpu_core::global::Global>::bind_group_drop
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::avm1_text_field_bindings_mut
+ruffle_core::avm2::globals::array::get_length
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::text::TextData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::morph_shape::MorphShapeData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+core::ptr::drop_glue::<wgpu_core::track::texture::TextureViewBindGroupState>
+ruffle_core::avm2::globals::flash::display::display_object::get_mouse_x
+core::ptr::drop_glue::<hashbrown::map::HashMap<u32, wgpu_core::validation::InterfaceVar, core::hash::BuildHasherDefault<rustc_hash::FxHasher>>>
+<gpu_allocator::vulkan::Allocator>::free
+<ruffle_render::shape_utils::PathSegment as core::ops::drop::Drop>::drop
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::destroy_bind_group
+<std::sys::sync::mutex::futex::Mutex>::lock_contended
+core::ptr::drop_glue::<alloc::vec::drain::Drain<alloc::sync::Arc<wgpu_core::resource::Buffer>>>
+<gpu_allocator::vulkan::MemoryType>::allocate
+core::ptr::drop_glue::<alloc::vec::Vec<ruffle_render::filters::Filter>>
+core::ptr::drop_glue::<alloc::vec::Vec<alloc::sync::Arc<wgpu_core::resource::Sampler>>>
+<ruffle_core::library::Library>::default_font
+<ruffle_core::backend::audio::mixer::ConverterStream<ruffle_core::backend::audio::mixer::EventSoundStream, dasp_interpolate::linear::Linear<[i16; 2]>> as ruffle_core::backend::audio::mixer::Stream>::source_sample_rate
+<wgpu_core::registry::Registry<alloc::sync::Arc<wgpu_core::instance::Adapter>>>::get
+core::num::imp::dec2flt::parse::parse_number
+<ruffle_core::display_object::movie_clip::MovieClip as ruffle_core::display_object::TDisplayObject>::on_construction_complete
+encoding_rs::utf_8::utf8_valid_up_to
+<ruffle_core::display_object::edit_text::EditText as ruffle_core::display_object::TDisplayObject>::set_y
+ruffle_wstr::ops::str_eq
+core::ptr::drop_glue::<ruffle_core::avm2::object::array_object::ArrayObjectData>
+<ruffle_core::display_object::edit_text::EditText>::set_text
+symphonia_bundle_mp3::demuxer::is_maybe_vbri_tag
+<ruffle_render_wgpu::filters::glow::GlowFilter>::apply
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::destroy_buffer
+<ruffle_core::avm2::vtable::VTable>::coerce_trait_value
+<encoding_rs::Encoding>::decode_without_bom_handling
+<wgpu_core::registry::FutureId<wgpu_core::resource::Fallible<wgpu_core::binding_model::BindGroup>>>::assign
+<alloc::vec::Vec<wgpu_core::command::memory_init::TextureSurfaceDiscard> as alloc::vec::spec_extend::SpecExtend<wgpu_core::command::memory_init::TextureSurfaceDiscard, alloc::vec::into_iter::IntoIter<wgpu_core::command::memory_init::TextureSurfaceDiscard>>>::spec_extend
+<<gc_arena::types::CollectVtable>::vtable_for<core::cell::Cell<ruffle_core::avm1::globals::date::Date>>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::Object>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+core::slice::memchr::memrchr
+ruffle_core::avm1::object::stage_object::current_frame
+core::ptr::drop_glue::<wgpu_core::binding_model::BindGroup>
+ruffle_core::avm2::globals::flash::events::event::get_target
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::e4x::E4XNodeData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::vector_object::VectorObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::display_object::movie_clip::MovieClip>::construct_as_avm2_object
+core::ptr::drop_glue::<alloc::vec::drain::Drain<wgpu_core::device::life::ActiveSubmission>>
+<ruffle_core::avm1::value::Value>::coerce_to_f64_slow
+<wgpu::backend::wgpu_core::CoreDevice as wgpu::dispatch::DeviceInterface>::create_texture
+ruffle_core::display_object::container::detach_removed_movie
+core::ptr::drop_glue::<wgpu_core::device::queue::TempResource>
+core::ptr::drop_glue::<ruffle_core::display_object::movie_clip::MovieClipShared>
+<wgpu::backend::wgpu_core::CoreDevice as wgpu::dispatch::DeviceInterface>::create_buffer
+<ruffle_render::tessellator::ShapeTessellator>::new
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::set_width
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::set_height
+ruffle_core::avm2::globals::flash::display::movie_clip::get_current_frame
+<alloc::rc::Rc<alloc::vec::Vec<ruffle_core::display_object::DisplayObjectWeak>>>::drop_slow
+ruffle_core::avm2::globals::flash::display::display_object::get_mouse_y
+<alloc::sync::Arc<wgpu_core::command::CommandBuffer>>::drop_slow
+<alloc::collections::btree::node::BalancingContext<ruffle_core::timer::TimerKey, ruffle_core::timer::Timer>>::merge_tracking_child_edge::<alloc::alloc::Global>
+<str>::to_lowercase
+<hashbrown::map::HashMap<core::num::nonzero::NonZero<u64>, ()>>::insert
+<ruffle_core::html::layout::LayoutBuilder>::resolve_font
+<indexmap::map::IndexMap<u32, wgpu_types::binding::BindGroupLayoutEntry, core::hash::BuildHasherDefault<rustc_hash::FxHasher>>>::get::<u32>
+<wgpu_core::device::resource::Device>::texture_use_parameters
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::e4x::E4XNodeData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::external::Value>::into_avm2
+<ruffle_core::html::text_format::TextSpan as core::clone::Clone>::clone
+<wgpu_core::storage::Storage<wgpu_core::resource::Fallible<wgpu_core::resource::Sampler>>>::get
+<ruffle_core::display_object::movie_clip::MovieClip>::allocate_as_avm2_object
+core::ptr::drop_glue::<arrayvec::arrayvec::IntoIter<wgpu_core::command::render::RenderAttachment, 17>>
+core::ptr::drop_glue::<alloc::vec::Vec<ruffle_core::html::layout::LayoutBox>>
+<swf::read::Reader>::read_shape_styles
+<ruffle_core::html::layout::LayoutBuilder>::append_text_fragment
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::create_texture
+<wgpu_core::binding_model::BindGroupLayout as wgpu_core::resource::ParentDevice>::same_device
+<f64 as core::str::traits::FromStr>::from_str
+<ruffle_render_wgpu::buffer_pool::TexturePool>::get_texture::{closure#0}::{closure#0}
+ruffle_render_wgpu::utils::run_copy_pipeline
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm1::object_reference::MovieClipReferenceData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_render_wgpu::descriptors::Descriptors>::copy_pipeline
+<alloc::raw_vec::RawVec<slotmap::basic::Slot<ruffle_core::backend::audio::mixer::SoundInstance>>>::grow_one
+ruffle_core::avm1::object::stage_object::total_frames
+core::ptr::drop_glue::<wgpu_core::command::query::QueryResetMap>
+std::fs::read_to_string::inner
+<ruffle_core::avm2::property_map::PropertyMap<ruffle_core::avm2::property::Property>>::get_for_multiname
+<wgpu_hal::vulkan::Device as wgpu_hal::dynamic::device::DynDevice>::destroy_texture
+std::sys::fs::unix::try_statx
+<wgpu_core::device::queue::PendingWrites>::insert_buffer
+<ruffle_core::avm2::value::Value>::set_property
+<wgpu_core::global::Global>::buffer_drop
+<ruffle_render_wgpu::backend::WgpuRenderBackend<glacier::surface::SharedTarget> as ruffle_render::backend::RenderBackend>::is_offscreen_supported
+<ruffle_core::avm2::value::Value>::init_property
+<wgpu_hal::vulkan::Device>::texture_from_raw
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm1::scope::Scope>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<swf::avm1::read::Reader>::read_try
+<ruffle_core::context::UpdateContext as ruffle_core::html::layout::context::LayoutContext>::get_or_sort_device_fonts
+<wgpu_core::device::resource::Device>::create_sampler_binding
+<alloc::raw_vec::RawVec<slotmap::basic::Slot<ruffle_core::backend::audio::NullSound>>>::grow_one
+<alloc::raw_vec::RawVec<wgpu::api::buffer::Subrange>>::grow_one
+<wgpu_core::resource::TextureView>::check_usage
+<std::sys::fs::unix::File>::open_c
+<wgpu_core::device::resource::Device>::create_buffer_binding
+<wgpu_core::binding_model::BindGroup as core::ops::drop::Drop>::drop
+core::ptr::drop_glue::<core::option::Option<ruffle_render::tessellator::ShapeTessellator>>
+ruffle_core::avm2::globals::flash::display::display_object::set_x
+<ruffle_core::display_object::movie_clip::MovieClip as ruffle_core::display_object::TDisplayObject>::avm1_unload
+<wgpu_core::resource::StagingBuffer>::new
+glacier::stats::ticks
+<wgpu::api::device::Device>::create_buffer
+core::ptr::drop_glue::<ruffle_core::display_object::graphic::ShapeData>
+<wgpu_core::device::queue::Queue as wgpu_core::resource::ParentDevice>::same_device_as::<wgpu_core::resource::Buffer>
+<ruffle_render_wgpu::mesh_arena::Arena>::place
+core::num::imp::flt2dec::strategy::grisu::format_exact_opt::possibly_round
+ruffle_core::avm2::globals::flash::display::display_object::set_visible
+ruffle_core::avm2::globals::array::push
+<alloc::raw_vec::RawVec<ruffle_render::transform::Transform>>::grow_one
+lyon_tessellation::stroke::flattened_step
+ruffle_core::avm2::globals::flash::text::text_field::get_text_width
+ruffle_core::avm1::value::parse_float_impl
+<ruffle_common::tag_utils::SwfSlice>::to_unbounded_subslice
+<wgpu_types::texture::format::TextureFormat>::block_dimensions
+core::slice::sort::stable::drift::sort::<ruffle_core::display_object::movie_clip::GotoPlaceObject, <[ruffle_core::display_object::movie_clip::GotoPlaceObject]>::sort_by_key<usize, <ruffle_core::display_object::movie_clip::MovieClip>::run_goto_now::{closure#4}>::{closure#0}>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::xml_list_object::XmlListObjectData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<ruffle_render_wgpu::globals::Globals>::new
+ruffle_wstr::ops::str_fmt
+core::ptr::drop_glue::<ruffle_core::html::text_format::FormatSpans>
+<swf::read::Reader>::read_rectangle
+<wgpu_core::binding_model::BindGroupLayout>::try_raw
+<gc_arena::context::Context as gc_arena::collect::Trace>::trace::<ruffle_core::avm1::runtime::GlobalEnv>
+core::ptr::drop_glue::<wgpu_core::binding_model::BindGroupEntry<alloc::sync::Arc<wgpu_core::resource::Buffer>, alloc::sync::Arc<wgpu_core::resource::Sampler>, alloc::sync::Arc<wgpu_core::resource::TextureView>, alloc::sync::Arc<wgpu_core::resource::Tlas>, alloc::sync::Arc<wgpu_core::resource::ExternalTexture>>>
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::set_x
+<ruffle_render_wgpu::surface::Surface>::draw_commands
+<core::fmt::Formatter>::write_formatted_parts
+<ruffle_core::html::text_format::TextFormat as core::clone::Clone>::clone
+<wgpu_core::global::Global>::device_create_texture
+<ruffle_core::html::text_format::TextSpan>::set_text_format
+<ruffle_core::avm1::object::script_object::Object>::get::<ruffle_common::avm_string::avm_string::AvmString>
+<ruffle_core::avm1::object::script_object::Object>::is_instance_of
+<[wgpu_hal::BindGroupEntry]>::sort_by_key::<u32, <wgpu_core::device::resource::Device>::create_bind_group::{closure#0}>
+core::ptr::drop_glue::<alloc::vec::Vec<ruffle_render_wgpu::mesh::Draw>>
+<alloc::raw_vec::RawVec<wgpu_hal::BufferBinding<dyn wgpu_hal::dynamic::DynBuffer>>>::grow_one
+<str>::trim_matches::<<char>::is_whitespace>
+core::ptr::drop_glue::<gc_arena::lock::RefLock<ruffle_core::avm2::events::DispatchList>>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::font::font_set::FontSetData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::context::UpdateContext as ruffle_core::html::layout::context::LayoutContext>::default_font
+<wgpu_hal::vulkan::Sampler as core::any::Any>::type_id
+<wgpu_hal::vulkan::Sampler as wgpu_hal::dynamic::DynResource>::as_any
+core::ptr::drop_glue::<alloc::vec::drain::Drain<wgpu_core::init_tracker::buffer::BufferInitTrackerAction>>
+<ruffle_render_wgpu::surface::Surface>::new
+core::ptr::drop_glue::<ruffle_core::html::text_format::TextSpan>
+core::ptr::drop_glue::<wgpu_core::resource::Buffer>
+<std::sync::mpmc::list::Channel<ruffle_core::background_tessellation::Job>>::start_recv
+<ruffle_render::matrix3d::Matrix3D>::multiply
+<lyon_tessellation::stroke::StrokeBuilderImpl>::fixed_width_step_impl
+lyon_tessellation::stroke::tessellate_join
+<ruffle_common::avm_string::common::CommonStrings as gc_arena::collect::Collect>::trace::<gc_arena::context::Context>
+<alloc::sync::Arc<wgpu::backend::wgpu_core::CoreBindGroup>>::drop_slow
+<wgpu_hal::vulkan::BindGroupLayout as core::any::Any>::type_id
+<wgpu_hal::vulkan::BindGroupLayout as wgpu_hal::dynamic::DynResource>::as_any
+<ruffle_core::external::Value>::from_avm2
+core::slice::sort::unstable::ipnsort::<ruffle_core::timer::TimerKey, <[ruffle_core::timer::TimerKey]>::sort_unstable_by_key<u64, <ruffle_core::timer::Timers>::update_timers::{closure#1}>::{closure#0}>
+core::ptr::drop_glue::<ruffle_render_wgpu::globals::Globals>
+<ruffle_core::html::text_format::FormatSpans>::from_text
+<ruffle_core::avm2::object::Object as ruffle_core::avm2::object::TObject>::get_index_property
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::set_y
+<std::sync::mpmc::waker::SyncWaker>::register
+ruffle_core::avm2::globals::flash::text::text_field::get_text_height
+<alloc::raw_vec::RawVec<ruffle_render_wgpu::surface::chunk::Chunk>>::grow_one
+<wgpu::api::device::Device as wgpu::util::device::DeviceExt>::create_buffer_init
+<alloc::sync::Arc<wgpu_core::binding_model::BindGroup>>::drop_slow
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::graphic::GraphicShared>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::font::font_set::FontSet>::from_fonts
+<ruffle_core::avm1::value::Value>::instance_of
+ruffle_core::avm2::globals::flash::text::text_field::set_text
+<ruffle_render_wgpu::backend::WgpuRenderBackend<glacier::surface::SharedTarget> as ruffle_render::backend::RenderBackend>::register_tessellated_shape
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm1::xml::tree::XmlNodeData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<wgpu_hal::vulkan::DeviceShared>::set_object_name::<ash::vk::definitions::Buffer>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::stage_object::StageObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+core::ptr::drop_glue::<ruffle_core::library::MovieLibrary>
+ruffle_core::frame_lifecycle::run_inner_goto_frame
+<wgpu_core::device::queue::Queue>::validate_write_buffer_impl
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::avm1_button::ButtonShared>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<lyon_path::path::BuilderImpl as lyon_path::builder::Build>::build
+<gpu_allocator::allocator::free_list_allocator::FreeListAllocator as gpu_allocator::allocator::SubAllocator>::supports_general_allocations
+<std::sync::mpmc::list::Channel<ruffle_core::background_tessellation::Job>>::recv::{closure#1}
+<ruffle_core::avm2::property::PropertyClass>::coerce
+<lyon_tessellation::stroke::StrokeBuilderImpl>::quadratic_bezier_to_fw
+wgpu_core::conv::map_texture_usage_for_texture
+core::ptr::drop_glue::<wgpu::backend::wgpu_core::CoreBuffer>
+<ruffle_core::avm1::runtime::Avm1>::run_stack_frame_for_action
+core::slice::sort::stable::driftsort_main::<ruffle_core::display_object::movie_clip::GotoPlaceObject, <[ruffle_core::display_object::movie_clip::GotoPlaceObject]>::sort_by_key<usize, <ruffle_core::display_object::movie_clip::MovieClip>::run_goto_now::{closure#4}>::{closure#0}, alloc::vec::Vec<ruffle_core::display_object::movie_clip::GotoPlaceObject>>
+ruffle_core::avm1::object::stage_object::y
+<ruffle_common::avm_string::avm_string::AvmString>::new::<alloc::borrow::Cow<ruffle_wstr::common::WStr>>
+<ruffle_render_wgpu::backend::WgpuRenderBackend<glacier::surface::SharedTarget> as ruffle_render::backend::RenderBackend>::create_empty_texture
+<std::sync::mpmc::list::Channel<alloc::string::String>>::recv
+<ruffle_render_wgpu::buffer_builder::BufferBuilder>::new
+core::ptr::drop_glue::<ruffle_core::tessellation_cache::TessellationCache>
+<ruffle_core::display_object::DisplayObject as ruffle_core::display_object::TDisplayObject>::set_visible
+ruffle_core::avm2::globals::string::get_length
+<alloc::raw_vec::RawVec<usize>>::grow_one
+<core::io::cursor::Cursor<ruffle_core::backend::audio::mixer::ArcAsRef> as std::io::Read>::read
+core::ptr::drop_glue::<ruffle_render_wgpu::mesh::Mesh>
+<lyon_tessellation::geometry_builder::BuffersBuilder<ruffle_render::tessellator::Vertex, u32, ruffle_render::tessellator::RuffleVertexCtor> as lyon_tessellation::geometry_builder::GeometryBuilder>::begin_geometry
+<ruffle_core::avm1::activation::Activation>::action_define_function
+<ruffle_core::display_object::interactive::InteractiveObject as ruffle_core::display_object::interactive::TInteractiveObject>::drop_focus
+<alloc::raw_vec::RawVec<wgpu_core::track::PendingTransition<wgpu_types::texture::TextureUses>>>::grow_one
+core::slice::sort::shared::smallsort::insertion_sort_shift_left::<(alloc::sync::Arc<wgpu_core::resource::TextureView>, wgpu_types::texture::TextureUses), <[(alloc::sync::Arc<wgpu_core::resource::TextureView>, wgpu_types::texture::TextureUses)]>::sort_unstable_by_key<wgpu_core::track::TrackerIndex, <wgpu_core::track::texture::TextureViewBindGroupState>::optimize::{closure#0}>::{closure#0}>
+<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::slice::iter::Iter<wgpu_core::binding_model::BindGroupEntry>, <wgpu_core::global::Global>::device_create_bind_group::{closure#0}>, core::result::Result<core::convert::Infallible, wgpu_core::binding_model::CreateBindGroupError>> as core::iter::traits::iterator::Iterator>::next
+core::ptr::drop_glue::<wgpu_core::track::BindGroupStates>
+<core::str::pattern::StrSearcher as core::str::pattern::Searcher>::next_match
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::movie_clip::MovieClipData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<hashbrown::raw::RawTable<(ruffle_render_wgpu::buffer_pool::GlobalsKey, alloc::sync::Arc<ruffle_render_wgpu::globals::Globals>)>>::reserve_rehash::<hashbrown::map::make_hasher<ruffle_render_wgpu::buffer_pool::GlobalsKey, alloc::sync::Arc<ruffle_render_wgpu::globals::Globals>, core::hash::BuildHasherDefault<fnv::FnvHasher>>::{closure#0}>
+core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<ruffle_core::external::Value>>
+core::ptr::drop_glue::<wgpu_core::resource::FlushedStagingBuffer>
+<swf::read::Reader>::read_fill_style
+<hashbrown::raw::RawTable<(ruffle_render_wgpu::buffer_pool::TextureKey, ruffle_render_wgpu::buffer_pool::BufferPool<(wgpu::api::texture::Texture, wgpu::api::texture_view::TextureView), ruffle_render_wgpu::buffer_pool::AlwaysCompatible>)>>::reserve_rehash::<hashbrown::map::make_hasher<ruffle_render_wgpu::buffer_pool::TextureKey, ruffle_render_wgpu::buffer_pool::BufferPool<(wgpu::api::texture::Texture, wgpu::api::texture_view::TextureView), ruffle_render_wgpu::buffer_pool::AlwaysCompatible>, core::hash::BuildHasherDefault<fnv::FnvHasher>>::{closure#0}>
+std::io::default_read_to_end::small_probe_read::<std::fs::File>
+alloc::str::join_generic_copy::<str, u8, alloc::string::String>
+<ruffle_core::avm2::value::Value>::get_property
+<std::sync::mpmc::list::Channel<ruffle_core::background_tessellation::Job>>::read
+core::ptr::drop_glue::<<ruffle_render_wgpu::buffer_pool::TexturePool>::get_texture::{closure#0}::{closure#0}>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::xml_object::XmlObjectData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+core::slice::sort::shared::pivot::median3_rec::<u128, <u128 as core::cmp::PartialOrd>::lt>
+<alloc::rc::Rc<ruffle_core::display_object::graphic::ShapeData>>::drop_slow
+lyon_tessellation::stroke::tessellate_arc
+<ruffle_core::display_object::graphic::ShapeData>::insert_tessellation
+<usize>::_fmt_inner
+core::ptr::drop_glue::<ruffle_core::display_object::edit_text::EditTextData>
+<glacier::app::App>::control
+<alloc::raw_vec::RawVec<wgpu_core::device::queue::TempResource>>::grow_one
+<ruffle_core::avm2::object::array_object::ArrayObject as ruffle_core::avm2::object::TObject>::get_index_property
+<ruffle_core::library::Library>::drop_dead_movies
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::loaderinfo_object::LoaderInfoObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+core::ptr::drop_glue::<wgpu_core::resource::BufferAccessError>
+<core::io::cursor::Cursor<ruffle_core::backend::audio::mixer::ArcAsRef> as std::io::Read>::read_vectored
+<smallvec::SmallVec<[core::mem::manually_drop::ManuallyDrop<alloc::boxed::Box<dyn wgpu_hal::dynamic::DynTextureView>>; 1]>>::push
+<alloc::raw_vec::RawVec<((wgpu::api::texture::Texture, wgpu::api::texture_view::TextureView), ruffle_render_wgpu::buffer_pool::AlwaysCompatible)>>::grow_one
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::graphic::GraphicShared>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<lyon_tessellation::fill::FillTessellator>::merge_coincident_edges
+core::slice::sort::unstable::ipnsort::<alloc::vec::Vec<ruffle_render::shape_utils::Point>, <[alloc::vec::Vec<ruffle_render::shape_utils::Point>]>::sort_unstable_by_key<core::cmp::Reverse<usize>, <ruffle_render::recycle::VecPool<ruffle_render::shape_utils::Point>>::give_used::{closure#0}>::{closure#0}>
+std::io::default_read_to_end::<std::fs::File>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::date_object::DateObjectData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<wgpu_hal::vulkan::Device>::error_if_would_oom_on_resource_allocation
+core::ptr::drop_glue::<alloc::vec::drain::Drain<ruffle_render::commands::Command>>
+<alloc::sync::Arc<std::sync::poison::mutex::Mutex<alloc::vec::Vec<((wgpu::api::texture::Texture, wgpu::api::texture_view::TextureView), ruffle_render_wgpu::buffer_pool::AlwaysCompatible)>>>>::drop_slow
+<wgpu_core::global::Global>::queue_write_buffer
+core::ptr::drop_glue::<[ruffle_render::shape_utils::PendingPath]>
+<f64 as core::fmt::Display>::fmt
+ruffle_core::avm2::globals::flash::display::display_object::set_width
+<alloc::vec::into_iter::IntoIter<ruffle_core::external::Value>>::forget_allocation_drop_remaining
+<core::str::pattern::StrSearcher>::new
+<wgpu_core::resource::Buffer as core::ops::drop::Drop>::drop
+core::ptr::drop_glue::<swf::types::ShapeStyles>
+<<gc_arena::types::CollectVtable>::vtable_for<alloc::vec::Vec<ruffle_core::avm2::scope::Scope>>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<swf::string::SwfStr as ruffle_core::string::SwfStrExt>::decode
+<alloc::raw_vec::RawVec<swf::types::ShapeRecord>>::grow_one
+<alloc::sync::Arc<wgpu_core::resource::Buffer>>::drop_slow
+<gpu_allocator::allocator::free_list_allocator::FreeListAllocator as gpu_allocator::allocator::SubAllocator>::is_empty
+<lyon_tessellation::event_queue::EventQueueBuilder>::end
+core::num::imp::flt2dec::digits_to_dec_str
+<core::str::pattern::CharSearcher as core::str::pattern::ReverseSearcher>::next_match_back
+<wgpu_core::device::resource::Device>::create_indirect_validation_bind_groups
+core::ptr::drop_glue::<alloc::vec::into_iter::IntoIter<ruffle_common::tag_utils::SwfSlice>>
+<ruffle_core::player::Player>::settle
+ruffle_core::avm2::globals::flash::display::display_object::set_y
+core::slice::sort::unstable::ipnsort::<u128, <u128 as core::cmp::PartialOrd>::lt>
+<ruffle_render::shape_utils::PendingPath as alloc::vec::spec_from_elem::SpecFromElem>::from_elem::<alloc::alloc::Global>
+<alloc::raw_vec::RawVec<ruffle_core::html::layout::LayoutBox>>::grow_one
+core::ptr::drop_glue::<core::option::Option<wgpu_core::indirect_validation::BindGroups>>
+<hashbrown::map::HashMap<core::num::nonzero::NonZero<u64>, gpu_allocator::allocator::free_list_allocator::MemoryChunk>>::get_mut::<core::num::nonzero::NonZero<u64>>
+compiler_builtins::math::libm_math::fmod::fmodf
+<wgpu_core::track::BindGroupStates>::optimize
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::avm2_button::ButtonShared>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::avm2::activation::Activation>::create_varargs_object
+<alloc::raw_vec::RawVec<ruffle_render::tessellator::Vertex>>::grow_one
+<alloc::sync::Arc<wgpu::backend::wgpu_core::CoreBuffer>>::drop_slow
+<ruffle_render::tessellator::ShapeTessellator>::flush_draw
+<wgpu_core::storage::Storage<alloc::sync::Arc<wgpu_core::binding_model::BindGroupLayout>>>::get
+<alloc::raw_vec::RawVec<lyon_tessellation::event_queue::EdgeData>>::grow_one
+<alloc::raw_vec::RawVec<lyon_tessellation::monotone::MonotoneVertex>>::grow_one
+<std::sync::mpmc::list::Channel<core::result::Result<(), wgpu::api::buffer::BufferAsyncError>>>::recv::{closure#1}
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::movie_clip::MovieClipShared>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+core::ptr::drop_glue::<alloc::vec::drain::Drain<std::sync::mpmc::waker::Entry>>
+tokio::runtime::scheduler::multi_thread::worker::run
+<ruffle_core::avm2::array::ArrayStorage>::set_length
+lyon_tessellation::stroke::find_sharp_turn
+<alloc::sync::Arc<dyn ruffle_render::bitmap::BitmapHandleImpl>>::drop_slow
+std::sys::pal::unix::stack_overflow::imp::drop_handler
+<lyon_tessellation::geometry_builder::BuffersBuilder<ruffle_render::tessellator::Vertex, u32, ruffle_render::tessellator::RuffleVertexCtor> as lyon_tessellation::geometry_builder::StrokeGeometryBuilder>::add_stroke_vertex
+core::ptr::drop_glue::<gc_arena::lock::RefLock<ruffle_core::display_object::avm1_button::Avm1ButtonDataMut>>
+ruffle_core::avm2::globals::array::set_length
+<ruffle_render_wgpu::mesh::PendingDraw>::finish
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::timer::TimerData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<hashbrown::raw::RawTable<usize>>::reserve_rehash::<indexmap::inner::get_hash<ruffle_render::tessellator::Gradient, ()>::{closure#0}>
+ruffle_core::avm1::value::string_to_f64
+<ruffle_core::library::Library>::release_idle_parses
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::xml_object::XmlObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+ruffle_core::avm2::object::array_object::array_allocator
+lyon_tessellation::stroke::tessellate_round_cap
+<smallvec::SmallVec<[core::ops::range::Range<u64>; 1]>>::reserve_one_unchecked
+<async_channel::Receiver<alloc::vec::Vec<u8>>>::try_recv
+<event_listener::sys::Inner<()>>::notify::<event_listener::notify::Additional<event_listener::notify::Notify>>
+<ruffle_render_wgpu::surface::target::CommandTarget>::take_color_texture
+<lyon_tessellation::stroke::StrokeBuilderImpl>::end
+<glacier::app::App as winit::application::ApplicationHandler<glacier::app::UserEvent>>::user_event
+core::ptr::drop_glue::<std::sync::mpsc::Sender<alloc::string::String>>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::loader_display::LoaderDisplayData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::display_object::movie_clip::MovieClip>::goto_frame
+<indexmap::map::IndexMap<ruffle_render::tessellator::Gradient, ()>>::insert_full
+core::ptr::drop_glue::<alloc::vec::Vec<ruffle_render_wgpu::mesh::CommonGradient>>
+<alloc::raw_vec::RawVec<(i32, lyon_tessellation::fill::Side)>>::grow_one
+<async_channel::Sender<alloc::vec::Vec<u8>>>::try_send
+core::ptr::drop_glue::<event_listener::InnerListener<(), alloc::sync::Arc<event_listener::Inner<()>>>>
+<lyon_tessellation::stroke::StrokeBuilderImpl>::new
+<alloc::raw_vec::RawVec<ruffle_render_wgpu::surface::chunk::DrawCommand>>::grow_one
+<event_listener::sys::Inner<()>>::notify::<event_listener::notify::GenericNotify<<event_listener::sys::Inner<()>>::remove::{closure#0}>>
+<gc_arena::context::Context>::backward_barrier::barrier
+core::slice::sort::shared::smallsort::small_sort_general::<alloc::vec::Vec<ruffle_render::shape_utils::Point>, <[alloc::vec::Vec<ruffle_render::shape_utils::Point>]>::sort_unstable_by_key<core::cmp::Reverse<usize>, <ruffle_render::recycle::VecPool<ruffle_render::shape_utils::Point>>::give_used::{closure#0}>::{closure#0}>
+<str>::replace::<char>
+<core::cell::once::OnceCell<ruffle_render_wgpu::mesh::BitmapBinds>>::try_init::<<core::cell::once::OnceCell<ruffle_render_wgpu::mesh::BitmapBinds>>::get_or_init<<ruffle_render_wgpu::Texture>::bind_group::{closure#0}>::{closure#0}, !>
+<winit::window::Window>::inner_size
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::xml_list_object::XmlListObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+core::ptr::drop_glue::<std::sync::mpsc::Receiver<alloc::string::String>>
+core::ptr::drop_glue::<ruffle_common::tag_utils::SwfMovieData>
+<wgpu::api::device::Device as wgpu::util::device::DeviceExt>::create_texture_with_data
+core::num::imp::flt2dec::strategy::dragon::mul_pow10
+<ruffle_core::avm1::object::super_object::SuperObject>::proto
+<ruffle_render_wgpu::mesh::BitmapBinds>::new
+<tokio::runtime::io::registration::Registration>::poll_ready
+<tokio::runtime::time::Driver>::park_internal
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::morph_shape::MorphShapeShared>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<tokio::runtime::scheduler::multi_thread::handle::Handle>::push_remote_task
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::timer::TimerData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<alloc::collections::btree::node::Handle<alloc::collections::btree::node::NodeRef<alloc::collections::btree::node::marker::Mut, usize, std::sys::pal::unix::stack_overflow::thread_info::ThreadInfo, alloc::collections::btree::node::marker::Leaf>, alloc::collections::btree::node::marker::KV>>::remove_leaf_kv::<<alloc::collections::btree::map::entry::OccupiedEntry<usize, std::sys::pal::unix::stack_overflow::thread_info::ThreadInfo>>::remove_kv::{closure#0}, alloc::alloc::Global>
+<async_task::raw::RawTask<<async_task::runnable::Builder<_>>::spawn_local::Checked<<glacier::player::Spawner as ruffle_frontend_utils::backends::navigator::FutureSpawner<ruffle_core::loader::Error>>::spawn::{closure#0}>, (), <glacier::player::Spawner as ruffle_frontend_utils::backends::navigator::FutureSpawner<ruffle_core::loader::Error>>::spawn::{closure#1}, u64>>::wake
+<alloc::sync::Arc<dyn core::convert::AsRef<[u8]> + core::marker::Send + core::marker::Sync>>::drop_slow
+<wgpu_types::texture::format::TextureFormat>::block_copy_size
+<async_task::raw::RawTask<<async_task::runnable::Builder<_>>::spawn_local::Checked<<glacier::player::Spawner as ruffle_frontend_utils::backends::navigator::FutureSpawner<ruffle_core::loader::Error>>::spawn::{closure#0}>, (), <glacier::player::Spawner as ruffle_frontend_utils::backends::navigator::FutureSpawner<ruffle_core::loader::Error>>::spawn::{closure#1}, u64>>::drop_waker
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::proxy_object::ProxyObjectData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<wgpu_core::global::Global>::adapter_get_texture_format_features
+<alloc::vec::Vec<wgpu_core::binding_model::BindGroupLateBufferBindingInfo> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<wgpu_core::binding_model::BindGroupLateBufferBindingInfo, core::iter::adapters::flatten::FlatMap<core::iter::adapters::copied::Copied<indexmap::map::iter::Keys<u32, wgpu_types::binding::BindGroupLayoutEntry>>, core::option::Option<wgpu_core::binding_model::BindGroupLateBufferBindingInfo>, <wgpu_core::device::resource::Device>::create_bind_group::{closure#3}>>>::from_iter
+core::ptr::drop_glue::<wgpu_core::track::stateless::StatelessTracker<wgpu_core::resource::ExternalTexture>>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::array_object::ArrayObjectData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<ruffle_render_wgpu::filters::Filters>::apply
+core::ptr::drop_glue::<wgpu_core::binding_model::CreateBindGroupError>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::event_object::EventObjectData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<ruffle_core::context::UpdateContext as ruffle_core::html::layout::context::LayoutContext>::gc
+<ruffle_render::shape_utils::ActivePath>::flush_stroke
+ruffle_core::avm2::globals::flash::display::display_object::set_height
+<wgpu_core::timestamp_normalization::TimestampNormalizer>::create_normalization_bind_group
+<smallvec::SmallVec<[ruffle_core::display_object::DisplayObject; 16]>>::reserve_one_unchecked
+<ruffle_core::tessellation_cache::TessellationCache>::insert
+<alloc::sync::Arc<ruffle_render_wgpu::globals::Globals>>::drop_slow
+<alloc::sync::Arc<wgpu::util::mutex::Mutex<wgpu::api::buffer::MapContext>>>::drop_slow
+core::ptr::drop_glue::<ruffle_core::context::ActionType>
+<core::fmt::Formatter>::pad_formatted_parts
+<alloc::raw_vec::RawVec<(lyon_tessellation::VertexId, lyon_tessellation::VertexId, lyon_tessellation::VertexId)>>::grow_one
+<ruffle_render_wgpu::surface::commands::WgpuCommandHandler as ruffle_render::commands::CommandHandler>::blend
+<[wgpu_core::binding_model::BindGroupDynamicBindingData]>::sort_by_key::<u32, <wgpu_core::device::resource::Device>::create_bind_group::{closure#1}>
+<usize as core::fmt::Display>::fmt
+fmodf
+<alloc::raw_vec::RawVec<zune_jpeg::decoder::GainMapInfo>>::grow_one
+core::ptr::drop_glue::<ruffle_render_wgpu::Texture>
+<wgpu_core::device::queue::Queue>::write_texture
+<std::sys::thread::unix::Thread>::new::thread_start
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::bitmap::BitmapGraphicData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<std::sync::mpmc::Sender<glacier::app::UserEvent>>::send
+<ruffle_render_wgpu::surface::target::ResolveBuffer>::new_manual
+<std::sync::mpmc::waker::Waker>::notify
+<ruffle_render_wgpu::mesh::CommonGradient>::new
+std::sys::pal::unix::stack_overflow::thread_info::set_current_info
+<std::sync::mpmc::Sender<alloc::string::String>>::send
+<core::pin::Pin<alloc::boxed::Box<<ruffle_frontend_utils::backends::navigator::ExternalNavigatorBackend<glacier::player::Spawner, glacier::navigator::Interface> as ruffle_core::backend::navigator::NavigatorBackend>::connect_socket::{closure#0}>> as core::future::future::Future>::poll
+<winit::event_loop::EventLoopProxy<glacier::app::UserEvent>>::send_event
+<wgpu_core::init_tracker::InitTracker<u64>>::drain
+<wgpu_core::registry::FutureId<wgpu_core::resource::Fallible<wgpu_core::resource::Buffer>>>::assign
+std::sys::backtrace::__rust_begin_short_backtrace::<glacier::control::start::{closure#0}::{closure#0}, ()>
+<std::sys::thread::unix::Thread>::new
+core::slice::sort::unstable::quicksort::quicksort::<alloc::vec::Vec<ruffle_render::shape_utils::Point>, <[alloc::vec::Vec<ruffle_render::shape_utils::Point>]>::sort_unstable_by_key<core::cmp::Reverse<usize>, <ruffle_render::recycle::VecPool<ruffle_render::shape_utils::Point>>::give_used::{closure#0}>::{closure#0}>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::function_object::FunctionObjectData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::avm1_button::Avm1ButtonData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<swf::avm1::read::Reader>::read_define_function_2
+<alloc::raw_vec::RawVec<lyon_tessellation::fill::PendingEdge>>::grow_one
+tokio::runtime::task::raw::poll::<core::pin::Pin<alloc::boxed::Box<<ruffle_frontend_utils::backends::navigator::ExternalNavigatorBackend<glacier::player::Spawner, glacier::navigator::Interface> as ruffle_core::backend::navigator::NavigatorBackend>::connect_socket::{closure#0}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>
+core::ptr::drop_glue::<ruffle_core::external::Value>
+<ruffle_core::avm1::function::FunctionObject>::exec_constructor
+<std::thread::spawnhook::ChildSpawnHooks>::inherit_and_run
+core::ptr::drop_glue::<[ruffle_render_wgpu::mesh::PendingDraw]>
+<ruffle_core::socket::Sockets>::send
+<std::io::default_write_fmt::Adapter<std::os::unix::net::stream::UnixStream> as core::fmt::Write>::write_str
+glacier::main::{closure#0}
+glacier::control::ask
+<gc_arena::context::Context as gc_arena::collect::Trace>::trace::<gc_arena::lock::RefLock<ruffle_core::display_object::container::ChildContainer>>
+ruffle_core::avm1::globals::date::method
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::qname_object::QNameObjectData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<event_listener::sys::Inner<()>>::remove
+std::sys::pal::unix::stack_overflow::imp::make_handler
+<glacier::navigator::Rewriting<ruffle_frontend_utils::backends::navigator::ExternalNavigatorBackend<glacier::player::Spawner, glacier::navigator::Interface>> as ruffle_core::backend::navigator::NavigatorBackend>::connect_socket::{closure#0}
+<std::sync::mpmc::waker::SyncWaker>::disconnect
+<calloop::sources::ping::eventfd::Ping>::ping
+<std::thread::lifecycle::spawn_unchecked<glacier::control::start::{closure#0}::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0}
+<std::sys::thread_local::native::lazy::Storage<core::cell::Cell<core::option::Option<std::sync::mpmc::context::Context>>, ()>>::get_or_init_slow::<<std::sync::mpmc::context::Context>::with::CONTEXT::__rust_std_internal_init_fn>
+<std::sync::mpmc::Receiver<glacier::app::UserEvent>>::try_recv
+<ruffle_core::avm1::function::FunctionObject>::construct
+<event_listener_strategy::NonBlocking as event_listener_strategy::Strategy>::poll::<(), event_listener::EventListener>
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::edit_text::EditTextData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::dispatch_object::DispatchObjectData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<alloc::raw_vec::RawVec<ruffle_render::tessellator::Draw>>::grow_one
+<core::cell::RefCell<calloop::sources::DispatcherInner<calloop::sources::channel::Channel<glacier::app::UserEvent>, <winit::platform_impl::linux::wayland::event_loop::EventLoop<glacier::app::UserEvent>>::new::{closure#2}>> as calloop::sources::EventDispatcher<winit::platform_impl::linux::wayland::state::WinitState>>::process_events
+core::num::imp::flt2dec::strategy::dragon::format_exact
+<core::num::imp::bignum::Big32x40>::mul_pow2
+ruffle_core::avm1::globals::string::substr
+tokio::runtime::task::waker::wake_by_val
+core::ptr::drop_glue::<core::cell::RefCell<ruffle_core::display_object::avm1_button::ButtonSharedMut>>
+<lyon_tessellation::geometry_builder::BuffersBuilder<ruffle_render::tessellator::Vertex, u32, ruffle_render::tessellator::RuffleVertexCtor> as lyon_tessellation::geometry_builder::GeometryBuilder>::end_geometry
+<<ruffle_render_wgpu::mesh::CommonGradient>::new::{closure#1} as core::ops::function::FnOnce<(f32,)>>::call_once
+<ruffle_core::player::Player>::collect_all
+<event_listener::Inner<()>>::with_inner::<usize, <event_listener::Inner<()>>::notify<event_listener::notify::Additional<event_listener::notify::Notify>>::{closure#0}>
+core::ptr::drop_glue::<ruffle_core::drawing::DrawingPath>
+<ruffle_wstr::pattern::Either<ruffle_wstr::pattern::Either<ruffle_wstr::pattern::Either<ruffle_wstr::pattern::SliceSearcher<u8>, ruffle_wstr::pattern::SliceSearcher<u16>>, ruffle_wstr::pattern::StrSearcher>, ruffle_wstr::pattern::EmptySearcher> as ruffle_wstr::pattern::Searcher>::next_match
+<ruffle_core::timer::Timers>::insert
+<std::hash::random::DefaultHasher as core::hash::Hasher>::write
+wgpu_core::command::transfer::validate_linear_texture_data
+<ruffle_render_wgpu::buffer_builder::BufferBuilder>::finish
+core::ptr::drop_glue::<std::thread::lifecycle::Packet<()>>
+ruffle_core::avm1::globals::xml_socket::send
+<ruffle_core::avm1::function::Avm1Function>::from_swf_function
+<ruffle_common::avm_string::context::StringContext>::substring
+core::ptr::drop_glue::<regress::api::Regex>
+<tokio::runtime::scheduler::multi_thread::worker::Context>::run_task
+<alloc::vec::Vec<wgpu_hal::TextureBarrier<dyn wgpu_hal::dynamic::DynTexture>> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<wgpu_hal::TextureBarrier<dyn wgpu_hal::dynamic::DynTexture>, core::iter::adapters::map::Map<alloc::vec::drain::Drain<wgpu_core::track::PendingTransition<wgpu_types::texture::TextureUses>>, <wgpu_core::device::queue::Queue>::write_texture::{closure#1}>>>::from_iter
+<<gc_arena::types::CollectVtable>::vtable_for<gc_arena::lock::RefLock<ruffle_core::player::GcRootData>>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::namespace_object::NamespaceObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::library::LibraryBox>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::avm1::activation::Activation>::stack_push
+<tokio::runtime::scheduler::multi_thread::idle::Idle>::worker_to_notify
+core::ptr::drop_glue::<ruffle_core::drawing::Drawing>
+core::ptr::drop_glue::<tracing::span::EnteredSpan>
+core::ptr::drop_glue::<alloc::vec::Vec<std::sync::mpmc::waker::Entry>>
+ruffle_core::avm1::globals::string::split
+<chrono::offset::utc::Utc>::now
+core::ptr::drop_glue::<alloc::vec::Vec<ruffle_core::display_object::avm1_button::ButtonAction>>
+<wgpu_core::resource::Texture>::try_inner
+<tokio::runtime::scheduler::multi_thread::worker::Context>::park_internal
+<ruffle_core::avm1::activation::Activation>::resolve
+std::sys::backtrace::__rust_begin_short_backtrace::<std::thread::lifecycle::spawn_unchecked<glacier::control::start::{closure#0}::{closure#0}, ()>::{closure#1}::{closure#0}::{closure#0}, ()>
+ruffle_core::avm1::globals::string::constructor
+<alloc::raw_vec::RawVec<u32>>::grow_one
+<alloc::sync::Arc<std::thread::lifecycle::Packet<()>>>::drop_slow
+<<async_task::runnable::Builder<_>>::spawn_local::Checked<<glacier::player::Spawner as ruffle_frontend_utils::backends::navigator::FutureSpawner<ruffle_core::loader::Error>>::spawn::{closure#0}> as core::future::future::Future>::poll
+<async_task::raw::RawTask<<async_task::runnable::Builder<_>>::spawn_local::Checked<<glacier::player::Spawner as ruffle_frontend_utils::backends::navigator::FutureSpawner<ruffle_core::loader::Error>>::spawn::{closure#0}>, (), <glacier::player::Spawner as ruffle_frontend_utils::backends::navigator::FutureSpawner<ruffle_core::loader::Error>>::spawn::{closure#1}, u64>>::run
+<tokio::runtime::scheduler::multi_thread::park::Unparker>::unpark
+core::ptr::drop_glue::<ruffle_render_wgpu::surface::buffers::DrawVertices>
+<std::thread::spawnhook::SpawnHooks as core::ops::drop::Drop>::drop
+<std::sync::mpmc::context::Context>::new
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::font_object::FontObjectData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+std::sys::thread_local::destructors::linux_like::register
+ruffle_core::avm1::globals::create_timer
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm2::object::regexp_object::RegExpObjectData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::display_object::avm1_button::ButtonShared>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+wgpu_core::command::transfer::extract_texture_selector::<()>
+<tokio::runtime::driver::Driver>::park
+ruffle_core::avm1::globals::array::splice::splice_internal
+<<gc_arena::types::CollectVtable>::vtable_for<gc_arena::lock::RefLock<ruffle_core::bitmap::bitmap_data::BitmapRawData>>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_core::backend::locale::DefaultLocaleBackend as ruffle_core::backend::locale::LocaleBackend>::get_current_date_time
+<tokio::runtime::scheduler::multi_thread::handle::Handle>::next_remote_task
+tokio::runtime::task::raw::schedule::<alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>
+tokio::runtime::task::waker::clone_waker
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm1::function::Avm1Function>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm1::xml::tree::XmlNodeData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<alloc::string::String as core::fmt::Display>::fmt
+core::ptr::drop_glue::<std::sync::mpmc::counter::Counter<std::sync::mpmc::list::Channel<alloc::string::String>>>
+ruffle_core::avm1::globals::set_timeout
+<ruffle_core::timer::Timers>::add_timer
+<async_channel::Send<alloc::vec::Vec<u8>> as core::future::future::Future>::poll
+<tokio::net::tcp::stream::TcpStream>::poll_read_priv
+<alloc::raw_vec::RawVec<lyon_tessellation::VertexId>>::grow_one
+<ruffle_core::avm1::globals::date::create_class::{closure#0} as core::ops::function::FnOnce<(&mut ruffle_core::avm1::activation::Activation, ruffle_core::avm1::object::script_object::Object, &[ruffle_core::avm1::value::Value])>>::call_once
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_core::avm1::globals::sound::SoundData>::{closure#0} as core::ops::function::FnOnce<(*const (), &mut gc_arena::context::Context)>>::call_once
+<ruffle_common::avm_string::avm_string::AvmString>::new::<ruffle_wstr::buf::WString>
+core::ptr::drop_glue::<ruffle_core::avm1::scratch::Args>
+<tokio::runtime::scheduler::multi_thread::handle::Handle>::schedule_task
+<<gc_arena::types::CollectVtable>::vtable_for<ruffle_common::tag_utils::SwfMovieData>::{closure#1} as core::ops::function::FnOnce<(*mut (),)>>::call_once
+<glacier::app::App>::control::{closure#5}
+<chrono::naive::date::NaiveDate>::from_num_days_from_ce_opt
+<alloc::raw_vec::RawVec<wgpu_core::validation::Resource>>::grow_one
+lyon_tessellation::stroke::add_join_base_vertices
+<wgpu_core::device::queue::PendingWrites>::activate
+wgpu_core::command::transfer::validate_texture_buffer_copy::<()>
+<alloc::sync::Arc<wgpu::api::texture_view::TextureView>>::drop_slow
+ruffle_core::avm1::globals::array::splice
