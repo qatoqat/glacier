@@ -178,6 +178,12 @@ public class Main extends NativeActivity {
         // A keyboard that stays open leaves the game the rest of the screen instead.
         int y = top - (covered == 0 || always ? 0 : Math.max(0, Math.min(below, covered - 1)));
         int tall = height - top - (always ? covered : 0);
+        int game = (int) Math.ceil((width - 2 * sides) / SHAPE);
+        if (covered > 0 && height - top - covered >= game) {
+            // Upright there is room for all of it: right above the keyboard, in reach of the thumbs.
+            y = height - covered - game;
+            tall = game;
+        }
         WindowManager.LayoutParams window = getWindow().getAttributes();
         if (window.x != sides || window.y != y || window.width != width - 2 * sides || window.height != tall) {
             window.x = sides;

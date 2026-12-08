@@ -81,6 +81,15 @@ package {
             var out:Sprite = new Sprite();
             // Filters reach past the shape, where the pieces are clipped, so they go on the whole.
             out.filters = sample.filters;
+            // Edges that only touch can let what is behind through: the frame's colors under them. Not
+            // an overlap, which would double the see-through outer rim.
+            var back:Sprite = new Sprite();
+            for each (var rim:Array in [[2.4, 0xFFFFFF], [4.2, Pieces.DARK], [5.8, 0x00CCFF], [7.2, 0x0280CD]]) {
+                back.graphics.beginFill(rim[1]);
+                back.graphics.drawRoundRect(rim[0], rim[0], width - 2 * rim[0], height - 2 * rim[0], 44 - 2 * rim[0]);
+                back.graphics.endFill();
+            }
+            out.addChild(back);
             for (var row:int = 0; row < 3; row++) {
                 for (var col:int = 0; col < 3; col++) {
                     var piece:DisplayObject = part();
@@ -91,8 +100,7 @@ package {
                     piece.y = -ys[row];
                     var cell:Sprite = new Sprite();
                     cell.addChild(piece);
-                    // A pixel under the next piece: edges that only touch can let what is behind through.
-                    cell.scrollRect = new Rectangle(0, 0, xs[col + 1] - xs[col] + (col < 2 ? 1 : 0), ys[row + 1] - ys[row] + (row < 2 ? 1 : 0));
+                    cell.scrollRect = new Rectangle(0, 0, xs[col + 1] - xs[col], ys[row + 1] - ys[row]);
                     cell.x = dx[col];
                     cell.y = dy[row];
                     cell.scaleX = (dx[col + 1] - dx[col]) / (xs[col + 1] - xs[col]);
