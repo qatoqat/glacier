@@ -25,8 +25,10 @@ impl Detail<'_> {
         let area = if part > 0.0 { share / part / 10.0 } else { 0.0 };
         let (width, height) = self.size;
         let scale = if self.scale > 1.0 { format!(" ({}x)", self.scale) } else { String::new() };
+        let why = ruffle_render_wgpu::damage::why_whole();
+        let why = if why.is_empty() { why } else { format!("\nwhole for {why}") };
         format!(
-            "{gpu}\nredraws/s: {whole:.0} whole, {part:.0} small ({area:.0}% each), {none:.0} not needed\nlongest frame {:.0} ms\n{width} x {height}{scale}\n{}",
+            "{gpu}\nredraws/s: {whole:.0} whole, {part:.0} small ({area:.0}% each), {none:.0} not needed{why}\nlongest frame {:.0} ms\n{width} x {height}{scale}\n{}",
             self.longest, self.renderer
         )
     }
