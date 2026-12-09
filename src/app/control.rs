@@ -354,6 +354,15 @@ impl App {
                 main.window.set_maximized(true);
                 ok()
             }
+            // Resizes the window: "resize 950x423".
+            ("resize", _) => match rest.trim().split_once('x').and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?))) {
+                Some((w, h)) => {
+                    main.window.set_maximized(false);
+                    let _ = main.window.request_inner_size(winit::dpi::PhysicalSize::new(w, h));
+                    ok()
+                }
+                None => "error: resize WIDTHxHEIGHT".into(),
+            },
             ("size", _) => {
                 let size = main.window.inner_size();
                 format!("ok {}x{}", size.width, size.height)

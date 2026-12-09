@@ -256,7 +256,7 @@ impl Pane {
                 left: -left / 2.0,
                 right: stage_width + right / 2.0,
                 // The bar's buttons are 28 stage pixels across: inside the panel behind them, rim and all.
-                scale: (room * 0.62 / 28.0).min(2.2),
+                scale: (room * 0.62 / 28.0).min(2.8),
                 chat: self.chat,
                 drawer: 1.6,
             })
