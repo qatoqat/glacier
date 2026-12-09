@@ -69,6 +69,8 @@ pub struct Settings {
     /// Phones: how the screen is held (see `ORIENTATIONS`), and whether the keyboard stays open.
     pub orientation: String,
     pub keyboard_always: bool,
+    /// Phones held sideways: the client's bar beside the game, its chat box only while chatting.
+    pub side_bar: bool,
     /// With smooth motion, how snowballs (things just made) move: 0 in steps as in Flash, 1
     /// gliding a frame behind, 2 on time.
     pub snowball: u8,
@@ -175,6 +177,7 @@ impl Default for Settings {
             check_updates: true,
             orientation: "sideways".into(),
             keyboard_always: false,
+            side_bar: true,
             snowball: 1,
             puffle_ease: 0,
             puffle_curve: 0,
@@ -392,7 +395,7 @@ impl Settings {
         [("master", self.master), ("music", self.music), ("ambience", self.ambience), ("effects", self.effects)]
     }
 
-    fn switches(&self) -> [(&'static str, bool); 15] {
+    fn switches(&self) -> [(&'static str, bool); 16] {
         [
             ("stats", self.stats),
             ("master_mute", self.master_mute),
@@ -409,6 +412,7 @@ impl Settings {
             ("game_border", self.game_border),
             ("check_updates", self.check_updates),
             ("keyboard_always", self.keyboard_always),
+            ("side_bar", self.side_bar),
         ]
     }
 
@@ -497,6 +501,7 @@ impl Settings {
                 "game_border" => self.game_border = *on,
                 "check_updates" => self.check_updates = *on,
                 "keyboard_always" => self.keyboard_always = *on,
+                "side_bar" => self.side_bar = *on,
                 key if key.starts_with("opt:") => {
                     let key = &key[4..];
                     if !ruffle_core::inexact::ALL.iter().any(|o| o.key == key) {

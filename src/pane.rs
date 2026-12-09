@@ -44,6 +44,13 @@ pub struct Pane {
     /// All fingers on the screen, and whether two of them zoom: until all are up none is the mouse.
     fingers: Vec<(u64, PhysicalPosition<f64>)>,
     pinching: bool,
+    /// Phones held sideways: the client's bar beside the game (`ruffle_core::side_bar`), where it is
+    /// now, whether its chat box shows, where its send arrow is, and when it was last placed.
+    pub side_bar: bool,
+    placed: Option<ruffle_core::side_bar::SideBar>,
+    chat: bool,
+    send: Option<[f64; 4]>,
+    placed_at: Instant,
     /// When two fingers last moved the movie, and whether that is yet to be shown; see `stretch`.
     pinched: Option<Instant>,
     pinch_unseen: bool,
@@ -93,6 +100,11 @@ impl Pane {
             finger: None,
             fingers: Vec::new(),
             pinching: false,
+            side_bar: false,
+            placed: None,
+            chat: false,
+            send: None,
+            placed_at: Instant::now(),
             pinched: None,
             pinch_unseen: false,
             drawn_at: (1.0, 0.0, 0.0),
@@ -220,8 +232,53 @@ impl Pane {
         needed
     }
 
+    /// Where the stage is in the viewport: its scale, and the viewport point of its corner.
+    fn stage_place(&self) -> Option<(f64, f64, f64, f64)> {
+        let mut player = self.player()?;
+        let width = f64::from(player.movie_width());
+        let ((x, y), (far, _)) = (player.stage_to_viewport(0.0, 0.0), player.stage_to_viewport(width, 0.0));
+        Some(((far - x) / width, x, y, width))
+    }
+
+    /// Puts the client's bar beside the game where there is room for it, back where there isn't;
+    /// `now` also if it was placed lately (the game may have made its bar anew since).
+    fn place_side_bar(&mut self, now: bool) {
+        if !now && self.placed_at.elapsed() < Duration::from_secs(1) {
+            return;
+        }
+        self.placed_at = Instant::now();
+        let ((width, _), _) = self.drawn_size();
+        let wanted = self.stage_place().and_then(|(scale, x, _, stage_width)| {
+            let (left, right) = (x / scale, (f64::from(width) - x) / scale - stage_width);
+            let room = left.min(right);
+            (self.side_bar && room >= 40.0).then(|| ruffle_core::side_bar::SideBar {
+                left: -left / 2.0,
+                right: stage_width + right / 2.0,
+                // The bar's buttons are 28 stage pixels across.
+                scale: (room * 0.75 / 28.0).min(2.2),
+                chat: self.chat,
+            })
+        });
+        if wanted.is_none() && self.placed.is_none() {
+            return;
+        }
+        self.placed = wanted;
+        let send = self.player().and_then(|mut player| ruffle_core::side_bar::arrange(&mut player, wanted));
+        self.send = send;
+    }
+
+    /// The Back button closes the chat box, if it shows; returns whether it did.
+    pub fn close_chat(&mut self) -> bool {
+        if !std::mem::take(&mut self.chat) || self.placed.is_none() {
+            return false;
+        }
+        self.place_side_bar(true);
+        true
+    }
+
     /// Advances the movie; returns when it next wants a frame.
     pub fn tick(&mut self) -> Option<Instant> {
+        self.place_side_bar(false);
         // A pending move waits out its interval (the wake-up below comes back for it).
         let move_interval = self.move_interval();
         if self.last_move.elapsed() >= move_interval {
@@ -439,6 +496,15 @@ impl Pane {
             TouchPhase::Ended | TouchPhase::Cancelled => {
                 self.finger = None;
                 self.send(PlayerEvent::MouseUp { x, y, button });
+                // The send arrow beside the game brings up the chat box, and its keyboard.
+                if let (Some([left, top, w, h]), Some((scale, sx, sy, _)), false) = (self.send, self.stage_place(), self.chat) {
+                    let (vx, vy) = self.to_viewport(x, y);
+                    let (px, py) = ((vx - sx) / scale, (vy - sy) / scale);
+                    if (left..left + w).contains(&px) && (top..top + h).contains(&py) {
+                        self.chat = true;
+                        self.place_side_bar(true);
+                    }
+                }
                 #[cfg(target_os = "android")]
                 crate::android::tapped(y, self.surface.supersample().scale);
             }

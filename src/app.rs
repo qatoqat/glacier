@@ -638,6 +638,9 @@ impl ApplicationHandler<UserEvent> for App {
                 _ => {}
             },
             #[cfg(target_os = "android")]
+            #[cfg(target_os = "android")]
+            UserEvent::Back if self.main.as_mut().is_some_and(|main| main.close_chat()) => {}
+            #[cfg(target_os = "android")]
             UserEvent::Back => {
                 // All of the movie shows again: the menu is in its middle.
                 if let Some(mut player) = self.main.as_ref().and_then(|main| main.player()) {
