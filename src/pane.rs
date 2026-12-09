@@ -255,8 +255,8 @@ impl Pane {
             (self.side_bar && room >= 40.0).then(|| ruffle_core::side_bar::SideBar {
                 left: -left / 2.0,
                 right: stage_width + right / 2.0,
-                // The bar's buttons are 28 stage pixels across.
-                scale: (room * 0.75 / 28.0).min(2.2),
+                // The bar's buttons are 28 stage pixels across: inside the panel behind them, rim and all.
+                scale: (room * 0.62 / 28.0).min(2.2),
                 chat: self.chat,
                 drawer: 1.6,
             })
