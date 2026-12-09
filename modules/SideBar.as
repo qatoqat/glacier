@@ -278,7 +278,7 @@ public class SideBar extends Sprite {
         var bg:Object = bridge("info", paths["background"]);
         var b:Array = bg.bounds;
         var left:Number = b[0], top:Number = b[1], long:Number = b[2], thick:Number = b[3];
-        while (copies.length < 8) {
+        while (copies.length < 12) {
             var copy:String = bridge("copy", paths["background"]);
             if (!copy) break;
             copies.push(copy);
@@ -310,19 +310,24 @@ public class SideBar extends Sprite {
             if (isNaN(between)) between = gap / 2;
             var half:Number = thick / 2;
             var shown:Number = Math.min(H / 2 / size, long / 2);
-            for (var piece:int = 0; piece < 4; piece++) {
-                var path:String = copies[side * 4 + piece];
+            // Pieces 0-1 the middle (behind), from the panel's straight middle stretched along the
+            // whole column, for where the ends don't meet; 2-5 the ends (top, bottom).
+            for (var piece:int = 0; piece < 6; piece++) {
+                var path:String = copies[side * 6 + piece];
                 if (!path) continue;
+                var middle:Boolean = piece < 2;
                 var end:int = piece % 2;
-                var outer:Boolean = piece >= 2;
+                var outer:Boolean = middle ? piece == 1 : piece >= 4;
                 var from:Number = outer ? top + half : top;
                 var across:Number = outer ? Math.max(room - MARGIN - half * size + 4, half * size) / half : size;
                 var at:Number = outer ? rim + flip * half * size : rim;
-                var start:Number = end == 0 ? left : left + long - shown;
+                var start:Number = middle ? left + long / 4 : end == 0 ? left : left + long - shown;
+                var length:Number = middle ? long / 2 : shown;
+                var along:Number = middle ? H / length : size;
                 bridge("set", path, {
                     stage: true, visible: true,
-                    scroll: [start, from, shown, half],
-                    matrix: [0, size, across * flip, 0, at, end * (H - shown * size)]
+                    scroll: [start, from, length, half],
+                    matrix: [0, along, across * flip, 0, at, middle ? 0 : end * (H - shown * size)]
                 });
                 lifted.push(path);
             }
