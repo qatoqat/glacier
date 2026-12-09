@@ -110,7 +110,8 @@ public class SideBar extends Sprite {
         var iface:String = paths["dock"] ? parentOf(paths["dock"]) : null;
         for each (var m:Array in MENUS) {
             var info:Object = iface ? bridge("info", iface + "/" + m[1]) : null;
-            open.push(info != null && info.visible && info.world[2] > 0);
+            // Closed, a menu is on its first frame (`showEmoteMenu` and the like go on to another).
+            open.push(info != null && info.visible && info.frame > 1);
         }
         return open;
     }
@@ -385,13 +386,13 @@ public class SideBar extends Sprite {
                 rects.push([name, cx - w / 2, cy - h / 2, w, h]);
             }
         }
-        // Icons go with the button they were over, as much larger.
+        // Icons go with the button they were over, as much larger (not ones parked elsewhere).
         for each (var key:String in icons) {
             var ip:Object = placed[key];
             var best:String = null;
             for each (var pn:String in parts) {
                 if (pn == "chat_mc" || !placed[pn] || !moved[pn]) continue;
-                if (Math.abs(placed[pn].x - ip.x) < 20 && (best == null || Math.abs(placed[pn].x - ip.x) < Math.abs(placed[best].x - ip.x))) best = pn;
+                if (Math.abs(placed[pn].x - ip.x) < 20 && Math.abs(placed[pn].y - ip.y) < 30 && (best == null || Math.abs(placed[pn].x - ip.x) < Math.abs(placed[best].x - ip.x))) best = pn;
             }
             if (!best) continue;
             var to:Object = moved[best];
