@@ -25,9 +25,8 @@ public class SideBar extends Sprite {
     private static const TOP:int = 3;
     /** Stage pixels between buttons, the panel's ends and its rim; NaN: as far as a button was from the bar's rim. */
     private static const GAP:Number = NaN;
-    /** Of the gap from the panel's edge to a button, the part that shows past the rim: the
-     * buttons are that far apart, so they look as far from each other as from the rim. */
-    private static const BETWEEN:Number = 0.5;
+    /** Stage pixels between one button and the next; NaN: as in the bar (tighter than to the rim). */
+    private static const BETWEEN:Number = NaN;
     /** Stage pixels each side needs beside the game, else the bar stays where it was. */
     private static const MIN_ROOM:Number = 40;
     /** Stage pixels between a button and its tooltip. */
@@ -300,6 +299,15 @@ public class SideBar extends Sprite {
                 gap = (placed[LEFT[0]].y + fb[1] - top) * size;
             }
             if (isNaN(gap)) gap = 6;
+            // Between buttons: as the bar has its first two, edge to edge.
+            var between:Number = BETWEEN;
+            var second:Object = byName[LEFT[1]];
+            if (isNaN(between) && first && second) {
+                var sb:Array = box(second, chatKids);
+                var ab:Array = box(first, chatKids);
+                between = ((placed[LEFT[1]].x + sb[0]) - (placed[LEFT[0]].x + ab[0] + ab[2])) * size;
+            }
+            if (isNaN(between)) between = gap / 2;
             var half:Number = thick / 2;
             var shown:Number = Math.min(H / 2 / size, long / 2);
             for (var piece:int = 0; piece < 4; piece++) {
@@ -318,7 +326,7 @@ public class SideBar extends Sprite {
                 });
                 lifted.push(path);
             }
-            columns.push({rim: rim, flip: flip, size: size, gap: gap});
+            columns.push({rim: rim, flip: flip, size: size, gap: gap, between: between});
         }
         // The buttons: the first TOP from the top down, the rest from the bottom up, `gap` apart
         // and from the rim.
@@ -342,10 +350,10 @@ public class SideBar extends Sprite {
                 var cy:Number;
                 if (index < TOP) {
                     cy = y + h / 2;
-                    y += h + col.gap * BETWEEN;
+                    y += h + col.between;
                 } else {
                     cy = bottom - h / 2;
-                    bottom -= h + col.gap * BETWEEN;
+                    bottom -= h + col.between;
                 }
                 var p:Object = placed[name];
                 var sx:Number = p.sx * s, sy:Number = p.sy * s;
