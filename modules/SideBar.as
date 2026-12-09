@@ -63,9 +63,7 @@ public class SideBar extends Sprite {
     /** Where the tooltip was put last (its x, y) and the button it's for, while it shows. */
     private var hintAt:Array = null;
     private var stageHeight:Number = 480;
-    /** What `arrange` lifted, and the open menus lifted with it now. */
-    private var liftedBase:Array = [];
-    private var liftedMenus:String = "";
+    private var stageWidth:Number = 760;
 
     public function SideBar() {
         ExternalInterface.addCallback("glacier_pointer_up", pointerUp);
@@ -154,7 +152,7 @@ public class SideBar extends Sprite {
     }
 
     /** The game's tooltip goes above the button it's for (`showHint`), then its bubble grows:
-     * beside the game it goes beside the button instead, toward the game, each frame it shows. */
+     * beside the game it goes at the game's edge by the button instead, each frame it shows. */
     private function placeHint(e:Event):void {
         if (!live || !beside || !paths["dock"] || rects.length == 0) return;
         var hint:String = parentOf(paths["dock"]) + "/hint_mc";
@@ -179,39 +177,33 @@ public class SideBar extends Sprite {
             }
         }
         var onLeft:Boolean = near[1] < 0;
-        var tx:Number = onLeft ? near[1] + near[3] + HINT_GAP : near[1] - HINT_GAP - h.world[2];
+        var tx:Number = onLeft ? HINT_GAP : stageWidth - HINT_GAP - h.world[2];
         var ty:Number = Math.max(0, Math.min(stageHeight - h.world[3], near[2] + near[4] / 2 - h.world[3] / 2));
         var x:Number = h.x + tx - h.world[0], y:Number = h.y + ty - h.world[1];
         hintAt = [x, y, near];
         if (Math.abs(x - h.x) > 0.25 || Math.abs(y - h.y) > 0.25) bridge("set", hint, {x: x, y: y});
     }
 
-    /** An open menu goes beside its button, toward the game: its top corner at the button's
-     * (top-left at the button's top-right on the left), kept within the game's height. */
+    /** An open menu goes in the game at its edge by the button, level with the button's top
+     * (kept within the game's height), not over the panel. */
     private function placeMenus(e:Event):void {
         if (!live || !beside || !paths["dock"] || rects.length == 0) return;
         var iface:String = parentOf(paths["dock"]);
-        var open:Array = [];
         for each (var m:Array in MENUS) {
             var path:String = iface + "/" + m[1];
             var menu:Object = bridge("info", path);
             if (menu == null || !menu.visible || menu.frame <= 1 || menu.world[2] <= 0 || menu.world[2] > 1e6) continue;
-            open.push(path);
             remember(m[1], menu);
             var button:Array = null;
             for each (var r:Array in rects) if (r[0] == m[0]) button = r;
             if (button == null) continue;
             var w:Array = menu.world;
             var onLeft:Boolean = button[1] < 0;
-            var tx:Number = onLeft ? button[1] + button[3] + HINT_GAP : button[1] - HINT_GAP - w[2];
+            // In the game, off the panel: from its edge on the button's side.
+            var tx:Number = onLeft ? HINT_GAP : stageWidth - HINT_GAP - w[2];
             var ty:Number = Math.max(0, Math.min(stageHeight - w[3], button[2]));
             var x:Number = menu.x + tx - w[0], y:Number = menu.y + ty - w[1];
             if (Math.abs(x - menu.x) > 0.25 || Math.abs(y - menu.y) > 0.25) bridge("set", path, {x: x, y: y});
-        }
-        // Open menus reach beside the game: lifted (drawn and tapped there) while open.
-        if (open.join() != liftedMenus) {
-            liftedMenus = open.join();
-            bridge("lift", liftedBase.concat(open));
         }
     }
 
@@ -260,6 +252,7 @@ public class SideBar extends Sprite {
         var settings:Object = ExternalInterface.call("glacier_settings");
         var ends:Boolean = settings == null || settings.side_bar_ends !== false;
         stageHeight = H;
+        stageWidth = W;
         var rooms:Array = [-view.left, view.right - W];
         if (Math.min(rooms[0], rooms[1]) < MIN_ROOM) {
             restore();
@@ -456,8 +449,6 @@ public class SideBar extends Sprite {
         }
         if (drawer) put("log_mc", {sx: placed["log_mc"].sx * DRAWER, sy: placed["log_mc"].sy * DRAWER});
         hoverCloses(false);
-        liftedBase = lifted;
-        liftedMenus = "";
         bridge("lift", lifted);
         // The chat field has the keyboard while it shows.
         var field:String = byName.chat_mc ? byName.chat_mc.path + "/chat_input" : null;
