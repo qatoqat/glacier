@@ -259,14 +259,42 @@ impl Pane {
                 scale: (room * 0.62 / 28.0).min(2.8),
                 chat: self.chat,
                 drawer: 1.6,
+                panel: 1.6,
+                gap: None,
+                top: 3,
             })
         });
+        #[cfg(feature = "devtools")]
+        let wanted = wanted.map(Self::tuned);
         if wanted.is_none() && self.placed.is_none() {
             return;
         }
         self.placed = wanted;
         let buttons = self.player().map(|mut player| ruffle_core::side_bar::arrange(&mut player, wanted)).unwrap_or_default();
         self.buttons = buttons;
+    }
+
+    /// Test builds: the side bar as `GLACIER_SIDE_BAR=<file>` says, read anew each time it is placed
+    /// (about once a second), so it can be tried out while running. Lines `name = number`, for
+    /// `drawer`, `panel`, `gap`, `top` and `scale` (see `SideBar`); others are left alone.
+    #[cfg(feature = "devtools")]
+    fn tuned(mut bar: ruffle_core::side_bar::SideBar) -> ruffle_core::side_bar::SideBar {
+        let Some(text) = std::env::var_os("GLACIER_SIDE_BAR").and_then(|path| std::fs::read_to_string(path).ok()) else {
+            return bar;
+        };
+        for line in text.lines() {
+            let Some((name, value)) = line.split('#').next().and_then(|l| l.split_once('=')) else { continue };
+            let Ok(value) = value.trim().parse::<f64>() else { continue };
+            match name.trim() {
+                "drawer" => bar.drawer = value,
+                "panel" => bar.panel = value,
+                "gap" => bar.gap = Some(value),
+                "top" => bar.top = value as usize,
+                "scale" => bar.scale = value,
+                _ => {}
+            }
+        }
+        bar
     }
 
     /// The Back button closes the chat box, if it shows; returns whether it did.
