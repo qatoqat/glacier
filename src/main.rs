@@ -4,6 +4,7 @@
 #[cfg(target_os = "android")]
 mod android;
 mod app;
+mod modules;
 mod browser;
 mod captcha;
 #[cfg(any(unix, feature = "devtools"))]

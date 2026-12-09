@@ -80,6 +80,8 @@ pub struct Active {
     pub generation: u64,
     /// glacier's in-game UI, until it is on the stage.
     pub ui: Option<std::borrow::Cow<'static, [u8]>>,
+    /// The modules on the stage, and (test builds) when their files last changed.
+    pub modules: Vec<(&'static str, Option<std::time::SystemTime>)>,
 }
 
 fn saves_folder(page: Option<&Url>, client: &Url) -> std::path::PathBuf {
@@ -187,7 +189,7 @@ pub fn start(
         });
         lock.fetch_root_movie(movie.url.to_string(), movie.flashvars, Box::new(|_| {}));
     }
-    Ok(Active { player, generation, ui: movie.ui.then(crate::ui) })
+    Ok(Active { player, generation, ui: movie.ui.then(crate::ui), modules: Vec::new() })
 }
 
 pub fn gpu(window: &Arc<Window>, backends: wgpu::Backends) -> anyhow::Result<Descriptors> {

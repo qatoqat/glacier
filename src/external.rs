@@ -39,12 +39,14 @@ impl Bridge {
 /// server list. (`GLACIER_SWF` tries out another launcher.)
 fn is_own_call(context: &UpdateContext<'_>) -> bool {
     static OWN: LazyLock<Vec<Vec<u8>>> = LazyLock::new(|| {
-        let movies = [crate::LAUNCHER, crate::UI].into_iter();
+        let modules = crate::modules::ALL.into_iter().map(|(_, swf)| swf);
+        let movies = [crate::LAUNCHER, crate::UI].into_iter().chain(modules);
         movies.filter_map(|swf| Some(ruffle_core::swf::decompress_swf(swf).ok()?.data)).collect()
     });
     OWN.iter().any(|movie| ExternalInterface::called_only_by(context, movie))
         || std::env::var_os("GLACIER_SWF").is_some()
         || std::env::var_os("GLACIER_UI").is_some()
+        || std::env::var_os("GLACIER_MODULES").is_some()
 }
 
 fn is_location(code: &str) -> bool {
@@ -112,6 +114,12 @@ impl ExternalInterfaceProvider for Bridge {
                 None => Value::Null,
             },
             ("isRuffle", _) => Value::Bool(true),
+            // A module's reach into the game's AVM1 objects.
+            ("glacier_avm1", Some(Value::String(op))) => {
+                static FIRST: std::sync::Once = std::sync::Once::new();
+                FIRST.call_once(|| tracing::info!("a module reaches the game ({op})"));
+                ruffle_core::avm1_bridge::call(context, op, &args[1..])
+            }
             ("glacier_menu", Some(Value::String(choice))) => self.send(UserEvent::Menu(choice.clone())),
             ("glacier_update", _) => self.send(UserEvent::InstallUpdate),
             ("glacier_lock_toggle", _) => self.send(UserEvent::LockToggle),

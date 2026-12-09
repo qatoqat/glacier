@@ -523,7 +523,7 @@ impl ApplicationHandler<UserEvent> for App {
         }
         let attrs = Window::default_attributes()
             .with_title("Glacier")
-            .with_inner_size(LogicalSize::new(950.0, 600.0));
+            .with_inner_size(test_window_size().unwrap_or(LogicalSize::new(950.0, 600.0)));
         // Wayland names the window's desktop entry (and so its icon) by this app ID.
         #[cfg(target_os = "linux")]
         let attrs = winit::platform::wayland::WindowAttributesExtWayland::with_name(attrs, "glacier", "glacier");
@@ -666,7 +666,7 @@ impl ApplicationHandler<UserEvent> for App {
             },
             #[cfg(target_os = "android")]
             #[cfg(target_os = "android")]
-            UserEvent::Back if self.main.as_mut().is_some_and(|main| main.close_chat()) => {}
+            UserEvent::Back if self.main.as_mut().is_some_and(|main| main.back()) => {}
             #[cfg(target_os = "android")]
             UserEvent::Back => {
                 // All of the movie shows again: the menu is in its middle.
@@ -787,4 +787,15 @@ impl ApplicationHandler<UserEvent> for App {
         }
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
+}
+
+/// Test builds: `GLACIER_WINDOW=<width>x<height>` opens the window that size (logical pixels).
+/// Desktops honour an app's size when its window opens, not always later (crust doesn't).
+fn test_window_size() -> Option<LogicalSize<f64>> {
+    if !cfg!(feature = "devtools") {
+        return None;
+    }
+    let size = std::env::var("GLACIER_WINDOW").ok()?;
+    let (width, height) = size.split_once('x')?;
+    Some(LogicalSize::new(width.parse().ok()?, height.parse().ok()?))
 }

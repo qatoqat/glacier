@@ -44,14 +44,9 @@ pub struct Pane {
     /// All fingers on the screen, and whether two of them zoom: until all are up none is the mouse.
     fingers: Vec<(u64, PhysicalPosition<f64>)>,
     pinching: bool,
-    /// Phones held sideways: the client's bar beside the game (`ruffle_core::side_bar`), where it is
-    /// now, whether its chat box shows, where its send arrow is, and when it was last placed.
+    /// Phones held sideways: the client's bar beside the game, where there's room (the side bar
+    /// module, see `crate::modules`).
     pub side_bar: bool,
-    placed: Option<ruffle_core::side_bar::SideBar>,
-    chat: bool,
-    /// Where the bar's buttons are beside the game (stage pixels).
-    buttons: Vec<(&'static str, [f64; 4])>,
-    placed_at: Instant,
     /// When two fingers last moved the movie, and whether that is yet to be shown; see `stretch`.
     pinched: Option<Instant>,
     pinch_unseen: bool,
@@ -102,10 +97,6 @@ impl Pane {
             fingers: Vec::new(),
             pinching: false,
             side_bar: false,
-            placed: None,
-            chat: false,
-            buttons: Vec::new(),
-            placed_at: Instant::now(),
             pinched: None,
             pinch_unseen: false,
             drawn_at: (1.0, 0.0, 0.0),
@@ -241,74 +232,58 @@ impl Pane {
         Some(((far - x) / width, x, y, width))
     }
 
-    /// Puts the client's bar beside the game where there is room for it, back where there isn't;
-    /// `now` also if it was placed lately (the game may have made its bar anew since).
-    fn place_side_bar(&mut self, now: bool) {
-        if !now && self.placed_at.elapsed() < Duration::from_secs(1) {
-            return;
-        }
-        self.placed_at = Instant::now();
-        let ((width, _), _) = self.drawn_size();
-        let wanted = self.stage_place().and_then(|(scale, x, _, stage_width)| {
-            let (left, right) = (x / scale, (f64::from(width) - x) / scale - stage_width);
-            let room = left.min(right);
-            (self.side_bar && room >= 40.0).then(|| ruffle_core::side_bar::SideBar {
-                left: -left / 2.0,
-                right: stage_width + right / 2.0,
-                // The bar's buttons are 28 stage pixels across: inside the panel behind them, rim and all.
-                scale: (room * 0.62 / 28.0).min(2.8),
-                chat: self.chat,
-                drawer: 1.6,
-                panel: 1.6,
-                gap: None,
-                top: 3,
-            })
-        });
-        #[cfg(feature = "devtools")]
-        let wanted = wanted.map(Self::tuned);
-        if wanted.is_none() && self.placed.is_none() {
-            return;
-        }
-        self.placed = wanted;
-        let buttons = self.player().map(|mut player| ruffle_core::side_bar::arrange(&mut player, wanted)).unwrap_or_default();
-        self.buttons = buttons;
+    /// The modules wanted now.
+    fn wanted_modules(&self) -> Vec<&'static str> {
+        crate::modules::ALL.iter().map(|(name, _)| *name).filter(|name| *name != "side_bar" || self.side_bar).collect()
     }
 
-    /// Test builds: the side bar as `GLACIER_SIDE_BAR=<file>` says, read anew each time it is placed
-    /// (about once a second), so it can be tried out while running. Lines `name = number`, for
-    /// `drawer`, `panel`, `gap`, `top` and `scale` (see `SideBar`); others are left alone.
-    #[cfg(feature = "devtools")]
-    fn tuned(mut bar: ruffle_core::side_bar::SideBar) -> ruffle_core::side_bar::SideBar {
-        let Some(text) = std::env::var_os("GLACIER_SIDE_BAR").and_then(|path| std::fs::read_to_string(path).ok()) else {
-            return bar;
-        };
-        for line in text.lines() {
-            let Some((name, value)) = line.split('#').next().and_then(|l| l.split_once('=')) else { continue };
-            let Ok(value) = value.trim().parse::<f64>() else { continue };
-            match name.trim() {
-                "drawer" => bar.drawer = value,
-                "panel" => bar.panel = value,
-                "gap" => bar.gap = Some(value),
-                "top" => bar.top = value as usize,
-                "scale" => bar.scale = value,
-                _ => {}
+    /// Loads the modules wanted and not loaded, takes away the others; test builds load anew one
+    /// whose file changed. Not until the game's AS3 movie is on the stage.
+    fn update_modules(&mut self) {
+        let wanted = self.wanted_modules();
+        let Some(active) = self.active.as_mut() else { return };
+        tracing::trace!("modules wanted {wanted:?}, on the stage {:?}", active.modules);
+        let mut player = active.player.lock().expect("player lock");
+        active.modules.retain(|(name, _)| {
+            let keep = wanted.contains(name);
+            if !keep {
+                player.call_if_exposed(&format!("glacier_unload_{name}"), []);
+                player.unload_module(name);
+            }
+            keep
+        });
+        for name in wanted {
+            #[cfg(feature = "devtools")]
+            let changed = crate::modules::changed_at(name);
+            #[cfg(not(feature = "devtools"))]
+            let changed = None;
+            let loaded = active.modules.iter().position(|(n, _)| *n == name);
+            if loaded.is_some_and(|i| active.modules[i].1 == changed) {
+                continue;
+            }
+            let Some(bytes) = crate::modules::bytes(name) else { continue };
+            if loaded.is_some() {
+                tracing::info!("module {name} changed: loaded anew");
+                player.call_if_exposed(&format!("glacier_unload_{name}"), []);
+            }
+            if player.load_module(name, bytes.into_owned()) {
+                tracing::info!("module {name} loaded");
+                active.modules.retain(|(n, _)| *n != name);
+                active.modules.push((name, changed));
             }
         }
-        bar
     }
 
-    /// The Back button closes the chat box, if it shows; returns whether it did.
-    pub fn close_chat(&mut self) -> bool {
-        if !std::mem::take(&mut self.chat) || self.placed.is_none() {
-            return false;
-        }
-        self.place_side_bar(true);
-        true
+    #[cfg_attr(not(target_os = "android"), expect(dead_code, reason = "Back is a phone's"))]
+    /// The Back button: a module may take it (the side bar closes its chat box); returns whether one did.
+    pub fn back(&mut self) -> bool {
+        let answer = self.player().and_then(|mut p| p.call_if_exposed("glacier_back", []));
+        matches!(answer, Some(ruffle_core::external::Value::Bool(true)))
     }
 
     /// Advances the movie; returns when it next wants a frame.
     pub fn tick(&mut self) -> Option<Instant> {
-        self.place_side_bar(false);
+        self.update_modules();
         // A pending move waits out its interval (the wake-up below comes back for it).
         let move_interval = self.move_interval();
         if self.last_move.elapsed() >= move_interval {
@@ -534,25 +509,23 @@ impl Pane {
         }
     }
 
-    /// The left button goes up at window pixel (x, y). A tap on the bar's buttons beside the game
-    /// toggles: the send arrow the chat box (and its keyboard), a menu's button its menu.
+    /// The left button goes up at window pixel (x, y): modules hear of it (stage pixels) before the
+    /// game does and after (the side bar's buttons toggle).
     fn release(&mut self, x: f64, y: f64, button: RuffleButton) {
-        let tapped = self.stage_place().and_then(|(scale, sx, sy, _)| {
+        use ruffle_core::external::Value;
+        let at = self.stage_place().map(|(scale, sx, sy, _)| {
             let (vx, vy) = self.to_viewport(x, y);
-            let (px, py) = ((vx - sx) / scale, (vy - sy) / scale);
-            let hit = |[left, top, w, h]: [f64; 4]| (left..left + w).contains(&px) && (top..top + h).contains(&py);
-            self.buttons.iter().find(|(_, place)| hit(*place)).map(|(name, _)| *name)
+            ((vx - sx) / scale, (vy - sy) / scale)
         });
-        let open = tapped.and_then(|_| self.player().map(|mut p| ruffle_core::side_bar::open_menus(&mut p)));
+        if let (Some((px, py)), Some(mut player)) = (at, self.player()) {
+            player.call_if_exposed("glacier_pointer_up", [Value::Number(px), Value::Number(py)]);
+        }
         self.send(PlayerEvent::MouseUp { x, y, button });
-        let (Some(tapped), Some(open)) = (tapped, open) else { return };
-        if tapped == "chat_mc" {
-            self.chat = !self.chat;
-            self.place_side_bar(true);
-        } else if let Some(mut player) = self.player() {
-            ruffle_core::side_bar::tapped(&mut player, tapped, open);
+        if let Some(mut player) = self.player() {
+            player.call_if_exposed("glacier_pointer_done", []);
         }
     }
+
 
     /// What the on-screen keyboard typed, after taking back `back` characters.
     #[cfg(target_os = "android")]
