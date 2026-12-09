@@ -234,6 +234,33 @@ impl App {
         self.set_icon(None);
     }
 
+    /// Test builds: a new build of glacier's own SWFs (`GLACIER_UI`, `GLACIER_SWF`) is swapped in as
+    /// its file changes, without starting over: the UI on the stage as it is, the launcher anew.
+    #[cfg(feature = "devtools")]
+    fn swap_own_swfs(&mut self) {
+        static SEEN: Mutex<(Option<std::time::Instant>, [Option<std::time::SystemTime>; 2])> = Mutex::new((None, [None; 2]));
+        let mut seen = SEEN.lock().expect("swap lock");
+        if seen.0.is_some_and(|at| at.elapsed() < std::time::Duration::from_millis(500)) {
+            return;
+        }
+        seen.0 = Some(std::time::Instant::now());
+        for (i, var) in ["GLACIER_UI", "GLACIER_SWF"].into_iter().enumerate() {
+            let Some(path) = std::env::var_os(var) else { continue };
+            let Ok(changed) = std::fs::metadata(&path).and_then(|m| m.modified()) else { continue };
+            if std::mem::replace(&mut seen.1[i], Some(changed)).is_none_or(|before| before == changed) {
+                continue;
+            }
+            tracing::info!("{} changed: swapped in", std::path::Path::new(&path).display());
+            if i == 1 {
+                if self.on_launcher {
+                    self.launcher(None);
+                }
+            } else if let (Ok(bytes), Some(mut player)) = (std::fs::read(&path), self.main.as_ref().and_then(|m| m.player())) {
+                player.reload_stage_overlay(bytes);
+            }
+        }
+    }
+
     fn update_label(&self, update: &crate::update::Update) -> String {
         if self.updating { "Updating…".to_owned() } else { format!("Update to {}", update.version) }
     }
@@ -737,6 +764,8 @@ impl ApplicationHandler<UserEvent> for App {
                 crate::android::hint::log(worked);
             }
         }
+        #[cfg(feature = "devtools")]
+        self.swap_own_swfs();
         // Test builds on a phone: what is off the stage but still run each frame.
         #[cfg(all(target_os = "android", feature = "devtools"))]
         {

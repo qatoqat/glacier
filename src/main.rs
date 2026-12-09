@@ -66,6 +66,16 @@ const LAUNCHER: &[u8] = include_bytes!("../launcher/launcher.swf");
 /// glacier's in-game UI (settings window), put on the client's stage.
 const UI: &[u8] = include_bytes!("../launcher/ui.swf");
 
+/// glacier's in-game UI: in test builds `GLACIER_UI=<file>` tries out another build of it, swapped in
+/// as the file changes (see `App::swap_own_swfs`).
+fn ui() -> std::borrow::Cow<'static, [u8]> {
+    #[cfg(feature = "devtools")]
+    if let Some(bytes) = std::env::var_os("GLACIER_UI").and_then(|path| std::fs::read(path).ok()) {
+        return bytes.into();
+    }
+    UI.into()
+}
+
 /// Writes one of glacier's own SWFs to the cache dir, so Ruffle can load it by URL.
 fn own_swf(name: &str, bytes: &[u8]) -> anyhow::Result<Url> {
     let dir = paths::cache();

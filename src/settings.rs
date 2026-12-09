@@ -177,7 +177,8 @@ impl Default for Settings {
             check_updates: true,
             orientation: "sideways".into(),
             keyboard_always: false,
-            side_bar: true,
+            // Phones held sideways have room beside the game; most windows don't.
+            side_bar: cfg!(target_os = "android"),
             snowball: 1,
             puffle_ease: 0,
             puffle_curve: 0,

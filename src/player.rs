@@ -79,7 +79,7 @@ pub struct Active {
     pub player: Arc<Mutex<Player>>,
     pub generation: u64,
     /// glacier's in-game UI, until it is on the stage.
-    pub ui: Option<&'static [u8]>,
+    pub ui: Option<std::borrow::Cow<'static, [u8]>>,
 }
 
 fn saves_folder(page: Option<&Url>, client: &Url) -> std::path::PathBuf {
@@ -187,7 +187,7 @@ pub fn start(
         });
         lock.fetch_root_movie(movie.url.to_string(), movie.flashvars, Box::new(|_| {}));
     }
-    Ok(Active { player, generation, ui: movie.ui.then_some(crate::UI) })
+    Ok(Active { player, generation, ui: movie.ui.then(crate::ui) })
 }
 
 pub fn gpu(window: &Arc<Window>, backends: wgpu::Backends) -> anyhow::Result<Descriptors> {

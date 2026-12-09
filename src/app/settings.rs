@@ -110,8 +110,7 @@ impl App {
         };
         main.set_motion_fps(settings.motion_fps);
         main.set_hover_hz(settings.hover_hz);
-        // Phones only for now: elsewhere the space beside the game is mostly too narrow.
-        main.side_bar = (cfg!(target_os = "android") || std::env::var_os("GLACIER_SIDE_BAR").is_some()) && settings.side_bar;
+        main.side_bar = settings.side_bar;
         main.set_supersample(supersample);
         if let Some(mut player) = main.player() {
             settings.apply_to(&mut player);

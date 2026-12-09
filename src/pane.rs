@@ -49,7 +49,8 @@ pub struct Pane {
     pub side_bar: bool,
     placed: Option<ruffle_core::side_bar::SideBar>,
     chat: bool,
-    send: Option<[f64; 4]>,
+    /// Where the bar's buttons are beside the game (stage pixels).
+    buttons: Vec<(&'static str, [f64; 4])>,
     placed_at: Instant,
     /// When two fingers last moved the movie, and whether that is yet to be shown; see `stretch`.
     pinched: Option<Instant>,
@@ -103,7 +104,7 @@ impl Pane {
             side_bar: false,
             placed: None,
             chat: false,
-            send: None,
+            buttons: Vec::new(),
             placed_at: Instant::now(),
             pinched: None,
             pinch_unseen: false,
@@ -257,14 +258,15 @@ impl Pane {
                 // The bar's buttons are 28 stage pixels across.
                 scale: (room * 0.75 / 28.0).min(2.2),
                 chat: self.chat,
+                drawer: 1.6,
             })
         });
         if wanted.is_none() && self.placed.is_none() {
             return;
         }
         self.placed = wanted;
-        let send = self.player().and_then(|mut player| ruffle_core::side_bar::arrange(&mut player, wanted));
-        self.send = send;
+        let buttons = self.player().map(|mut player| ruffle_core::side_bar::arrange(&mut player, wanted)).unwrap_or_default();
+        self.buttons = buttons;
     }
 
     /// The Back button closes the chat box, if it shows; returns whether it did.
@@ -292,7 +294,7 @@ impl Pane {
             self.last_tick = now;
             player.tick(dt);
         }
-        if let Some(ui) = active.ui
+        if let Some(ui) = &active.ui
             && player.load_stage_overlay(ui.to_vec())
         {
             active.ui = None;
@@ -404,16 +406,18 @@ impl Pane {
             }
             WindowEvent::MouseInput { button, state, .. } => {
                 let (x, y) = (self.mouse.x, self.mouse.y);
+                let left = button == MouseButton::Left;
                 let button = match button {
                     MouseButton::Left => RuffleButton::Left,
                     MouseButton::Right => RuffleButton::Right,
                     MouseButton::Middle => RuffleButton::Middle,
                     _ => RuffleButton::Unknown,
                 };
-                self.send(match state {
-                    ElementState::Pressed => PlayerEvent::MouseDown { x, y, button, index: None },
-                    ElementState::Released => PlayerEvent::MouseUp { x, y, button },
-                });
+                match state {
+                    ElementState::Pressed => self.send(PlayerEvent::MouseDown { x, y, button, index: None }),
+                    ElementState::Released if left => self.release(x, y, button),
+                    ElementState::Released => self.send(PlayerEvent::MouseUp { x, y, button }),
+                }
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let delta = match delta {
@@ -495,19 +499,30 @@ impl Pane {
             TouchPhase::Moved => {}
             TouchPhase::Ended | TouchPhase::Cancelled => {
                 self.finger = None;
-                self.send(PlayerEvent::MouseUp { x, y, button });
-                // The send arrow beside the game brings up the chat box, and its keyboard.
-                if let (Some([left, top, w, h]), Some((scale, sx, sy, _)), false) = (self.send, self.stage_place(), self.chat) {
-                    let (vx, vy) = self.to_viewport(x, y);
-                    let (px, py) = ((vx - sx) / scale, (vy - sy) / scale);
-                    if (left..left + w).contains(&px) && (top..top + h).contains(&py) {
-                        self.chat = true;
-                        self.place_side_bar(true);
-                    }
-                }
+                self.release(x, y, button);
                 #[cfg(target_os = "android")]
                 crate::android::tapped(y, self.surface.supersample().scale);
             }
+        }
+    }
+
+    /// The left button goes up at window pixel (x, y). A tap on the bar's buttons beside the game
+    /// toggles: the send arrow the chat box (and its keyboard), a menu's button its menu.
+    fn release(&mut self, x: f64, y: f64, button: RuffleButton) {
+        let tapped = self.stage_place().and_then(|(scale, sx, sy, _)| {
+            let (vx, vy) = self.to_viewport(x, y);
+            let (px, py) = ((vx - sx) / scale, (vy - sy) / scale);
+            let hit = |[left, top, w, h]: [f64; 4]| (left..left + w).contains(&px) && (top..top + h).contains(&py);
+            self.buttons.iter().find(|(_, place)| hit(*place)).map(|(name, _)| *name)
+        });
+        let open = tapped.and_then(|_| self.player().map(|mut p| ruffle_core::side_bar::open_menus(&mut p)));
+        self.send(PlayerEvent::MouseUp { x, y, button });
+        let (Some(tapped), Some(open)) = (tapped, open) else { return };
+        if tapped == "chat_mc" {
+            self.chat = !self.chat;
+            self.place_side_bar(true);
+        } else if let Some(mut player) = self.player() {
+            ruffle_core::side_bar::tapped(&mut player, tapped, open);
         }
     }
 

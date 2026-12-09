@@ -78,8 +78,8 @@ package {
                 if (s.phone) {
                     row(rows, g++, "Screen", segments([["sideways", "Sideways"], ["upright", "Upright"], ["auto", "Auto"]], s.orientation, 84, "orientation"));
                     row(rows, g++, "Keyboard", segments([[false, "When needed"], [true, "Always"]], s.keyboard_always, 112, "keyboard_always"));
-                    row(rows, g++, "Game bar", segments([[true, "Sides"], [false, "Bottom"]], s.side_bar, 84, "side_bar"));
                 }
+                if (!web) row(rows, g++, "Game bar", segments([[true, "Sides"], [false, "Bottom"]], s.side_bar, 84, "side_bar"));
                 row(rows, g++, "Side color", segments([["blue", "Blue"], ["navy", "Navy"], ["grey", "Grey"], ["black", "Black"]], s.sides, 66, "sides"));
                 row(rows, g++, "Border and corners", segments([[true, "Show"], [false, "Hide"]], s.game_border, 74, "game_border"));
                 if (s.release) row(rows, g++, "Look for updates at start", segments(ON_OFF, s.check_updates, 74, "check_updates"));

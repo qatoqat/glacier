@@ -42,7 +42,9 @@ fn is_own_call(context: &UpdateContext<'_>) -> bool {
         let movies = [crate::LAUNCHER, crate::UI].into_iter();
         movies.filter_map(|swf| Some(ruffle_core::swf::decompress_swf(swf).ok()?.data)).collect()
     });
-    OWN.iter().any(|movie| ExternalInterface::called_only_by(context, movie)) || std::env::var_os("GLACIER_SWF").is_some()
+    OWN.iter().any(|movie| ExternalInterface::called_only_by(context, movie))
+        || std::env::var_os("GLACIER_SWF").is_some()
+        || std::env::var_os("GLACIER_UI").is_some()
 }
 
 fn is_location(code: &str) -> bool {
