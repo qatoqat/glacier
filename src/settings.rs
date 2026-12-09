@@ -71,6 +71,8 @@ pub struct Settings {
     pub keyboard_always: bool,
     /// Phones held sideways: the client's bar beside the game, its chat box only while chatting.
     pub side_bar: bool,
+    /// The side bar's panel ends rounded at the window's top and bottom, else running off them.
+    pub side_bar_ends: bool,
     /// With smooth motion, how snowballs (things just made) move: 0 in steps as in Flash, 1
     /// gliding a frame behind, 2 on time.
     pub snowball: u8,
@@ -179,6 +181,7 @@ impl Default for Settings {
             keyboard_always: false,
             // Phones held sideways have room beside the game; most windows don't.
             side_bar: cfg!(target_os = "android"),
+            side_bar_ends: true,
             snowball: 1,
             puffle_ease: 0,
             puffle_curve: 0,
@@ -396,7 +399,7 @@ impl Settings {
         [("master", self.master), ("music", self.music), ("ambience", self.ambience), ("effects", self.effects)]
     }
 
-    fn switches(&self) -> [(&'static str, bool); 16] {
+    fn switches(&self) -> [(&'static str, bool); 17] {
         [
             ("stats", self.stats),
             ("master_mute", self.master_mute),
@@ -414,6 +417,7 @@ impl Settings {
             ("check_updates", self.check_updates),
             ("keyboard_always", self.keyboard_always),
             ("side_bar", self.side_bar),
+            ("side_bar_ends", self.side_bar_ends),
         ]
     }
 
@@ -503,6 +507,7 @@ impl Settings {
                 "check_updates" => self.check_updates = *on,
                 "keyboard_always" => self.keyboard_always = *on,
                 "side_bar" => self.side_bar = *on,
+                "side_bar_ends" => self.side_bar_ends = *on,
                 key if key.starts_with("opt:") => {
                     let key = &key[4..];
                     if !ruffle_core::inexact::ALL.iter().any(|o| o.key == key) {

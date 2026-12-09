@@ -220,6 +220,9 @@ public class SideBar extends Sprite {
         var dock:String = bridge("find", "interface_mc", "dock_mc");
         if (view == null || dock == null) return;
         var W:Number = view.width, H:Number = view.height;
+        // The player's choice (Settings > General > Bar ends): rounded ends, or none.
+        var settings:Object = ExternalInterface.call("glacier_settings");
+        var ends:Boolean = settings == null || settings.side_bar_ends !== false;
         stageHeight = H;
         var rooms:Array = [-view.left, view.right - W];
         if (Math.min(rooms[0], rooms[1]) < MIN_ROOM) {
@@ -316,6 +319,10 @@ public class SideBar extends Sprite {
                 var path:String = copies[side * 6 + piece];
                 if (!path) continue;
                 var middle:Boolean = piece < 2;
+                if (!middle && !ends) {
+                    bridge("set", path, {visible: false});
+                    continue;
+                }
                 var end:int = piece % 2;
                 var outer:Boolean = middle ? piece == 1 : piece >= 4;
                 var from:Number = outer ? top + half : top;
@@ -323,11 +330,18 @@ public class SideBar extends Sprite {
                 var at:Number = outer ? rim + flip * half * size : rim;
                 var start:Number = middle ? left + long / 4 : end == 0 ? left : left + long - shown;
                 var length:Number = middle ? long / 2 : shown;
-                var along:Number = middle ? H / length : size;
+                // The middle spans what the ends leave (a little under each), or all with no ends.
+                var gapStart:Number = ends ? shown * size - 2 : 0;
+                var gapLength:Number = ends ? H - 2 * shown * size + 4 : H;
+                if (middle && gapLength <= 4) {
+                    bridge("set", path, {visible: false});
+                    continue;
+                }
+                var along:Number = middle ? gapLength / length : size;
                 bridge("set", path, {
                     stage: true, visible: true,
                     scroll: [start, from, length, half],
-                    matrix: [0, along, across * flip, 0, at, middle ? 0 : end * (H - shown * size)]
+                    matrix: [0, along, across * flip, 0, at, middle ? gapStart : end * (H - shown * size)]
                 });
                 lifted.push(path);
             }
