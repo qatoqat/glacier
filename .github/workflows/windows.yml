@@ -10,7 +10,7 @@ permissions:
   contents: read
 env:
   # The commit of qatoqat/ruffle to build with.
-  RUFFLE: 0c4f669c711e8b5966f89184d9734ac5428493c9
+  RUFFLE: 7cc25befb6dcab7998529d405a88027941bc0b95
   # It looks for updates (src/update.rs).
   GLACIER_RELEASE: "1"
   # Microsoft's runtime built in: no other files to install.
