@@ -29,8 +29,8 @@ public class SideBar extends Sprite {
     private static const BETWEEN:Number = NaN;
     /** Stage pixels each side needs beside the game, else the bar stays where it was. */
     private static const MIN_ROOM:Number = 40;
-    /** Stage pixels between a button and its tooltip. */
-    private static const HINT_GAP:Number = 4;
+    /** Stage pixels between the game's edge and a menu or tooltip there. */
+    private static const HINT_GAP:Number = 10;
     /** Stage pixels between the rim and the game. */
     private static const MARGIN:Number = 3;
 
@@ -184,8 +184,8 @@ public class SideBar extends Sprite {
         if (Math.abs(x - h.x) > 0.25 || Math.abs(y - h.y) > 0.25) bridge("set", hint, {x: x, y: y});
     }
 
-    /** An open menu goes in the game at its edge by the button, level with the button's top
-     * (kept within the game's height), not over the panel. */
+    /** An open menu goes in the game at its edge by the button, not over the panel: level with
+     * the button's top, or for the bottom buttons its bottom (kept within the game's height). */
     private function placeMenus(e:Event):void {
         if (!live || !beside || !paths["dock"] || rects.length == 0) return;
         var iface:String = parentOf(paths["dock"]);
@@ -201,7 +201,10 @@ public class SideBar extends Sprite {
             var onLeft:Boolean = button[1] < 0;
             // In the game, off the panel: from its edge on the button's side.
             var tx:Number = onLeft ? HINT_GAP : stageWidth - HINT_GAP - w[2];
-            var ty:Number = Math.max(0, Math.min(stageHeight - w[3], button[2]));
+            // Top buttons: tops level; bottom ones (the menu opens upward): bottoms level.
+            var low:Boolean = button[2] + button[4] / 2 > stageHeight / 2;
+            var ty:Number = low ? button[2] + button[4] - w[3] : button[2];
+            ty = Math.max(0, Math.min(stageHeight - w[3], ty));
             var x:Number = menu.x + tx - w[0], y:Number = menu.y + ty - w[1];
             if (Math.abs(x - menu.x) > 0.25 || Math.abs(y - menu.y) > 0.25) bridge("set", path, {x: x, y: y});
         }
