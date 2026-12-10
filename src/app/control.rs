@@ -223,6 +223,27 @@ impl App {
                 let released = unsafe { libc::malloc_trim(0) };
                 format!("ok released={released}")
             }
+            // whyalive FILE PATTERN [MAX]: after an AS3 collection, the reference chains that
+            // keep live objects whose class name contains PATTERN alive (leaks).
+            #[cfg(feature = "devtools")]
+            ("whyalive", _) => {
+                let mut args = rest.split_whitespace();
+                let (Some(file), Some(pattern)) = (args.next(), args.next()) else {
+                    let _ = reply.send("error: whyalive FILE PATTERN [MAX]".into());
+                    return;
+                };
+                let max = args.next().and_then(|m| m.parse().ok()).unwrap_or(20);
+                match main.session() {
+                    Some(s) => {
+                        let chains = s.player.why_alive(pattern, max);
+                        match std::fs::write(file, chains.join("\n")) {
+                            Ok(()) => format!("ok {} chains", chains.len()),
+                            Err(e) => format!("error: {e}"),
+                        }
+                    }
+                    None => "error: no movie".into(),
+                }
+            }
             // The path of the first display object so named (seaweed's avm1_view), and its
             // number of children.
             #[cfg(feature = "devtools")]
