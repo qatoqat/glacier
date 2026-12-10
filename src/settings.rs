@@ -221,6 +221,18 @@ const BORDER: f64 = 0.0125;
 const MUSIC: &str = "/music/";
 const ROOMS: &str = "/rooms/";
 
+/// Flashing redraws (F4, or the settings window): not kept between runs, for looking into
+/// what the client redraws.
+static REDRAWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn redraws() -> bool {
+    REDRAWS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn set_redraws(on: bool) {
+    REDRAWS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 #[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Renderer {
@@ -285,9 +297,8 @@ impl Settings {
         session.set_letterbox(Some(crate::player::letterbox(self.side_color())));
         session.set_crop(self.crop() as f32);
         crate::engine::inexact::set(self.optimization_mask());
-        // Ruffle-fork features with no seaweed counterpart yet (SEAWEED.md): smooth motion and
-        // frames, eased puffles, young snowball glides, still dancers, hiding new objects, GC
-        // pacing, sharp text.
+        // Smooth motion is the desktop's to set (app/settings.rs; the web player has none yet).
+        // Ruffle-fork features with no seaweed counterpart (SEAWEED.md): GC pacing, sharp text.
     }
 
     /// The share of the game left out at each edge.
@@ -314,7 +325,7 @@ impl Settings {
         // Lists slide under a finger; a phone's window has one size.
         map.insert("touch".to_owned(), Value::Bool(cfg!(target_os = "android")));
         map.insert("phone".to_owned(), Value::Bool(cfg!(target_os = "android")));
-        map.insert("redraws".to_owned(), Value::Bool(false));
+        map.insert("redraws".to_owned(), Value::Bool(redraws()));
         map.insert("stats_level".to_owned(), Value::Number(f64::from(self.stats_level())));
         for (key, level) in self.levels() {
             map.insert(key.to_owned(), Value::Number(f64::from(level)));
@@ -450,8 +461,7 @@ impl Settings {
                 }
             }
             // Not kept: for looking into something.
-            // Ruffle's flashing redraws; nothing on seaweed.
-            ("redraws", Value::Bool(_)) => {}
+            ("redraws", Value::Bool(on)) => set_redraws(*on),
             ("stats_level", Value::Number(level)) => (self.stats, self.stats_more) = (*level >= 1.0, *level >= 2.0),
             (key, Value::Bool(on)) => match key {
                 "stats" => self.stats = *on,

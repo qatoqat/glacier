@@ -10,13 +10,12 @@
 //! - `stats`: the F3 lines (F3 must be on), `size`: the window's size, `wait MS`
 //! - `lock on|off`: the input lock (the desktop's input kept from the movie; starts on)
 //! - `set KEY VALUE`: a setting, as the settings window would (`set quality low`)
-//! - with the `devtools` feature: `tree FILE [PATH] [DEPTH]` and `props FILE PATH [NAME,..]`
-//!   write the display tree / an object's script properties to FILE (see `ruffle_core::inspect`);
-//!   `trace PREFIX` / `trace-dump FILE`: record each draw of objects named PREFIX..., then save;
-//!   `gc-pacing SLEEP WORK`: the garbage collector's pacing (see `Player::set_gc_pacing`);
-//!   `marks TEXT|off`: on-screen dots where objects whose path has TEXT are drawn (green) and
-//!   are (red); F9 toggles `.ballnormal` (snowballs);
-//!   `gc`: frees everything unreachable now (before measuring memory);
+//! - with the `devtools` feature: `tree FILE [DEPTH]` and `props FILE PATH [DEPTH]` write the
+//!   display tree / an object's script properties to FILE as JSON (seaweed's debugger view);
+//!   `walk FILE [DEPTH]`: the display tree, one object a line, and how many show;
+//!   `trace-dump FILE`: the last frame's draw commands; `movies FILE`: the loaded movies (JSON);
+//!   `heap`: the engine's heap numbers; `whyalive FILE PATTERN [MAX]`: what keeps AS3 objects
+//!   of a class alive; `gc`: frees everything unreachable now (before measuring memory);
 //!   `find NAME`: the path of the first object so named and its number of children ("ok none");
 //! - `cursor X Y`: moves the pointer there and answers the movie's cursor (arrow, hand, ibeam)
 //! - `hovered`: the path of the object under the pointer, the one a click goes to

@@ -244,6 +244,77 @@ impl App {
                     None => "error: no movie".into(),
                 }
             }
+            // Frees everything unreachable in both VMs now (before measuring memory).
+            #[cfg(feature = "devtools")]
+            ("gc", _) => match main.session() {
+                Some(s) => {
+                    s.player.collect_garbage();
+                    ok()
+                }
+                None => "error: no movie".into(),
+            },
+            // The path of the object under the mouse that takes it ("ok none").
+            #[cfg(feature = "devtools")]
+            ("hovered", _) => match main.session() {
+                Some(s) => match s.player.hovered_object() {
+                    Some(id) => format!("ok {} #{id}", s.player.object_path(id)),
+                    None => "ok none".into(),
+                },
+                None => "error: no movie".into(),
+            },
+            // walk FILE [DEPTH]: the whole display tree, one object a line (path, kind, class,
+            // visibility, stage bounds, text); the reply counts objects and visible ones.
+            #[cfg(feature = "devtools")]
+            ("walk", _) => match main.session() {
+                Some(s) => {
+                    let mut args = rest.split_whitespace();
+                    let file = args.next().unwrap_or("/dev/null").to_owned();
+                    let depth = args.next().and_then(|d| d.parse().ok()).unwrap_or(99);
+                    match s.player.display_tree(None, depth) {
+                        Ok(tree) => {
+                            let (mut lines, mut shown) = (Vec::new(), 0);
+                            walk_lines(&tree, "", true, &mut lines, &mut shown);
+                            let count = lines.len();
+                            match std::fs::write(&file, lines.join("\n")) {
+                                Ok(()) => format!("ok {count} objects, {shown} visible"),
+                                Err(e) => format!("error: {e}"),
+                            }
+                        }
+                        Err(e) => format!("error: {e}"),
+                    }
+                }
+                None => "error: no movie".into(),
+            },
+            // movies FILE: the movies loaded by script (URL, AS3, released, bytes) as JSON.
+            #[cfg(feature = "devtools")]
+            ("movies", _) if !rest.trim().is_empty() => match main.session() {
+                Some(s) => {
+                    let movies = s.player.loaded_movies();
+                    let (all, held) = match &movies {
+                        serde_json::Value::Array(a) => (a.len(), a.iter().filter(|m| m["released"] == false).count()),
+                        _ => (0, 0),
+                    };
+                    match std::fs::write(rest.trim(), movies.to_string()) {
+                        Ok(()) => format!("ok {all} movies, {held} held"),
+                        Err(e) => format!("error: {e}"),
+                    }
+                }
+                None => "error: no movie".into(),
+            },
+            // trace-dump FILE: the draw commands of the frame shown last, one a line.
+            #[cfg(feature = "devtools")]
+            ("trace-dump", _) if !rest.trim().is_empty() => match main.session() {
+                Some(s) => {
+                    let lines: Vec<String> = s.shown_commands().iter().map(|c| format!("{c:?}")).collect();
+                    match std::fs::write(rest.trim(), lines.join("\n")) {
+                        Ok(()) => format!("ok {} draws", lines.len()),
+                        Err(e) => format!("error: {e}"),
+                    }
+                }
+                None => "error: no movie".into(),
+            },
+            #[cfg(feature = "devtools")]
+            ("marks", _) | ("trace", _) => "error: not on seaweed (Ruffle's draw marks); see trace-dump".into(),
             // The path of the first display object so named (seaweed's avm1_view), and its
             // number of children.
             #[cfg(feature = "devtools")]
@@ -414,4 +485,27 @@ fn save_png(target: &seaweed_embed::Target, path: &std::path::Path) -> anyhow::R
 
 fn ok() -> String {
     "ok".into()
+}
+
+/// `walk`: one line per display object of seaweed's display tree (path, kind, class, visible,
+/// stage bounds, text), counting those shown (visible with all their parents).
+#[cfg(feature = "devtools")]
+fn walk_lines(nodes: &serde_json::Value, parent: &str, parent_shown: bool, lines: &mut Vec<String>, shown: &mut usize) {
+    let Some(nodes) = nodes.as_array() else { return };
+    for n in nodes {
+        let id = n["id"].as_u64().unwrap_or_default();
+        let name = n["name"].as_str().map_or_else(|| format!("#{id}"), str::to_owned);
+        let path = if parent.is_empty() { name } else { format!("{parent}.{name}") };
+        let visible = parent_shown && n["visible"].as_bool().unwrap_or(true);
+        if visible {
+            *shown += 1;
+        }
+        let bounds: Vec<String> = n["bounds"].as_array().map(|b| b.iter().map(|v| format!("{:.0}", v.as_f64().unwrap_or_default())).collect()).unwrap_or_default();
+        let mut line = format!("{path} {} {} {} [{}]", n["kind"].as_str().unwrap_or("?"), n["class"].as_str().unwrap_or("-"), if visible { "shown" } else { "hidden" }, bounds.join(" "));
+        if let Some(t) = n["text"].as_str() {
+            line.push_str(&format!(" {:?}", t.chars().take(60).collect::<String>()));
+        }
+        lines.push(line);
+        walk_lines(&n["children"], &path, visible, lines, shown);
+    }
 }

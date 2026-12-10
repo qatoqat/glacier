@@ -471,8 +471,11 @@ impl App {
                 main.window.set_fullscreen(next);
             }
             Hotkey::Stats => self.toggle_stats(),
-            // Ruffle's flashing of redrawn areas: seaweed's stats give the share redrawn instead.
-            Hotkey::Redraws => self.game_call("glacier_refresh", Vec::new()),
+            Hotkey::Redraws => {
+                crate::settings::set_redraws(!crate::settings::redraws());
+                self.apply_drawing();
+                self.game_call("glacier_refresh", Vec::new());
+            }
             #[cfg(feature = "devtools")]
             Hotkey::Marks => tracing::info!("draw marks are not on seaweed"),
             Hotkey::Settings => self.game_call("glacier_toggle_settings", Vec::new()),
@@ -616,7 +619,10 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::OpenLink(url) => self.open_page(Page::Link(url)),
             #[cfg(all(target_os = "android", feature = "tour"))]
             UserEvent::Tour(what) => match (what.strip_prefix("redraws "), Url::parse(&what)) {
-                (Some(_), _) => {}
+                (Some(on), _) => {
+                    crate::settings::set_redraws(on == "on");
+                    self.apply_drawing();
+                }
                 (None, Ok(url)) => {
                     self.play(Movie { ui: true, ..Movie::local(url, Vec::new()) }, None, "Glacier");
                     self.stats.more = Some("Vulkan".into());

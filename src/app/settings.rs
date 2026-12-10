@@ -102,16 +102,20 @@ impl App {
         main.side_bar = settings.side_bar;
         if let Some(session) = main.session() {
             settings.apply_to(session);
+            let fps = if settings.motion_fps == crate::settings::VSYNC { 0.0 } else { f32::from(settings.motion_fps) };
+            session.set_smooth_motion(motion(&settings), fps);
+            if session.flash_redraws() != crate::settings::redraws() {
+                session.set_flash_redraws(crate::settings::redraws());
+            }
         }
     }
 
     /// Volume levels and mutes, silent in the background if so set.
     pub(super) fn apply_sound(&mut self) {
-        // seaweed has one volume for all sound; the music, ambience and effects levels are
-        // not applied (SEAWEED.md).
-        let (master, _rules, _effects) = self.settings.lock().expect("settings lock").sound(self.focused);
+        let (master, rules, effects) = self.settings.lock().expect("settings lock").sound(self.focused);
         if let Some(session) = self.main.as_mut().and_then(|m| m.session()) {
             session.set_volume(master);
+            session.player.set_sound_levels(rules, effects);
         }
     }
 
@@ -135,4 +139,31 @@ fn version() -> String {
         Ok(time) if !crate::update::is_release() => format!("{number} ({})", chrono::DateTime::<chrono::Local>::from(time).format("%y%m%d%H%M%S")),
         _ => number.to_owned(),
     }
+}
+
+/// Smooth motion's settings (seaweed-core's motion.rs), None while off.
+fn motion(settings: &crate::settings::Settings) -> Option<seaweed_embed::core::motion::MotionSettings> {
+    use seaweed_embed::core::motion::{Ease, MotionSettings};
+    if settings.motion_fps == 0 {
+        return None;
+    }
+    // CP's walked puffles (the client names them puffleAvatarClip<n>).
+    let ease = [0.0, 0.08, 0.15, 0.04][usize::from(settings.puffle_ease.min(3))];
+    let curve = match settings.puffle_curve {
+        1 => Ease::In,
+        2 => Ease::Out,
+        _ => Ease::InOut,
+    };
+    Some(MotionSettings {
+        hop: f32::from(settings.motion_hop),
+        hide_new: u32::from(settings.hide_new),
+        // CP's snowballs (ballnormal<n> and their arc and shadow) show at the hand at once.
+        hide_except: vec![".ballnormal".to_owned()],
+        smooth_frames: settings.smooth_frames,
+        still_dancers: settings.still_dancers,
+        // CP's penguins dance on their art clip's frame 26.
+        dance: ("art_mc".to_owned(), 26),
+        young: settings.snowball.min(2),
+        eased: (vec!["puffleAvatarClip".to_owned()], ease, curve),
+    })
 }

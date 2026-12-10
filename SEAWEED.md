@@ -26,9 +26,9 @@ Status words: **done** (seaweed has it and this branch uses it), **partial**, **
 | `handle_event(PlayerEvent::…)`, `set_mouse_in_stage`, key descriptors | pane.rs, keys.rs, app/control.rs | `Session::input(InputEvent::…)` in stage pixels; `seaweed_embed::keys::{flash_key, text_control}` | done |
 | `WgpuRenderBackend`, `Descriptors`, the shared window surface (`surface.rs`), MSAA (`set_max_sample_count`) | player.rs, surface.rs, app.rs | `seaweed_embed::Renderer` (`RenderMode::{Cpu, Gpu, Auto}`): cpu-fast through softbuffer, seaweed-render-gpu on a wgpu surface, `Auto` moving between them by frame cost. Settings' renderer: software → Cpu, vulkan/opengl → Gpu (`WGPU_BACKEND=gl` for opengl), auto → Auto | done |
 | Lanczos/tent supersampling (`lanczos.rs`, `*.wgsl`) | surface.rs | none (seaweed draws at window size; cpu-fast is analytically anti-aliased) | drop (setting ignored) |
-| `ruffle_render_wgpu::damage` (stats, flashing redraws for F4, `SKIP_HIDDEN`, `SKIP_TINY_MOVES`) | stats.rs, detail.rs, settings.rs | seaweed's damage tracking is always on; F3's second level shows `Session::last_second()` (frames, share redrawn, draw and tick ms, CPU or GPU) | partial (no F4 flashing) |
+| `ruffle_render_wgpu::damage` (stats, flashing redraws for F4, `SKIP_HIDDEN`, `SKIP_TINY_MOVES`) | stats.rs, detail.rs, settings.rs | seaweed's damage tracking is always on; F3's second level shows `Session::last_second()` (frames, share redrawn, draw and tick ms, CPU or GPU); F4 (and the settings window's switch) tints each area drawn again for a few frames (`Session::set_flash_redraws`) | done |
 | `CpalAudioBackend`, `set_volume` | player.rs, app/settings.rs | seaweed-embed feature `audio` (seaweed-audio's `CpalOutput`), `Session::set_volume` | done |
-| `set_sound_levels(rules, effects)` (music, ambience, effects levels) | app/settings.rs | none | missing |
+| `set_sound_levels(rules, effects)` (music, ambience, effects levels) | app/settings.rs | `Player::set_sound_levels`: by the URL of the movie a sound plays in, as on Ruffle (`/music/` music, `/rooms/` ambience, the rest effects) | done (checked live: music, room sounds and interface sounds each silent at 0) |
 | `SoftwareVideoBackend` | player.rs | seaweed-core's `video` feature | done |
 | `set_quality` | settings.rs | `Session::set_quality` | done |
 | `StorageBackend`: `DiskStorageBackend` wrapped by the encrypted `Saves`, `MemoryStorageBackend` | saves.rs, player.rs | `seaweed_core::external::Storage` (`.sol` bytes by Flash's host/path/name key, both VMs; AS2 data as AMF0 like Ruffle); `DiskStorage` is Ruffle's `<folder>/<key>.sol`, so existing saves read back; `Saves` seals it as before; `flush_shared_objects` when a movie goes | done (round trip covered by seaweed's tests; not yet seen with a real login) |
@@ -61,7 +61,7 @@ Status words: **done** (seaweed has it and this branch uses it), **partial**, **
 |---|---|---|
 | `UiBackend::load_device_font` from the servers' font libraries (`FontUi`) | `seaweed_core::text::add_device_font_library(swf)`: a SWF's fonts stand for device fonts of their names (`_cpBurbankSmall` answers `cpBurbankSmall`), parsed when first asked | done |
 | Clipboard (arboard) | Ctrl+V sends the system clipboard in (`InputEvent::Clipboard`), Ctrl+C/X copy the field's selection out | done |
-| `MouseCursor` (arrow, hand, ibeam, grab) | arrow and hand | partial |
+| `MouseCursor` (arrow, hand, ibeam, grab) | arrow, hand (buttons, button-mode sprites, links) and I-beam (selectable text), in both VMs, and AS3 `Mouse.cursor`'s named cursors; Ruffle never shows grab either | done |
 | `set_sharp_text` | seaweed's own text rasterization | drop |
 
 ## Glacier's engine tuning in the Ruffle fork
@@ -69,11 +69,11 @@ Status words: **done** (seaweed has it and this branch uses it), **partial**, **
 | Ruffle fork | Status |
 |---|---|
 | `inexact` rows (partial redraw, skip hidden, skip tiny moves, lazy pipelines, no MSAA when supersampled) | drop: seaweed's own fast paths are always on (exact mode for testing). Settings > Misc keeps two rows that are glacier's own: releasing cached files' and code pages (`engine::inexact`) |
-| Smooth motion (`set_smooth_motion`, `_hop`, `in_motion`, `set_smooth_frames`), eased puffles (`set_eased`), `set_young_glides`, `set_still_dancers`, `set_dance_frame`, `set_hide_new(_except)` | missing (the settings are kept and ignored) |
+| Smooth motion (`set_smooth_motion`, `_hop`, `in_motion`, `set_smooth_frames`), eased puffles (`set_eased`), `set_young_glides`, `set_still_dancers`, `set_dance_frame`, `set_hide_new(_except)` | done, simplified: `Session::set_smooth_motion` with seaweed-core's motion.rs (app/settings.rs; not on the web yet). Not ported: a thrown snowball's first step waiting for its second, layers snapping together when a sibling jumps, a load's content hidden until it is placed |
 | `set_gc_pacing`, `collect_all`, `gc_object_count` | drop |
 | `alloc_hint` (Glacier's `small_alloc`), `background_tessellation::stats` | drop (`small_alloc.rs` is no longer built) |
 | Memory work: NEAR_BITMAP_CACHE, freeing cacheAsBitmap textures, dropping meshes, freeing unreachable movie libraries | drop (seaweed's own memory model) |
-| `inspect::{tree, props, search, hovered, walk, movies, orphan_classes, marks, trace}` | partial: control `tree` and `props` write seaweed's debugger JSON (`display_tree`, `inspect`), `find` uses avm1_view; `seaweed mcp` and seaweed-embed's `headless` example (breakpoints, inspect, display tree, `SEAWEED_AVM2_PROFILE=1`) cover the rest |
+| `inspect::{tree, props, search, hovered, walk, movies, orphan_classes, marks, trace}` | done except marks and orphan_classes: control `tree`, `props`, `find`, `hovered` (path of the object under the mouse), `walk FILE` (the display tree, one object a line), `movies FILE` (loaded movies, JSON), `trace-dump FILE` (the last frame's draw commands), `gc` (collects both VMs), `whyalive`; `seaweed mcp` and seaweed-embed's `headless` example cover the rest |
 
 ## Engine fixes the client needed (in seaweed)
 
@@ -156,6 +156,32 @@ one HTTP request at a time, as the local CPPS's Python media server does. The co
 `damage` line gives tick and draw ms, `key ctrl+l` goes back to the launcher, and
 `whyalive FILE PATTERN` (devtools) writes the reference chains keeping AS3 objects of a class
 alive.
+
+Memory (2026-12-11, live on the local server, release build, RSS after 20-25 s in the room):
+
+| | before | after | Glacier on Ruffle |
+|---|---|---|---|
+| Town | 351 MB | 257 MB | 99 MB |
+| Gift Shop | 339 MB | 258 MB | 108 MB |
+
+The 80-90 MB saved were copies of font glyphs: every loaded movie had its own copy of the
+fonts registered with `Font.registerFont` (the client's FontLibrary); seaweed's fonts now share
+their glyphs. What is left in the Gift Shop (memprof, ~212 MB live): both VMs' heaps ~65 MB,
+decoded AVM1 code ~16 MB, AS3 classes and bytecode ~25 MB, the loaded SWFs' bytes ~21 MB (kept
+for their lazily read shapes; Glacier on Ruffle maps the media cache's files instead),
+libraries and timelines ~30 MB, command lists and renderer ~25 MB. Releasing AS3 movies
+mid-session would free little: their classes live in the main application domain and stay
+reachable by name, and the CP modules that are done (start screen, logo, intro) hold ~2 MB
+of SWF between them.
+
+Also fixed in seaweed while testing: the client's room music was silent (`_level0` in an AVM1
+movie inside the AS3 client named nothing, so the music SWFs' `attachSound` found no sound),
+and CPZero's start screen showed no text (text fields made by a loaded movie's code did not
+find that movie's embedded fonts).
+
+"Remember me" (2026-12-11, live, real clicks): ticking it (and "Remember my password"),
+logging in and going back with Ctrl+L writes `data/saves/<host>/.../SaveGame.sol`; the next
+connect shows the penguin's card, and its saved password logs in.
 
 Frame cost and memory (2026-12-11, seaweed's frame work; numbers in seaweed's DESIGN.md):
 

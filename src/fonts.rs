@@ -56,11 +56,12 @@ pub fn set_clipboard_text(text: String) {
     }
 }
 
-/// The cursor the movie shows now: "arrow" or "hand".
+/// The cursor the movie shows now: "arrow", "hand" or "ibeam".
 #[cfg(feature = "devtools")]
 pub fn cursor_name(cursor: seaweed_embed::core::input::Cursor) -> &'static str {
     match cursor {
         seaweed_embed::core::input::Cursor::Arrow => "arrow",
         seaweed_embed::core::input::Cursor::Hand => "hand",
+        seaweed_embed::core::input::Cursor::IBeam => "ibeam",
     }
 }
