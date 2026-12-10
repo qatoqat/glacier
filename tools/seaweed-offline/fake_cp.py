@@ -142,6 +142,16 @@ class Game(socketserver.BaseRequestHandler):
                 f"%xt%lp%-1%{player}%500%0%1440%{int(time.time())}%30%0%60%30%0%1%1%0%",
                 f"%xt%jr%-1%100%{player}%",
             ]
+        if "%j#jr%" in text:
+            # Joining a room (the map, a door, or ctl.py's `send %xt%s%j#jr%-1%ROOM%X%Y%`).
+            parts = text.split("%")
+            room = parts[5] if len(parts) > 7 else "100"
+            x, y = (parts[6], parts[7]) if len(parts) > 7 else ("380", "320")
+            player = f"{PLAYER_ID}|offline|1|4|0|0|0|0|0|0|0|0|{x}|{y}|1|1|30|0|0|0|"
+            return [f"%xt%jr%-1%{room}%{player}%"]
+        if "%u#h%" in text:
+            # The heartbeat: unanswered, the client disconnects (gameTimeout) a minute later.
+            return ["%xt%h%-1%"]
         if "%i#gi%" in text:
             return ["%xt%gi%-1%"]
         return []
