@@ -3225,8 +3225,7 @@ dependencies = [
  "seaweed-audio",
  "seaweed-core",
  "seaweed-render",
- "seaweed-render-cpu-fast",
- "seaweed-render-gpu",
+ "seaweed-shell",
  "softbuffer",
  "swf",
  "winit",
@@ -3265,6 +3264,15 @@ dependencies = [
  "pollster",
  "seaweed-render",
  "wgpu",
+]
+
+[[package]]
+name = "seaweed-shell"
+version = "0.0.0"
+dependencies = [
+ "seaweed-render",
+ "seaweed-render-cpu-fast",
+ "seaweed-render-gpu",
 ]
 
 [[package]]

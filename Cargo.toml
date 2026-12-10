@@ -7,10 +7,9 @@ description = "Minimal native Club Penguin private-server client built on seawee
 
 [dependencies]
 # seaweed (a SWF player in Rust): the engine and its embedding crate (window sessions, host
-# plumbing). Path dependencies on a seaweed checkout next to glacier; after seaweed's branch
-# is merged, point these at ../seaweed/crates.
-seaweed-core = { path = "../seaweed/.claude/worktrees/agent-a909d8ba7b2f2fd5e/crates/core" }
-seaweed-embed = { path = "../seaweed/.claude/worktrees/agent-a909d8ba7b2f2fd5e/crates/embed", features = ["audio"] }
+# plumbing). Path dependencies on a seaweed checkout next to glacier (its main branch).
+seaweed-core = { path = "../seaweed/crates/core" }
+seaweed-embed = { path = "../seaweed/crates/embed", features = ["audio"] }
 swf = "0.4"
 winit = "0.30.13"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
