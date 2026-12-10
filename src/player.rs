@@ -139,8 +139,9 @@ pub fn start(
         Some(page) => player.set_storage(Box::new(crate::saves::Saves::new(saves_folder(Some(page), &movie.url)))),
         None => player.set_storage(Box::new(MemoryStorage::default())),
     }
-    if !movie.prefetched.fonts.is_empty() {
-        tracing::debug!("{} server font libraries (device fonts from them: not on seaweed)", movie.prefetched.fonts.len());
+    // Device fonts from the servers' font libraries (Ruffle web's `fontSources`).
+    for library in std::mem::take(&mut movie.prefetched.fonts) {
+        seaweed_core::text::add_device_font_library(library);
     }
     Ok(Active { session, generation, ui: movie.ui.then(crate::ui), modules: Vec::new() })
 }

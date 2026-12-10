@@ -1,8 +1,5 @@
-//! The system clipboard for the movie's text fields, and the cursor the movie shows.
-//!
-//! On Ruffle this file also gave the movie device fonts from the server's font libraries (Ruffle
-//! web's `fontSources`); seaweed does not take device fonts from SWFs yet (SEAWEED.md), so text
-//! that asks for a device font gets a system font.
+//! The system clipboard for the movie's text fields, and the cursor the movie shows. (Device
+//! fonts from the servers' font libraries go to seaweed: `player::start`.)
 
 use std::sync::Mutex;
 
