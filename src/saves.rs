@@ -84,18 +84,40 @@ fn seal_file(cipher: &ChaCha20Poly1305, path: &Path) -> anyhow::Result<()> {
 
 /// The saves of one server, in its folder: `<folder>/<host>/<path>/<name>.sol`, as Ruffle's
 /// desktop player keeps them, so saves from glacier on Ruffle read back.
-pub struct Saves(DiskStorage);
+pub struct Saves {
+    disk: DiskStorage,
+    /// The server's media host, which glacier on Ruffle saved the client's
+    /// `media*.clubpenguin.com` movies under (Ruffle named a movie by the URL it came from).
+    media_host: Option<String>,
+}
 
 impl Saves {
-    pub fn new(folder: PathBuf) -> Self {
+    pub fn new(folder: PathBuf, media_host: Option<String>) -> Self {
         unlock();
-        Self(DiskStorage::new(folder))
+        Self { disk: DiskStorage::new(folder), media_host }
+    }
+
+    /// seaweed's key ("host/path/name") with the client's media hosts as the server's.
+    fn key(&self, name: &str) -> String {
+        media_key(name, self.media_host.as_deref())
+    }
+}
+
+fn media_key(name: &str, media_host: Option<&str>) -> String {
+    let (host, rest) = name.split_once('/').unwrap_or((name, ""));
+    let is_media = host
+        .strip_suffix(".clubpenguin.com")
+        .and_then(|sub| sub.strip_prefix("media"))
+        .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()));
+    match media_host {
+        Some(media) if is_media => format!("{media}/{rest}"),
+        _ => name.to_owned(),
     }
 }
 
 impl Storage for Saves {
     fn get(&mut self, name: &str) -> Option<Vec<u8>> {
-        let data = self.0.get(name)?;
+        let data = self.disk.get(&self.key(name))?;
         match KEYRING.get()? {
             Keyring::Key(cipher) if data.starts_with(MARK) => unseal(cipher, &data),
             _ => Some(data).filter(|data| !data.starts_with(MARK)),
@@ -103,21 +125,30 @@ impl Storage for Saves {
     }
 
     fn put(&mut self, name: &str, value: &[u8]) -> bool {
+        let key = self.key(name);
         match KEYRING.get() {
-            Some(Keyring::Key(cipher)) => seal(cipher, value).is_some_and(|sealed| self.0.put(name, &sealed)),
-            Some(Keyring::Missing) => self.0.put(name, value),
+            Some(Keyring::Key(cipher)) => seal(cipher, value).is_some_and(|sealed| self.disk.put(&key, &sealed)),
+            Some(Keyring::Missing) => self.disk.put(&key, value),
             _ => false,
         }
     }
 
     fn remove(&mut self, name: &str) {
-        self.0.remove(name);
+        let key = self.key(name);
+        self.disk.remove(&key);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn media_hosts_are_the_servers() {
+        assert_eq!(media_key("media1.clubpenguin.com//SaveGame", Some("127.0.0.1")), "127.0.0.1//SaveGame");
+        assert_eq!(media_key("play.cpzero.net/play/x.swf/so", Some("media.cpzero.net")), "play.cpzero.net/play/x.swf/so");
+        assert_eq!(media_key("media1.clubpenguin.com/a", None), "media1.clubpenguin.com/a");
+    }
 
     #[test]
     fn only_the_key_opens_it() {

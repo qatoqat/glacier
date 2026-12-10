@@ -93,7 +93,7 @@ Found by running the vanilla client offline with seaweed-embed's `headless` exam
 
 | Glacier | Status |
 |---|---|
-| Desktop (Linux) | done: built and run offline (below). Windows: not built on this branch |
+| Desktop (Linux) | done: built (debug and release) and run offline (below). Windows: not built on this branch |
 | Web (`web/`, Ruffle's web player) | missing: seaweed-web has the player in a page but no Embedder (ExternalInterface to the page's JS), Storage (the browser's), sockets through WebSocket proxies or modules yet; the page's Rust (`web/page`) shares `settings.rs`/`detail.rs` and needs porting with it |
 | Android (`android/`, branch `android`) | missing: seaweed's Android shell is in progress; `android.rs` and the `android/` crate still name Ruffle |
 
@@ -121,18 +121,25 @@ Found by running the vanilla client offline with seaweed-embed's `headless` exam
 `tools/seaweed-offline/`: `fake_cp.py` serves a vanilla media folder on 127.0.0.1:39080
 (`servers.xml` pointing at itself, the play page's `services` and Friends files) and answers
 the XMLSocket handshake on 39001/39002 (policy file, verChk, rndK; a login gets Houdini's
-error 101). `run.sh MEDIA_DIR` starts it and glacier with its own `GLACIER_HOME`, a control
-socket and HTTP(S) outside 127.0.0.1 sent to a dead proxy; `ctl.py` sends control commands.
+error 101, or with `FAKE_CP_ACCEPT=1` a guess at Houdini's answers up to joining Town).
+`run.sh MEDIA_DIR` starts it and glacier with its own `GLACIER_HOME`, a control socket and
+HTTP(S) outside 127.0.0.1 sent to a dead proxy; `ctl.py` sends control commands.
 
-Seen working that way (screenshots from the control socket's `shot`): the launcher with the
-server's comic font, the settings window, F3 stats, the F2 menu in the client's own window
-frame, the client's loading screen, its login screen (25 fps, ~4% CPU, ~250 MiB), typing,
-the login handshake and the client's error dialog, the side bar module loading and asking
-the client for its dock (`glacier_avm1` view/find). Room SWFs render standalone
-(`seaweed render`), matching Glacier-on-Ruffle captures in content.
+Seen working that way (release build, screenshots from the control socket's `shot`): the
+launcher with the server's comic font, the settings window, F3 stats, the F2 menu in the
+client's own window frame, the client's loading and login screens, typing, the login
+handshake and the client's error dialog; with `FAKE_CP_ACCEPT=1` the server list, Town with
+the player's penguin walking (the walk sent to the server), the side bar module moving the
+dock beside the game in a wide window (lifted panels over the letterbox), "Remember me"
+written encrypted under the same host and path as glacier on Ruffle and read back (the next
+start shows the remembered penguin). Room SWFs also render standalone (`seaweed render`),
+matching Glacier-on-Ruffle captures in content.
 
-Not seen offline: a successful login, a room in the client, the side bar moving the dock,
-saves written by the client (it saves after a successful login), the buddy panel.
+Measured there: login screen ~25 fps, ~4% CPU, ~240 MiB; Town ~20-27 fps, ~10% CPU,
+~480-520 MiB resident (Glacier on Ruffle measured ~240 MB in Town: seaweed's memory use is
+the first thing to work on).
+
+Not seen offline: other players, chat, the buddy panel, games, a real server's world packets.
 
 ## Live test (when the CPPS testing allows)
 

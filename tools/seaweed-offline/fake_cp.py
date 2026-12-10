@@ -4,7 +4,8 @@
   client at the fake game server below, and empty answers for the web services it pings.
 - XMLSocket game server on 127.0.0.1:39001 (login) and 39002 (world): answers the policy file
   request and the sys handshake (verChk, rndK) like Houdini, and logs every packet. A login is
-  answered with an error packet (no accounts here).
+  answered with an error packet (no accounts here), or with FAKE_CP_ACCEPT=1 with a guess at
+  Houdini's answers up to joining Town.
 
 Usage: python3 -I fake_cp.py MEDIA_DIR LOG_FILE
 """
@@ -84,6 +85,12 @@ class Media(http.server.SimpleHTTPRequestHandler):
         self.send_error(405)
 
 
+# FAKE_CP_ACCEPT=1: logins succeed (a guess at Houdini's vanilla answers: player 101 joins Town).
+ACCEPT = os.environ.get("FAKE_CP_ACCEPT") == "1"
+PLAYER_ID = 101
+LOGIN_KEY = "offlineloginkey"
+CONFIRMATION = "offlineconfirmation"
+
 POLICY = b'<cross-domain-policy><allow-access-from domain="*" to-ports="*" /></cross-domain-policy>\x00'
 
 
@@ -117,9 +124,26 @@ class Game(socketserver.BaseRequestHandler):
             return ["<msg t='sys'><body action='apiOK' r='0'></body></msg>"]
         if "action='rndK'" in text:
             return ["<msg t='sys'><body action='rndK' r='-1'><k>offlinekey</k></body></msg>"]
+        port = self.server.server_address[1]
+        if "action='login'" in text and port == 39001:
+            if not ACCEPT:
+                # No accounts here: Houdini's "password wrong" error (101).
+                return ["%xt%e%-1%101%"]
+            # Houdini's vanilla answer: player data, confirmation hash, friends key, world
+            # populations, email.
+            data = f"{PLAYER_ID}|{{00000000-0000-0000-0000-000000000101}}|offline|{LOGIN_KEY}|houdini|1|0"
+            return [f"%xt%l%-1%{data}%{CONFIRMATION}%friendskey%3100,1%offline@example.com%"]
         if "action='login'" in text:
-            # No accounts here: Houdini's "password wrong" error (101).
-            return ["%xt%e%-1%101%"]
+            return ["%xt%l%-1%"]
+        if "%j#js%" in text:
+            player = f"{PLAYER_ID}|offline|1|4|0|0|0|0|0|0|0|0|380|320|1|1|30|0|0|0|"
+            return [
+                "%xt%js%-1%0%0%0%0%",
+                f"%xt%lp%-1%{player}%500%0%1440%{int(time.time())}%30%0%60%30%0%1%1%0%",
+                f"%xt%jr%-1%100%{player}%",
+            ]
+        if "%i#gi%" in text:
+            return ["%xt%gi%-1%"]
         return []
 
 

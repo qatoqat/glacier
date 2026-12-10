@@ -264,7 +264,10 @@ impl App {
             ("resize", _) => match rest.trim().split_once('x').and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?))) {
                 Some((w, h)) => {
                     main.window.set_maximized(false);
-                    let _ = main.window.request_inner_size(winit::dpi::PhysicalSize::new(w, h));
+                    // Applied at once on some platforms, with no Resized event.
+                    if let Some(size) = main.window.request_inner_size(winit::dpi::PhysicalSize::new(w, h)) {
+                        main.resize(size);
+                    }
                     ok()
                 }
                 None => "error: resize WIDTHxHEIGHT".into(),

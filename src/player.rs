@@ -136,7 +136,10 @@ pub fn start(
     player.set_embedder(Box::new(bridge.with_routes(routes)));
     // glacier's own movies save nothing.
     match &movie.page_url {
-        Some(page) => player.set_storage(Box::new(crate::saves::Saves::new(saves_folder(Some(page), &movie.url)))),
+        Some(page) => {
+            let media_host = movie.media_root.as_ref().and_then(|m| m.host_str()).map(str::to_owned);
+            player.set_storage(Box::new(crate::saves::Saves::new(saves_folder(Some(page), &movie.url), media_host)))
+        }
         None => player.set_storage(Box::new(MemoryStorage::default())),
     }
     // Device fonts from the servers' font libraries (Ruffle web's `fontSources`).
