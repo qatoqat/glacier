@@ -2,118 +2,149 @@
 
 Branch `seaweed-swap` moves Glacier from its Ruffle fork (`../ruffle`) to seaweed
 (`seaweed-core` and `seaweed-embed`, path dependencies on a seaweed checkout). This file is
-the inventory of what Glacier takes from Ruffle, what seaweed has for each, and what is left.
+the inventory of what Glacier took from Ruffle, what seaweed has for each, what this branch
+uses, what is missing, and how to test it.
 
-Status words: **done** (seaweed has it and the port uses it), **port** (seaweed has it, the
-Glacier side is not switched yet), **partial**, **missing** (seaweed has nothing yet),
-**drop** (Glacier-only Ruffle tuning with no seaweed counterpart needed, or replaced by a
-seaweed mechanism).
+The seaweed side is on seaweed's branch `worktree-agent-a909d8ba7b2f2fd5e` (worktree
+`../seaweed/.claude/worktrees/agent-a909d8ba7b2f2fd5e`). `Cargo.toml` points there; once that
+branch is merged into seaweed's `main`, change the two paths to `../seaweed/crates/core` and
+`../seaweed/crates/embed`.
+
+Status words: **done** (seaweed has it and this branch uses it), **partial**, **missing**
+(seaweed has nothing yet), **drop** (Ruffle-fork tuning not carried over).
 
 ## The player and its backends
 
 | Ruffle (Glacier's fork) | Used in | seaweed | Status |
 |---|---|---|---|
-| `PlayerBuilder` (navigator, renderer, storage, ui, video, external interface, autoplay, letterbox, quality, load behavior), `Player` behind `Arc<Mutex<_>>` | player.rs | `seaweed_embed::Session::new(window, swf, SessionOptions)`; the `Player` is owned by the session (no mutex: one thread) and set up with `set_embedder`, `set_storage`, `set_fetcher`, `set_socket_host`, `set_movie_url`, `set_flashvars` | done |
-| `Player::fetch_root_movie(url, flashvars)` | player.rs | Glacier fetches the root SWF itself (it had it prefetched or on disk), then `Session::new` + `set_movie_url` + `set_flashvars` | done |
-| `Player::tick(dt)`, `time_til_next_frame`, `needs_render`, `render`, `set_is_playing` | pane.rs | `Session::advance()` (ticks due frames, returns the next wake-up), `Session::redraw()`, `Session::needs_redraw()`; pausing = not calling `advance` | done |
-| `set_viewport_dimensions`, `stage_to_viewport`, `movie_width`, `Letterbox::On`, `set_letterbox_color`, `set_background_color` | player.rs, pane.rs, app/control.rs | `Session::resized`, `stage_to_window`, `window_to_stage`, `SessionOptions::letterbox` / `set_letterbox(Some(rgba))`; the stage colour is the movie's | done (the background colour override before the client's first frame is not needed: the frame is not shown before it) |
-| `set_stage_crop` (Glacier: game border off) | settings.rs | `Session::set_crop(share)` (`Viewport::crop`) | done |
-| `pinch_stage(factor, from, to)` | pane.rs, app.rs (Android) | `Session::pinch` (`Viewport::pinch`) | done |
-| `handle_event(PlayerEvent::{MouseMove, MouseDown, MouseUp, MouseWheel, KeyDown, KeyUp, TextInput, TextControl, FocusGained/Lost, MouseLeave, Ime})`, `set_mouse_in_stage` | pane.rs, keys.rs, app/control.rs | `Session::input(InputEvent::…)` (stage pixels; Flash key codes) and `Session::window_input(&WindowEvent)`; `seaweed_embed::keys::{flash_key, text_control}` replace Ruffle's key descriptors | done |
-| Ruffle's `WgpuRenderBackend`, `Descriptors`, `create_wgpu_instance`, `request_adapter_and_device`, Glacier's shared surface (`surface.rs`), MSAA control (`set_max_sample_count`) | player.rs, surface.rs, app.rs, app/settings.rs | `seaweed_embed::Renderer` (`RenderMode::{Cpu, Gpu, Auto}`): cpu-fast through softbuffer, or seaweed-render-gpu on a wgpu surface of the window; `Auto` moves between them | done (the renderer setting maps vulkan/opengl/auto to Gpu/Auto, software to Cpu) |
-| Supersampling with a Lanczos/tent filter (`lanczos.rs`, `*.wgsl`), stretch of the last frame while pinching (`stretch.wgsl`) | surface.rs, lanczos.rs, pane.rs | none (seaweed draws at window resolution; cpu-fast is analytically anti-aliased) | drop for now (setting kept, ignored) |
-| `ruffle_render_wgpu::damage` (partial redraw statistics: `stats`, `skipped`, `why_whole`, `hidden`, flashing redraws for F4, `SKIP_HIDDEN`, `SKIP_TINY_MOVES`) | stats.rs, detail.rs, lanczos.rs, settings.rs, app.rs | seaweed's damage tracking is built in (`SessionOptions::damage`); per-second figures from `Session::last_second()` (`redrawn`, frames, render time, longest frame). Flashing redraw areas (F4) not available | partial |
-| `LAZY_PIPELINES`, `NO_MSAA_SUPERSAMPLED` | app.rs, settings.rs | n/a | drop |
-| `CpalAudioBackend` | player.rs | `seaweed-embed` feature `audio` (seaweed-audio's `CpalOutput`, opened only while sound plays) | done |
-| `set_volume` | app/settings.rs | `Session::set_volume` | done |
-| `set_sound_levels(rules, effects)` (per-sound volume rules: music, effects) | app/settings.rs, settings.rs | none | missing |
-| `SoftwareVideoBackend` | player.rs | built into seaweed-core (`video` feature) | done |
-| `set_quality(StageQuality)` | settings.rs | `Session::set_quality(Quality)` | done |
-| `StorageBackend` (`DiskStorageBackend` wrapped by Glacier's encrypted `Saves`, `MemoryStorageBackend`) | saves.rs, player.rs | `seaweed_core::external::Storage` (get/put/remove of `.sol` bytes under Flash's host/path/name keys, both VMs; AS2 data written as AMF0 like Ruffle); `DiskStorage` is Ruffle's `<folder>/<key>.sol` layout, so existing saves read back; `Saves` wraps it with the same ChaCha20-Poly1305 sealing | done |
-| `Player::flush_shared_objects` on exit | (Ruffle drops) | `Player::flush_shared_objects` | done |
+| `PlayerBuilder` (navigator, renderer, storage, ui, video, external interface, letterbox, quality), `Player` in `Arc<Mutex<_>>` | player.rs | `seaweed_embed::Session::new(window, swf, SessionOptions)`; the session owns the `Player` (one thread, no mutex), set up with `set_embedder`, `set_storage`, `set_fetcher`, `set_socket_host`, `set_movie_url`, `set_flashvars` | done |
+| `fetch_root_movie(url, flashvars)` | player.rs | Glacier has the root SWF (prefetched, or its own file) and starts the session with it | done |
+| `tick(dt)`, `time_til_next_frame`, `needs_render`, `render`, `set_is_playing` | pane.rs, app.rs | `Session::advance()` (due ticks; returns the next wake-up), `Session::redraw()` on `RedrawRequested`; a suspended app does not call `advance` | done |
+| `set_viewport_dimensions`, `stage_to_viewport`, `movie_width`, `Letterbox::On`, `set_letterbox_color`, `set_background_color` | player.rs, pane.rs, app/control.rs | `Session::resized`, `stage_to_window`, `window_to_stage`, `set_letterbox(Some(rgba))` (bars drawn as shapes after the frame) | done |
+| `set_stage_crop` (game border off) | settings.rs | `Session::set_crop` | done |
+| `pinch_stage` | pane.rs, app.rs | `Session::pinch` | done (the stretched last frame while pinching is not; it redraws) |
+| `handle_event(PlayerEvent::…)`, `set_mouse_in_stage`, key descriptors | pane.rs, keys.rs, app/control.rs | `Session::input(InputEvent::…)` in stage pixels; `seaweed_embed::keys::{flash_key, text_control}` | done |
+| `WgpuRenderBackend`, `Descriptors`, the shared window surface (`surface.rs`), MSAA (`set_max_sample_count`) | player.rs, surface.rs, app.rs | `seaweed_embed::Renderer` (`RenderMode::{Cpu, Gpu, Auto}`): cpu-fast through softbuffer, seaweed-render-gpu on a wgpu surface, `Auto` moving between them by frame cost. Settings' renderer: software → Cpu, vulkan/opengl → Gpu (`WGPU_BACKEND=gl` for opengl), auto → Auto | done |
+| Lanczos/tent supersampling (`lanczos.rs`, `*.wgsl`) | surface.rs | none (seaweed draws at window size; cpu-fast is analytically anti-aliased) | drop (setting ignored) |
+| `ruffle_render_wgpu::damage` (stats, flashing redraws for F4, `SKIP_HIDDEN`, `SKIP_TINY_MOVES`) | stats.rs, detail.rs, settings.rs | seaweed's damage tracking is always on; F3's second level shows `Session::last_second()` (frames, share redrawn, draw and tick ms, CPU or GPU) | partial (no F4 flashing) |
+| `CpalAudioBackend`, `set_volume` | player.rs, app/settings.rs | seaweed-embed feature `audio` (seaweed-audio's `CpalOutput`), `Session::set_volume` | done |
+| `set_sound_levels(rules, effects)` (music, ambience, effects levels) | app/settings.rs | none | missing |
+| `SoftwareVideoBackend` | player.rs | seaweed-core's `video` feature | done |
+| `set_quality` | settings.rs | `Session::set_quality` | done |
+| `StorageBackend`: `DiskStorageBackend` wrapped by the encrypted `Saves`, `MemoryStorageBackend` | saves.rs, player.rs | `seaweed_core::external::Storage` (`.sol` bytes by Flash's host/path/name key, both VMs; AS2 data as AMF0 like Ruffle); `DiskStorage` is Ruffle's `<folder>/<key>.sol`, so existing saves read back; `Saves` seals it as before; `flush_shared_objects` when a movie goes | done (round trip covered by seaweed's tests; not yet seen with a real login) |
 
 ## ExternalInterface, modules and the AVM1 bridge
 
 | Ruffle | Used in | seaweed | Status |
 |---|---|---|---|
-| `ExternalInterfaceProvider::call_method(context, name, args)`, `external::Value` | external.rs, friends.rs, app.rs | `seaweed_core::external::Embedder::external_call(cx, name, args)` with `ExtValue` (same shape: Undefined, Null, Bool, Number, String, List, Object) | done |
-| `ExternalInterface::called_only_by(context, movie_bytes)` (Glacier's own SWFs only may call `glacier_*`) | external.rs | `ExternalCx::caller`: the module whose code called (by AVM2 domain or AS2 module root) and the movie URL; Glacier accepts calls from its modules (ui, side_bar) and from the root movie while it is the launcher | done |
-| `on_callback_available(name)` | external.rs | `Embedder::callback_added(name)` | done |
-| `Player::call_internal_interface(name, args)`, `call_if_exposed` | app.rs, pane.rs | `Player::call_callback(name, args) -> Option<ExtValue>` (AS3 closures and AS2 `addCallback(name, instance, method)`) | done |
-| `get_id` | external.rs | `Embedder::object_id` | done |
-| `Player::load_stage_overlay(ui.swf)`, `reload_stage_overlay` | pane.rs, app.rs | `Player::load_module("ui", bytes, ModuleOptions::default())` (`Place::Overlay`: above an AS3 movie, or in an AS3 layer over an AS2 one); `reload_module` for test builds | done |
-| `Player::load_module(name, bytes)`, `unload_module(name)` | pane.rs | `Player::load_module`, `module_by_name`, `unload_module` (listeners, timers, callbacks of the module go with it) | done |
-| `ruffle_core::avm1_bridge::call(context, op, args)` (`glacier_avm1`: find, children, info, set, call, copy, clear_copies, lift, focus, focused, view) | external.rs, modules/SideBar.as | `ExternalCx::avm1_view(op, args)` (seaweed-core `avm1_view.rs`, same operations and paths); lifted objects drawn over the letterbox by `Player::render_lifted`, which `Session` puts after the bars | done (picking lifted objects first, before what is under them, is not done) |
-| Stage lifted objects / copies (`Stage::set_lifted`, `add_copy`) | ruffle core | `External::lifted`, `copies` in seaweed-core | done |
-| `isRuffle` answer | external.rs | Glacier still answers it (the client asks) | done |
+| `ExternalInterfaceProvider::call_method`, `external::Value` | external.rs, friends.rs, app.rs | `Embedder::external_call(cx, name, args)`, `ExtValue` (same variants) | done |
+| `ExternalInterface::called_only_by(context, swf)` | external.rs | `ExternalCx::caller`: the module whose code called (by AVM2 domain or AS2 module root) and the movie URL; Glacier accepts its modules (ui, side_bar) and the root while it is the launcher | done |
+| `on_callback_available`, `get_id` | external.rs | `Embedder::callback_added`, `object_id` | done |
+| `call_internal_interface`, `call_if_exposed` | app.rs, pane.rs | `Player::call_callback` (AS3 closures; AS2 instance and method) | done |
+| `load_stage_overlay(ui.swf)`, `reload_stage_overlay` | pane.rs, app.rs | `Player::load_module("ui", …)` once the movie ran a frame (AS3 layer over an AS2 movie, or the stage's top child); test builds `reload_module` | done |
+| `load_module`, `unload_module` | pane.rs | `load_module`, `module_by_name`, `unload_module` (its callbacks, listeners and timers go with it) | done |
+| `avm1_bridge::call` (`glacier_avm1`: find, children, info, set, call, copy, clear_copies, lift, focus, focused, view) | external.rs, modules/SideBar.as | `ExternalCx::avm1_view` (seaweed-core avm1_view.rs, same paths and answers); lifted objects drawn over the letterbox (`Player::render_lifted`, after the bars) | done (lifted objects are not picked before what is under them) |
 
 ## Navigation, loads and sockets
 
 | Ruffle | Used in | seaweed | Status |
 |---|---|---|---|
-| `NavigatorBackend` (`ExternalNavigatorBackend` + Glacier's `Rewriting`: media host rewrite, preloaded bodies, disk media cache, skipped modules, start screen detection) | navigator.rs, player.rs | `seaweed_core::loader::Fetcher` through `seaweed_embed::net::HostFetcher`: Glacier's fetch code runs per request on its tokio runtime and replies from any thread; rewrite, preloaded bodies, media cache and skips are kept as they were | done |
-| `navigate_to_url` (page reload → Glacier reloads the client; links open in the browser) | navigator.rs | `Embedder::navigate(url, target, post)` | done |
-| `NavigatorInterface` (`navigate_to_website`, `open_file`, `confirm_socket`) | navigator.rs | `Embedder::navigate`; local files are fetched like other URLs (`file:`) | done |
-| `FutureSpawner`, `OwnedFuture`, `SuccessResponse`, `ErrorResponse`, `loader::Error`, `SwfBytes` (memory-mapped SWF bodies) | player.rs, prefetch.rs, media_cache.rs | Glacier's own tokio tasks; bodies are `Vec<u8>` (`seaweed_core::loader::Response::Ok`) | partial (memory-mapped bodies, `RELEASE_MAPPED`, are not kept: seaweed copies a body into the engine) |
-| `connect_socket(host, port, timeout, handle, receiver, sender)`, `SocketAction`, `ConnectionState` | navigator.rs, websocket.rs | `seaweed_core::socket::SocketHost` via `seaweed_embed::net::HostSockets`: Glacier opens TCP (tokio) or the server's WebSocket proxy per `host:port`, reports `SocketEvent::{Connected, Data, Closed, Error}` | done |
-| `set_tls_roots`, `with_tls_roots` (Android certificates) | android.rs, media_cache.rs | not seaweed's (Glacier's reqwest setup) | port |
+| `NavigatorBackend` (`ExternalNavigatorBackend` + `Rewriting`: media host rewrite, preloaded bodies, media cache, skipped modules, start screen reloads) | navigator.rs, player.rs | `Fetcher` through `seaweed_embed::net::HostFetcher`; `Routes` does the same on glacier's tokio runtime and replies from any thread | done |
+| `navigate_to_url` (leaving the page reloads the client; links open in the browser) | navigator.rs | `Embedder::navigate` | done |
+| `FutureSpawner`, `OwnedFuture`, `SuccessResponse`, `SwfBytes` (memory-mapped bodies) | player.rs, prefetch.rs, media_cache.rs | tokio tasks; bodies are `Vec<u8>` (`engine::SwfBytes` keeps the map until the engine copies it) | partial (seaweed holds a copy of each SWF) |
+| `connect_socket`, `SocketAction`, `ConnectionState` | navigator.rs, websocket.rs | `SocketHost` through `seaweed_embed::net::HostSockets`: tokio TCP or the server's WebSocket proxy per `host:port` | done |
+| `set_tls_roots`, `with_tls_roots` | android.rs, media_cache.rs | Glacier's reqwest (Android not ported) | missing on Android |
 
 ## Fonts, text, clipboard, cursor
 
-| Ruffle | Used in | seaweed | Status |
-|---|---|---|---|
-| `UiBackend::load_device_font` from server font libraries (`FontUi`: DefineFont2/3/4 tags of `FontLibrary.swf`, parsed lazily) | fonts.rs | seaweed device fonts come from system fonts (fontdb) or `text::add_fallback_font(ttf)`; fonts embedded in a SWF are not offered as device fonts | missing (the client's own `Font.registerFont` of the libraries it loads works) |
-| Clipboard (arboard) for text fields | fonts.rs | seaweed's text fields keep their own clipboard; `InputEvent::Clipboard(text)` hands the system's in before a paste | partial (Glacier sends the system clipboard on Ctrl+V; copying out is not wired) |
-| `MouseCursor` (arrow, hand, ibeam, grab) | fonts.rs, app/control.rs | `Session` sets arrow/hand on the window | partial (no ibeam/grab) |
-| `set_sharp_text` | settings.rs | none (seaweed's text quality work: docs/text-quality.md) | drop |
-
-## Glacier's engine tuning (`inexact`, smooth motion, memory)
-
-These are Ruffle-fork features behind Glacier's Settings > Misc and Engine rows.
-
-| Ruffle fork | seaweed | Status |
+| Ruffle | seaweed | Status |
 |---|---|---|
-| `set_inexact(mask)`, `inexact::ALL` rows (partial redraw, skip hidden, skip tiny moves, release mapped, release code, lazy pipelines, no MSAA when supersampled) | seaweed has exact and fast modes (`SessionOptions::exact`); its own partial redraw and hidden-shape skipping are on by default | drop (the rows are hidden on this branch) |
-| `set_smooth_motion`, `set_smooth_motion_hop`, `in_motion`, `set_smooth_frames`, `set_eased(names, ease, curve)` (puffles), `set_young_glides`, `set_still_dancers`, `set_dance_frame`, `set_hide_new`, `set_hide_new_except` | none: seaweed draws the frames the movie makes (DESIGN: interpolation in the scheduler is planned) | missing |
-| `set_gc_pacing`, `collect_all`, `gc_object_count` | seaweed collects at frame ends by allocation count | drop (`gc` control command maps to nothing) |
-| `alloc_hint` buckets (Glacier's `small_alloc` on Linux), `background_tessellation::stats` | none | drop (`small_alloc` stays off on this branch) |
-| `NEAR_BITMAP_CACHE`, cacheAsBitmap texture freeing, library shapes dropping meshes, freeing unreachable movie libraries | seaweed's own memory model (arenas, layer caches); no equivalent switches | drop |
-| `inspect::{tree, props, search, hovered, walk, movies, orphan_classes, marks, trace_start, trace_take}` (devtools control commands) | `seaweed-debug` / `Player::display_tree`, `inspect`, breakpoints; `seaweed mcp` serves them to agents | partial (control commands `tree` and `props` map to `display_tree`/`inspect`; `marks`, `trace`, `hovered`, `orphans` are not there) |
+| `UiBackend::load_device_font` from the servers' font libraries (`FontUi`) | `seaweed_core::text::add_device_font_library(swf)`: a SWF's fonts stand for device fonts of their names (`_cpBurbankSmall` answers `cpBurbankSmall`), parsed when first asked | done |
+| Clipboard (arboard) | Ctrl+V sends the system clipboard in (`InputEvent::Clipboard`), Ctrl+C/X copy the field's selection out | done |
+| `MouseCursor` (arrow, hand, ibeam, grab) | arrow and hand | partial |
+| `set_sharp_text` | seaweed's own text rasterization | drop |
+
+## Glacier's engine tuning in the Ruffle fork
+
+| Ruffle fork | Status |
+|---|---|
+| `inexact` rows (partial redraw, skip hidden, skip tiny moves, lazy pipelines, no MSAA when supersampled) | drop: seaweed's own fast paths are always on (exact mode for testing). Settings > Misc keeps two rows that are glacier's own: releasing cached files' and code pages (`engine::inexact`) |
+| Smooth motion (`set_smooth_motion`, `_hop`, `in_motion`, `set_smooth_frames`), eased puffles (`set_eased`), `set_young_glides`, `set_still_dancers`, `set_dance_frame`, `set_hide_new(_except)` | missing (the settings are kept and ignored) |
+| `set_gc_pacing`, `collect_all`, `gc_object_count` | drop |
+| `alloc_hint` (Glacier's `small_alloc`), `background_tessellation::stats` | drop (`small_alloc.rs` is no longer built) |
+| Memory work: NEAR_BITMAP_CACHE, freeing cacheAsBitmap textures, dropping meshes, freeing unreachable movie libraries | drop (seaweed's own memory model) |
+| `inspect::{tree, props, search, hovered, walk, movies, orphan_classes, marks, trace}` | partial: control `tree` and `props` write seaweed's debugger JSON (`display_tree`, `inspect`), `find` uses avm1_view; `seaweed mcp` and seaweed-embed's `headless` example (breakpoints, inspect, display tree, `SEAWEED_AVM2_PROFILE=1`) cover the rest |
+
+## Engine fixes the client needed (in seaweed)
+
+Found by running the vanilla client offline with seaweed-embed's `headless` example:
+
+- String methods converted and copied the whole string per call: as3corelib's JSON parser
+  over the 5 MB of game configs took 48 s (the client then timed out and fell back to 30
+  separate requests). Now under a second.
+- `new EventDispatcher(target)` did not call its listeners (robotlegs contexts: the start
+  module never started).
+- An AVM1 movie loaded by an AS3 Loader did not get its URL's query string as root
+  variables (load.swf's `connectionID`: the AS2/AS3 LocalConnection bridge never met).
+- `Class[xmlList]` (an object as a property name) did not name the property by its string
+  (the client's Enum lists were empty).
 
 ## Shells
 
-| Glacier | seaweed | Status |
-|---|---|---|
-| Desktop (winit + wgpu, Linux/Windows) | `seaweed-embed` (winit 0.30, softbuffer, wgpu 31) | done (Linux built and run offline; Windows not built) |
-| Web (`web/`: Ruffle's web player in a page, sockets through WebSocket proxies, encrypted saves in the browser) | `crates/seaweed-web` (canvas 2D or WebGPU/WebGL2, Web Audio, fetch) | missing: seaweed-web has no ExternalInterface/Storage/socket bridge to the page yet; the embedding API is the same `Player`, so the page needs an `Embedder` over JS calls |
-| Android (`android/`, branch `android`: NativeActivity, on-screen keyboard, Back, refresh rate hints) | seaweed's Android shell is in progress | missing |
+| Glacier | Status |
+|---|---|
+| Desktop (Linux) | done: built and run offline (below). Windows: not built on this branch |
+| Web (`web/`, Ruffle's web player) | missing: seaweed-web has the player in a page but no Embedder (ExternalInterface to the page's JS), Storage (the browser's), sockets through WebSocket proxies or modules yet; the page's Rust (`web/page`) shares `settings.rs`/`detail.rs` and needs porting with it |
+| Android (`android/`, branch `android`) | missing: seaweed's Android shell is in progress; `android.rs` and the `android/` crate still name Ruffle |
 
-## Glacier files and what changed on this branch
-
-The 25 files that used Ruffle, and the state of each:
+## The 25 files that used Ruffle
 
 | File | Change |
 |---|---|
-| Cargo.toml | Ruffle crates and the `[patch]` to `../ruffle` replaced by `seaweed-core` and `seaweed-embed` (path deps to the seaweed checkout); wgpu, vendored wgpu-core/hal patches and Ruffle features dropped |
-| main.rs | unchanged apart from modules dropped (lanczos, small_alloc on this branch) |
-| player.rs | builds a `Session` per movie: fetcher, sockets, embedder (Bridge), storage (Saves), URL, flashvars |
-| pane.rs | drives the `Session` (advance, redraw, input with Glacier's mouse coalescing and touch/pinch, modules and the UI overlay through `load_module`) |
-| surface.rs, lanczos.rs, *.wgsl | removed (seaweed-embed presents frames) |
-| external.rs | `Embedder` impl; the caller check uses `ExternalCx::caller`; `glacier_avm1` answered by `cx.avm1_view` |
-| navigator.rs | `HostFetcher` start function (rewrite, preloaded, media cache, skips) and `HostSockets` connect function (TCP or WebSocket proxy); `navigate` in the embedder |
-| websocket.rs | WebSocket bridge reports `SocketEvent`s through a `Link` |
-| saves.rs | `Storage` impl over `DiskStorage`, same sealing |
-| keys.rs | replaced by `seaweed_embed::keys` (pane.rs maps hotkeys itself) |
-| fonts.rs | clipboard and cursor name kept; device fonts from server libraries not available (see above) |
-| prefetch.rs, media_cache.rs | bodies as `Vec<u8>` instead of `SwfBytes`; `inexact` checks removed |
-| loader.rs | `swf` crate directly (it was Ruffle's re-export) |
-| app.rs, app/settings.rs, app/control.rs, settings.rs, stats.rs, detail.rs, friends.rs | `ExtValue` instead of Ruffle's `Value`; engine rows without a seaweed counterpart do nothing; stats from `Session::last_second` |
-| small_alloc.rs | off (needs Ruffle's alloc hints) |
-| android.rs | not ported (Android build not attempted on this branch) |
+| Cargo.toml | Ruffle crates, wgpu and the `[patch]` sections replaced by seaweed-core and seaweed-embed (features `audio`); `inexact` and `devtools` no longer forward to Ruffle |
+| main.rs | engine.rs added; keys, lanczos, surface, small_alloc out; log filter names seaweed_core |
+| player.rs | one `Session` per movie with fetcher, sockets, embedder, storage, URL, flashvars, font libraries, traces collected |
+| pane.rs | drives the session: advance, redraw, mouse coalescing, touch and pinch, release callbacks for modules, the UI and modules through `load_module`, hotkeys, clipboard |
+| surface.rs, lanczos.rs, keys.rs, *.wgsl | removed |
+| external.rs | `Embedder`; caller checks by module; `glacier_avm1` by `cx.avm1_view`; navigation |
+| navigator.rs | `Routes`: `HostFetcher` and `HostSockets` callbacks (rewrite, preloaded, media cache, skips, TCP or WebSocket) |
+| websocket.rs | reports `SocketEvent`s through a `Link` |
+| saves.rs | `Storage` over `DiskStorage`, same sealing |
+| fonts.rs | clipboard and cursor names only |
+| engine.rs (new) | `Value` (seaweed's `ExtValue`), `SwfBytes`, glacier's own `inexact` rows |
+| prefetch.rs, media_cache.rs, loader.rs | engine types; `swf` crate directly |
+| app.rs, app/settings.rs, app/control.rs, app/buddies.rs, settings.rs, stats.rs, detail.rs, friends.rs | `Value`, the session instead of the player, renderer modes, stats from the session, control commands on seaweed input |
+| small_alloc.rs, android.rs, memprof.rs | not built on desktop (small_alloc needs Ruffle's hints; Android not ported; memprof not tried) |
 
-## Verification offline (no Club Penguin server, no CPPS stack)
+## Testing offline
 
-See the "Live test" section of the final report and `tools/seaweed-offline.md` for the
-offline checks: the launcher and UI, the client's room SWFs from vanilla-media served by a
-local static server on a 39000+ port, sockets against a fake XMLSocket server, saves
-written and read back.
+`tools/seaweed-offline/`: `fake_cp.py` serves a vanilla media folder on 127.0.0.1:39080
+(`servers.xml` pointing at itself, the play page's `services` and Friends files) and answers
+the XMLSocket handshake on 39001/39002 (policy file, verChk, rndK; a login gets Houdini's
+error 101). `run.sh MEDIA_DIR` starts it and glacier with its own `GLACIER_HOME`, a control
+socket and HTTP(S) outside 127.0.0.1 sent to a dead proxy; `ctl.py` sends control commands.
+
+Seen working that way (screenshots from the control socket's `shot`): the launcher with the
+server's comic font, the settings window, F3 stats, the F2 menu in the client's own window
+frame, the client's loading screen, its login screen (25 fps, ~4% CPU, ~250 MiB), typing,
+the login handshake and the client's error dialog, the side bar module loading and asking
+the client for its dock (`glacier_avm1` view/find). Room SWFs render standalone
+(`seaweed render`), matching Glacier-on-Ruffle captures in content.
+
+Not seen offline: a successful login, a room in the client, the side bar moving the dock,
+saves written by the client (it saves after a successful login), the buddy panel.
+
+## Live test (when the CPPS testing allows)
+
+1. `cd ~/Code/rust/glacier-seaweed && CARGO_TARGET_DIR=$PWD/target cargo build --release`
+   (or `--features devtools` for the control socket's `tree`/`props`/`find`).
+2. Run it isolated first: `GLACIER_HOME=/tmp/glacier-sw target/release/glacier`, add the
+   local server (`127.0.0.1:8888` or its play page) and log in with a test account.
+3. Check: the start and login screens, a room (Town), walking, chat, the buddy panel (the
+   client's buddy button), F12 settings, F3 stats, a second room (memory after a few rooms),
+   Settings > General > Game bar: Sides (the side bar moves the dock beside the game; resize
+   the window wider than the game), "Remember me" then log out and back in (saves read back:
+   `GLACIER_HOME/data/saves/...`), Ctrl+L back to the launcher.
+4. Then with the user's own config (no `GLACIER_HOME`): existing saves from Glacier on Ruffle
+   must read back (same keyring key, same `.sol` paths).
+5. CPZero (WebSocket proxies, Turnstile captcha) after that.
