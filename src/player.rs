@@ -1,25 +1,13 @@
 use crate::app::UserEvent;
 use crate::external::Bridge;
-use crate::navigator::{Interface, Rewriting};
+use crate::navigator::Routes;
 use crate::prefetch::Prefetched;
-use ruffle_core::backend::storage::{MemoryStorageBackend, StorageBackend};
-use ruffle_core::backend::navigator::{OwnedFuture, SocketMode};
-use ruffle_core::config::Letterbox;
-use ruffle_core::{LoadBehavior, Player, PlayerBuilder};
-use ruffle_frontend_utils::backends::audio::CpalAudioBackend;
-use ruffle_frontend_utils::backends::navigator::{ExternalNavigatorBackend, FutureSpawner};
-use ruffle_frontend_utils::content::{ContentDescriptor, PlayingContent};
-use ruffle_render::quality::StageQuality;
-use ruffle_core::swf::Color;
-use ruffle_render_wgpu::backend::{WgpuRenderBackend, create_wgpu_instance, request_adapter_and_device};
-use ruffle_render_wgpu::descriptors::Descriptors;
-use crate::surface::WindowSurface;
-use std::collections::{BTreeMap, HashSet};
-use std::rc::Rc;
+use seaweed_embed::{MemoryStorage, Rgba, Session, SessionOptions};
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use url::Url;
-use winit::event_loop::{EventLoopClosed, EventLoopProxy};
+use winit::event_loop::EventLoopProxy;
 use winit::window::Window;
 
 /// What to play and how to reach its server.
@@ -44,39 +32,8 @@ impl Movie {
     }
 }
 
-pub struct Task(pub async_task::Runnable<u64>);
-
-struct Spawner {
-    proxy: EventLoopProxy<UserEvent>,
-    generation: u64,
-}
-
-impl<E: std::error::Error + 'static> FutureSpawner<E> for Spawner {
-    fn spawn(&self, future: OwnedFuture<(), E>) {
-        let future = async {
-            if let Err(e) = future.await {
-                tracing::error!("Async error: {e}");
-            }
-        };
-        let proxy = self.proxy.clone();
-        let schedule = move |runnable| {
-            // Wakers can fire while the waking side holds a lock (an async channel closing as
-            // its player is dropped at exit). If the event loop is gone, dropping the bounced
-            // task here would drop its future inside that lock and deadlock; leak it instead.
-            if let Err(EventLoopClosed(event)) = proxy.send_event(UserEvent::Task(Task(runnable))) {
-                std::mem::forget(event);
-            }
-        };
-        let (runnable, task) = async_task::Builder::new()
-            .metadata(self.generation)
-            .spawn_local(|_| future, schedule);
-        task.detach();
-        runnable.schedule();
-    }
-}
-
 pub struct Active {
-    pub player: Arc<Mutex<Player>>,
+    pub session: Session,
     pub generation: u64,
     /// glacier's in-game UI, until it is on the stage.
     pub ui: Option<std::borrow::Cow<'static, [u8]>>,
@@ -125,89 +82,65 @@ fn copy_folder(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<
 
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
-pub fn start(
-    movie: Movie,
-    bridge: Bridge,
-    window: &Arc<Window>,
-    surface: &WindowSurface,
-    descriptors: &Arc<Descriptors>,
-    proxy: &EventLoopProxy<UserEvent>,
-    skip: Vec<String>,
-) -> anyhow::Result<Active> {
-    let generation = GENERATION.fetch_add(1, Ordering::Relaxed);
-    let size = window.inner_size();
-    let target = surface.target(&descriptors.device, window);
-    let renderer = WgpuRenderBackend::new(descriptors.clone(), target)
-        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
-
-    // glacier's own movies save nothing.
-    let saves: Box<dyn StorageBackend> = match &movie.page_url {
-        Some(page) => Box::new(crate::saves::Saves::new(saves_folder(Some(page), &movie.url))),
-        None => Box::new(MemoryStorageBackend::default()),
-    };
-    let content = PlayingContent::DirectFile(ContentDescriptor::new_remote(movie.url.clone()));
-    let navigator = ExternalNavigatorBackend::new(
-        movie.page_url.unwrap_or_else(|| movie.url.clone()),
-        None,
-        None,
-        Spawner { proxy: proxy.clone(), generation },
-        None,
-        false,
-        HashSet::new(),
-        SocketMode::Allow,
-        Rc::new(content),
-        Interface(proxy.clone()),
-    );
-
-    let mut builder = PlayerBuilder::new()
-        .with_navigator(Rewriting::new(navigator, movie.media_root, movie.sockets, movie.prefetched.files, proxy.clone(), skip))
-        .with_renderer(renderer)
-        .with_storage(saves)
-        .with_ui(crate::fonts::FontUi::new(movie.prefetched.fonts))
-        .with_video(ruffle_video_software::backend::SoftwareVideoBackend::new())
-        .with_external_interface(Box::new(bridge))
-        .with_autoplay(true)
-        .with_letterbox(Letterbox::On)
-        .with_quality(StageQuality::High)
-        .with_load_behavior(LoadBehavior::Streaming);
-    match CpalAudioBackend::new(None) {
-        Ok(audio) => builder = builder.with_audio(audio),
-        Err(e) => tracing::error!("No audio: {e}"),
-    }
-    let player = builder.build();
-    {
-        let mut lock = player.lock().expect("fresh player lock");
-        // Like an HTML embed's bgcolor: the client's stage is white, which flashed for a frame
-        // between the launcher's loader and the client's identical one.
-        lock.set_background_color(Some(Color::from_rgb(0x00529B, 255)));
-        // The light blue of the client's own outer border, not black bars.
-        lock.set_letterbox_color(Color::from_rgb(0x22A4F3, 255));
-        lock.set_viewport_dimensions(ruffle_render::backend::ViewportDimensions {
-            width: surface.supersample().frame_size(size.width, size.height).0,
-            height: surface.supersample().frame_size(size.width, size.height).1,
-            scale_factor: window.scale_factor() * surface.supersample().scale,
-        });
-        lock.fetch_root_movie(movie.url.to_string(), movie.flashvars, Box::new(|_| {}));
-    }
-    Ok(Active { player, generation, ui: movie.ui.then(crate::ui), modules: Vec::new() })
+/// The colour outside the stage (the client's own outer border's light blue by default).
+pub fn letterbox(color: u32) -> Rgba {
+    Rgba::new((color >> 16) as u8, (color >> 8) as u8, color as u8, 255)
 }
 
-pub fn gpu(window: &Arc<Window>, backends: wgpu::Backends) -> anyhow::Result<Descriptors> {
-    let display = Some(Box::new(window.clone()) as Box<dyn wgpu::wgt::WgpuHasDisplayHandle>);
-    let instance = create_wgpu_instance(backends, wgpu::BackendOptions::default(), display);
-    let surface = instance.create_surface(window.clone())?;
-    let result = futures::executor::block_on(request_adapter_and_device(
-        backends,
-        &instance,
-        Some(&surface),
-        wgpu::PowerPreference::HighPerformance,
-    ));
-    drop(surface);
-    match result {
-        Ok((adapter, device, queue)) => Ok(Descriptors::new(instance, adapter, device, queue)),
-        Err(e) => {
-            tracing::warn!("{backends:?}: {e}");
-            Err(anyhow::anyhow!("{e}"))
-        }
+/// The root movie's bytes: fetched before the player started, or one of glacier's own files.
+fn root_bytes(movie: &mut Movie) -> anyhow::Result<Vec<u8>> {
+    if let Some(body) = movie.prefetched.files.remove(movie.url.as_str()) {
+        return Ok(body.to_vec());
     }
+    if movie.url.scheme() == "file" {
+        let path = movie.url.to_file_path().map_err(|()| anyhow::anyhow!("bad path {}", movie.url))?;
+        return Ok(std::fs::read(path)?);
+    }
+    anyhow::bail!("{} was not fetched", movie.url)
+}
+
+pub fn start(
+    mut movie: Movie,
+    bridge: Bridge,
+    window: &Arc<Window>,
+    proxy: &EventLoopProxy<UserEvent>,
+    skip: Vec<String>,
+    settings: &crate::settings::Settings,
+) -> anyhow::Result<Active> {
+    let generation = GENERATION.fetch_add(1, Ordering::Relaxed);
+    let swf = root_bytes(&mut movie)?;
+    let options = SessionOptions {
+        mode: settings.renderer.mode(),
+        letterbox: Some(letterbox(settings.side_color())),
+        audio: true,
+        ..SessionOptions::default()
+    };
+    let mut session = Session::new(Arc::clone(window), &swf, options).map_err(|e| anyhow::anyhow!(e))?;
+    drop(swf);
+    let page = movie.page_url.clone().unwrap_or_else(|| movie.url.clone());
+    let preloaded = std::mem::take(&mut movie.prefetched.files);
+    let routes = Routes::new(page, movie.media_root.clone(), movie.sockets.clone(), preloaded, proxy.clone(), skip);
+    let wake: seaweed_embed::net::Waker = {
+        let proxy = Mutex::new(proxy.clone());
+        Arc::new(move || {
+            let _ = proxy.lock().expect("proxy lock").send_event(UserEvent::Wake(generation));
+        })
+    };
+    let player = &mut session.player;
+    // trace() output and script errors go to glacier's log (target glacier::movie).
+    player.set_collect_traces(true);
+    player.set_movie_url(movie.url.as_str());
+    player.set_flashvars(movie.flashvars);
+    player.set_fetcher(Box::new(routes.fetcher(Arc::clone(&wake))));
+    player.set_socket_host(Box::new(routes.sockets(wake)));
+    player.set_embedder(Box::new(bridge.with_routes(routes)));
+    // glacier's own movies save nothing.
+    match &movie.page_url {
+        Some(page) => player.set_storage(Box::new(crate::saves::Saves::new(saves_folder(Some(page), &movie.url)))),
+        None => player.set_storage(Box::new(MemoryStorage::default())),
+    }
+    if !movie.prefetched.fonts.is_empty() {
+        tracing::debug!("{} server font libraries (device fonts from them: not on seaweed)", movie.prefetched.fonts.len());
+    }
+    Ok(Active { session, generation, ui: movie.ui.then(crate::ui), modules: Vec::new() })
 }

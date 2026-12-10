@@ -4,27 +4,18 @@ use crate::settings::WindowSize;
 use winit::dpi::LogicalSize;
 use winit::window::Fullscreen;
 use super::App;
-use ruffle_core::external::Value;
-use ruffle_render_wgpu::descriptors::Descriptors;
+use crate::engine::Value;
 
 impl App {
-    /// Remembers which adapter this run renders with, for the settings window.
-    /// The kind of device only, not its name, so a screenshot doesn't tell what hardware it is.
-    pub(super) fn note_adapter(&self, descriptors: &Descriptors) {
-        let info = descriptors.adapter.get_info();
-        let backend = match info.backend {
-            wgpu::Backend::Vulkan => "Vulkan",
-            wgpu::Backend::Gl => "OpenGL",
-            other => other.to_str(),
-        };
-        let device = match info.device_type {
-            wgpu::DeviceType::IntegratedGpu => "the integrated GPU",
-            wgpu::DeviceType::DiscreteGpu => "the dedicated GPU",
-            wgpu::DeviceType::VirtualGpu => "a virtual GPU",
-            wgpu::DeviceType::Cpu => "the CPU (software)",
-            wgpu::DeviceType::Other => "an unknown device",
-        };
-        let active = format!("{backend} on {device}");
+    /// Remembers how this run renders, for the settings window.
+    pub(super) fn note_adapter(&self) {
+        let mode = self.settings.lock().expect("settings lock").renderer.mode();
+        let active = match mode {
+            seaweed_embed::RenderMode::Cpu => "seaweed, on the CPU",
+            seaweed_embed::RenderMode::Gpu => "seaweed, on the GPU",
+            seaweed_embed::RenderMode::Auto => "seaweed, CPU or GPU as frames need",
+        }
+        .to_owned();
         tracing::info!("Rendering with {active}");
         #[cfg(target_os = "android")]
         let version = crate::android::version();
@@ -35,7 +26,7 @@ impl App {
     }
 
     /// Shown by glacier's UI on the movie's stage, so nothing while a movie is still loading.
-    pub(super) fn show_stats(&self, lines: &str) {
+    pub(super) fn show_stats(&mut self, lines: &str) {
         if self.ui_ready {
             self.game_call("glacier_stats", vec![Value::String(lines.to_owned())]);
         }
@@ -71,9 +62,9 @@ impl App {
     }
 
     /// Gives the window the size chosen in the settings window, if one was.
-    fn apply_window_size(&self) {
+    fn apply_window_size(&mut self) {
         let chosen = self.settings.lock().expect("settings lock").new_window.take();
-        let (Some(main), Some(chosen)) = (&self.main, chosen) else { return };
+        let (Some(main), Some(chosen)) = (&mut self.main, chosen) else { return };
         match chosen.size() {
             Some((width, height)) => {
                 main.window.set_fullscreen(None);
@@ -87,7 +78,7 @@ impl App {
     }
 
     /// Notes the window's size for the settings window.
-    pub(super) fn note_window_size(&self) {
+    pub(super) fn note_window_size(&mut self) {
         let Some(main) = &self.main else { return };
         let size = main.window.inner_size().to_logical::<f64>(main.window.scale_factor());
         let now = match main.window.fullscreen() {
@@ -104,46 +95,34 @@ impl App {
     /// The drawing quality and smooth motion settings, on the movie playing now.
     pub(super) fn apply_drawing(&mut self) {
         let settings = self.settings.lock().expect("settings lock").clone();
-        let supersample = crate::lanczos::Supersample::from_setting(settings.supersample_scale, settings.supersample_filter);
         let Some(main) = &mut self.main else {
             return;
         };
-        main.set_motion_fps(settings.motion_fps);
         main.set_hover_hz(settings.hover_hz);
         main.side_bar = settings.side_bar;
-        main.set_supersample(supersample);
-        if let Some(mut player) = main.player() {
-            settings.apply_to(&mut player);
+        if let Some(session) = main.session() {
+            settings.apply_to(session);
         }
     }
 
     /// Volume levels and mutes, silent in the background if so set.
-    pub(super) fn apply_sound(&self) {
-        let (master, rules, effects) = self.settings.lock().expect("settings lock").sound(self.focused);
-        if let Some(mut player) = self.main.as_ref().and_then(|m| m.player()) {
-            player.set_volume(master);
-            player.set_sound_levels(rules, effects);
+    pub(super) fn apply_sound(&mut self) {
+        // seaweed has one volume for all sound; the music, ambience and effects levels are
+        // not applied (SEAWEED.md).
+        let (master, _rules, _effects) = self.settings.lock().expect("settings lock").sound(self.focused);
+        if let Some(session) = self.main.as_mut().and_then(|m| m.session()) {
+            session.set_volume(master);
         }
     }
 
-    /// When the next background draw is due (see `may_draw`).
-    pub(super) fn background_due(&self) -> std::time::Instant {
-        let fps = self.settings.lock().expect("settings lock").background_fps.max(1);
-        self.background_frame + std::time::Duration::from_secs_f64(1.0 / f64::from(fps))
+    /// The time between frames drawn in the background (none: as in front).
+    pub(super) fn background_period(&self) -> std::time::Duration {
+        match self.settings.lock().expect("settings lock").background_fps {
+            0 => std::time::Duration::ZERO,
+            fps => std::time::Duration::from_secs_f64(1.0 / f64::from(fps)),
+        }
     }
 
-    /// Whether a frame may be drawn now: always in front, at the background rate otherwise.
-    pub(super) fn may_draw(&mut self) -> bool {
-        let fps = self.settings.lock().expect("settings lock").background_fps;
-        if self.focused || fps == 0 {
-            return true;
-        }
-        let due = self.background_frame.elapsed().as_secs_f64() >= 1.0 / f64::from(fps);
-        if due {
-            self.background_frame = std::time::Instant::now();
-        }
-        due
-    }
 }
 
 /// For the menu: a release's number, with the time of the build in others.

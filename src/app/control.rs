@@ -2,12 +2,10 @@
 
 use super::App;
 use crate::pane::Hotkey;
-use ruffle_core::external::Value;
-use ruffle_core::PlayerEvent;
-use ruffle_core::events::{
-    KeyDescriptor, KeyLocation, LogicalKey, MouseButton, MouseWheelDelta, NamedKey, PhysicalKey, TextControlCode,
-};
-use std::path::PathBuf;
+use crate::engine::Value;
+use seaweed_embed::core::input::key;
+use seaweed_embed::core::text_input::TextControl;
+use seaweed_embed::{InputEvent, MouseButton};
 use std::sync::mpsc::Sender;
 use winit::event::{ElementState, MouseButton as WinitButton, WindowEvent};
 #[cfg(feature = "devtools")]
@@ -15,7 +13,7 @@ use winit::event::{DeviceId, Touch, TouchPhase};
 
 impl App {
     /// Shows the padlock as the input lock stands (hidden without the control socket).
-    pub(super) fn show_lock(&self) {
+    pub(super) fn show_lock(&mut self) {
         let state = match self.input_lock {
             None => "off",
             Some(true) => "locked",
@@ -57,14 +55,13 @@ impl App {
         self.show_lock();
     }
 
-    fn over_lock(&self) -> bool {
-        let (Some([x, y, w, h]), Some(main)) = (self.lock_area, &self.main) else { return false };
-        let Some(mut player) = main.player() else { return false };
-        let (left, top) = player.stage_to_viewport(x, y);
-        let (right, bottom) = player.stage_to_viewport(x + w, y + h);
-        let scale = main.surface.supersample().scale;
-        let (px, py) = (self.pointer.0 * scale, self.pointer.1 * scale);
-        (left..=right).contains(&px) && (top..=bottom).contains(&py)
+    fn over_lock(&mut self) -> bool {
+        let Some([x, y, w, h]) = self.lock_area else { return false };
+        let pointer = self.pointer;
+        let Some(session) = self.main.as_mut().and_then(|m| m.session()) else { return false };
+        let (px, py) = session.window_to_stage(pointer.0, pointer.1);
+        let (px, py) = (f64::from(px), f64::from(py));
+        (x..=x + w).contains(&px) && (y..=y + h).contains(&py)
     }
 
     pub(super) fn control(&mut self, line: &str, reply: Sender<String>) {
@@ -85,19 +82,16 @@ impl App {
                 ok()
             }
             ("click", Some((x, y))) => {
-                main.point(x, y);
-                main.send(PlayerEvent::MouseDown { x, y, button, index: None });
-                main.send(PlayerEvent::MouseUp { x, y, button });
+                main.button(x, y, button, true);
+                main.button(x, y, button, false);
                 ok()
             }
             ("down", Some((x, y))) => {
-                main.point(x, y);
-                main.send(PlayerEvent::MouseDown { x, y, button, index: None });
+                main.button(x, y, button, true);
                 ok()
             }
             ("up", Some((x, y))) => {
-                main.point(x, y);
-                main.send(PlayerEvent::MouseUp { x, y, button });
+                main.button(x, y, button, false);
                 ok()
             }
             // touch X Y FINGER down|move|up
@@ -113,44 +107,29 @@ impl App {
                 ok()
             }
             ("wheel", _) if !numbers.is_empty() => {
-                main.send(PlayerEvent::MouseWheel { delta: MouseWheelDelta::Lines(numbers[0]) });
+                main.send(InputEvent::Wheel(numbers[0] as f32));
                 ok()
             }
             ("type", _) => {
                 for c in rest.chars() {
-                    let key = descriptor(PhysicalKey::Unknown, LogicalKey::Character(c));
-                    main.send(PlayerEvent::KeyDown { key });
-                    main.send(PlayerEvent::TextInput { codepoint: c });
-                    main.send(PlayerEvent::KeyUp { key });
+                    let code = key::from_char(c);
+                    main.send(InputEvent::KeyDown { code, char: Some(c) });
+                    main.send(InputEvent::Text(c));
+                    main.send(InputEvent::KeyUp { code, char: Some(c) });
                 }
                 ok()
             }
             ("key", _) => return self.control_key(rest.trim(), reply),
-            #[cfg(feature = "devtools")]
-            ("record", _) => {
-                // record DIR X Y W H SECONDS [FPS]: region of every frame drawn, as numbered PNGs.
-                let a: Vec<&str> = rest.split_whitespace().collect();
-                let num = |i: usize| a.get(i).and_then(|v| v.parse::<f64>().ok());
-                match (a.first(), num(1), num(2), num(3), num(4), num(5)) {
-                    (Some(dir), Some(x), Some(y), Some(w), Some(h), Some(secs)) => {
-                        let dir = PathBuf::from(dir);
-                        if let Err(e) = std::fs::create_dir_all(&dir) {
-                            let _ = reply.send(format!("error: {e}"));
-                            return;
-                        }
-                        main.surface.record(dir, (x as u32, y as u32, w as u32, h as u32), secs, num(6).unwrap_or(0.0), reply);
-                        main.redraw();
-                        return;
+            ("shot", _) if !rest.trim().is_empty() => match main.session() {
+                Some(session) => {
+                    let target = session.capture();
+                    match save_png(&target, std::path::Path::new(rest.trim())) {
+                        Ok(()) => format!("ok {}x{}", target.width, target.height),
+                        Err(e) => format!("error: {e}"),
                     }
-                    _ => "error: record DIR X Y W H SECONDS [FPS]".into(),
                 }
-            }
-            ("shot", _) if !rest.trim().is_empty() => {
-                // Answered by the renderer once the frame is drawn.
-                main.surface.capture(PathBuf::from(rest.trim()), reply);
-                main.redraw();
-                return;
-            }
+                None => "error: no movie".into(),
+            },
             ("set", _) if rest.contains(' ') => {
                 let (key, value) = rest.trim().split_once(' ').unwrap_or_default();
                 let value = value.parse::<f64>().map_or_else(|_| Value::String(value.to_owned()), Value::Number);
@@ -175,7 +154,11 @@ impl App {
             #[cfg(feature = "devtools")]
             ("cursor", Some((x, y))) => {
                 main.point(x, y);
-                format!("ok {}", crate::fonts::cursor_name())
+                let _ = main.tick();
+                match main.session() {
+                    Some(s) => format!("ok {}", crate::fonts::cursor_name(s.player.stage_ref().input.cursor)),
+                    None => "error: no movie".into(),
+                }
             }
             #[cfg(feature = "devtools")]
             ("connect", _) => match self.servers.iter().position(|s| s.name == rest.trim()) {
@@ -187,39 +170,12 @@ impl App {
             },
             #[cfg(feature = "devtools")]
             ("joined", _) => format!("ok {}", if crate::quick_join::joined() { "yes" } else { "no" }),
-            #[cfg(feature = "devtools")]
-            ("trace", _) if !rest.trim().is_empty() => {
-                ruffle_core::inspect::trace_start(rest.trim());
-                ok()
-            }
-            #[cfg(feature = "devtools")]
-            ("trace-dump", _) if !rest.trim().is_empty() => {
-                let lines = ruffle_core::inspect::trace_take();
-                match std::fs::write(rest.trim(), lines.join("\n")) {
-                    Ok(()) => format!("ok {} draws", lines.len()),
-                    Err(e) => format!("error: {e}"),
-                }
-            }
-            #[cfg(feature = "devtools")]
-            ("gc-pacing", _) if numbers.len() == 2 => match main.player() {
-                Some(mut player) => {
-                    player.set_gc_pacing(numbers[0], numbers[1]);
-                    ok()
-                }
-                None => "error: no movie".into(),
-            },
-            #[cfg(feature = "devtools")]
-            ("marks", _) if !rest.trim().is_empty() => {
-                let text = rest.trim();
-                ruffle_core::inspect::marks((text != "off").then_some(text));
-                ok()
-            }
-            // Where the heap goes: live GC objects, then glibc's view (bytes in use, free bytes it
-            // still holds, mmapped chunks, arena size). All in KiB.
+            // Where the heap goes: glibc's view (bytes in use, free bytes it still holds,
+            // mmapped chunks, arena size). All in KiB.
             #[cfg(feature = "devtools")]
             ("mem", _) => {
-                let gc = main.player().map(|p| p.gc_object_count()).unwrap_or(0);
                 #[cfg(target_os = "linux")]
+                // SAFETY: mallinfo2 only reads the allocator's counters.
                 let m = unsafe { libc::mallinfo2() };
                 #[cfg(target_os = "linux")]
                 let malloc = format!(
@@ -231,22 +187,7 @@ impl App {
                 );
                 #[cfg(not(target_os = "linux"))]
                 let malloc = String::new();
-                #[cfg(all(target_os = "linux", not(feature = "mimalloc")))]
-                let malloc = {
-                    let (used, resident) = crate::small_alloc::stats();
-                    format!("{malloc} small_used={} small_resident={}", used >> 10, resident >> 10)
-                };
-                format!("ok gc_objects={gc}{malloc}")
-            }
-            // Size-class pages by class: size, live blocks, resident pages.
-            #[cfg(all(feature = "devtools", target_os = "linux", not(feature = "mimalloc")))]
-            ("small", _) => match crate::small_alloc::classes() {
-                Some(classes) => {
-                    let list: Vec<String> =
-                        classes.iter().map(|(bucket, size, live, pages, fill)| format!("{bucket}.{size}:{live}/{pages}{fill:?}")).collect();
-                    format!("ok {}", list.join(" "))
-                }
-                None => "error: not enabled".into(),
+                format!("ok{malloc}")
             }
             // glibc's per-arena report (XML: sizes of free chunks by bin, mmapped chunks) to a file.
             #[cfg(all(feature = "devtools", target_os = "linux", not(feature = "mimalloc")))]
@@ -266,66 +207,42 @@ impl App {
                 let released = unsafe { libc::malloc_trim(0) };
                 format!("ok released={released}")
             }
-            #[cfg(all(feature = "memprof", target_os = "linux", not(feature = "mimalloc")))]
-            ("heapwalk", _) if !rest.trim().is_empty() => match crate::memprof::heapwalk(rest.trim()) {
-                Ok(summary) => format!("ok {summary}"),
-                Err(e) => format!("error: {e}"),
-            },
-            #[cfg(feature = "memprof")]
-            ("memprof", _) if !rest.trim().is_empty() => match crate::memprof::dump(rest.trim()) {
-                Ok(summary) => format!("ok {summary}"),
-                Err(e) => format!("error: {e}"),
-            },
+            // The path of the first display object so named (seaweed's avm1_view), and its
+            // number of children.
             #[cfg(feature = "devtools")]
-            ("gc", _) => match main.player() {
-                Some(mut player) => {
-                    player.collect_all();
-                    ok()
-                }
-                None => "error: no movie".into(),
-            },
-            #[cfg(feature = "devtools")]
-            ("find", _) if !rest.trim().is_empty() => match main.player() {
-                Some(mut player) => match ruffle_core::inspect::search(&mut player, rest.trim()) {
-                    Some((path, children)) => format!("ok {path} children={children}"),
-                    None => "ok none".into(),
+            ("find", _) if !rest.trim().is_empty() => match main.session() {
+                Some(s) => match s.player.avm1_view("find", &["".into(), rest.trim().into()]) {
+                    Value::String(path) => {
+                        let children = match s.player.avm1_view("children", &[path.clone().into()]) {
+                            Value::List(l) => l.len(),
+                            _ => 0,
+                        };
+                        format!("ok {path} children={children}")
+                    }
+                    _ => "ok none".into(),
                 },
                 None => "error: no movie".into(),
             },
-            #[cfg(feature = "devtools")]
-            ("hovered", _) => match main.player() {
-                Some(mut player) => format!("ok {}", ruffle_core::inspect::hovered(&mut player).as_deref().unwrap_or("none")),
-                None => "error: no movie".into(),
-            },
-            #[cfg(feature = "devtools")]
-            ("walk", _) => match main.player() {
-                Some(mut player) => {
-                    let mut args = rest.split_whitespace();
-                    let file = args.next().unwrap_or("/dev/null").to_owned();
-                    let depth = args.next().and_then(|d| d.parse().ok()).unwrap_or(99);
-                    let (line, text) = ruffle_core::inspect::walk(&mut player, depth);
-                    let _ = std::fs::write(&file, text);
-                    format!("ok {line}")
-                }
-                None => "error: no movie".into(),
-            },
+            // tree FILE [DEPTH]: the display tree as JSON (seaweed's debugger view);
+            // props FILE PATH [DEPTH]: a script object (`root.a.b`, `_root.a`, a class name).
             #[cfg(feature = "devtools")]
             ("tree", _) | ("props", _) => {
                 let mut args = rest.split_whitespace();
                 let file = args.next().unwrap_or_default().to_owned();
-                let path = args.next().unwrap_or_default();
-                let extra = args.next().unwrap_or_default();
-                let Some(mut player) = main.player() else {
+                let Some(s) = main.session() else {
                     let _ = reply.send("error: no movie".into());
                     return;
                 };
-                let text = if command == "tree" {
-                    ruffle_core::inspect::tree(&mut player, path, extra.parse().unwrap_or(2))
+                let json = if command == "tree" {
+                    let depth = args.next().and_then(|d| d.parse().ok()).unwrap_or(4);
+                    s.player.display_tree(None, depth)
                 } else {
-                    ruffle_core::inspect::props(&mut player, path, extra)
+                    let path = args.next().unwrap_or_default();
+                    let depth = args.next().and_then(|d| d.parse().ok()).unwrap_or(2);
+                    s.player.inspect(path, depth)
                 };
-                match text.and_then(|t| std::fs::write(&file, &t).map(|_| t.lines().count()).map_err(|e| e.to_string())) {
-                    Ok(lines) => format!("ok {lines} lines"),
+                match json.map(|j| j.to_string()).and_then(|t| std::fs::write(&file, &t).map(|_| t.len()).map_err(|e| e.to_string())) {
+                    Ok(bytes) => format!("ok {bytes} bytes"),
                     Err(e) => format!("error: {e}"),
                 }
             }
@@ -335,21 +252,10 @@ impl App {
                 let mut data = rest.trim().as_bytes().to_vec();
                 data.push(0);
                 match crate::navigator::INJECT.lock().expect("inject lock").as_ref() {
-                    Some(sender) if sender.try_send(data).is_ok() => ok(),
+                    Some(sender) if sender.try_send(seaweed_embed::net::Outgoing::Data(data)).is_ok() => ok(),
                     _ => "error: no game socket".into(),
                 }
             }
-            #[cfg(feature = "devtools")]
-            ("movies", _) if !rest.trim().is_empty() => match main.player() {
-                Some(mut player) => {
-                    let text = ruffle_core::inspect::movies(&mut player);
-                    match std::fs::write(rest.trim(), &text) {
-                        Ok(()) => format!("ok {}", text.lines().next().unwrap_or_default()),
-                        Err(e) => format!("error: {e}"),
-                    }
-                }
-                None => "error: no movie".into(),
-            },
             ("maximize", _) => {
                 main.window.set_maximized(true);
                 ok()
@@ -369,16 +275,21 @@ impl App {
             }
             ("stats", _) if self.stats.enabled => format!("ok {}", self.stats.last.replace('\n', " | ")),
             ("stats", _) => "error: stats are off (key F3)".into(),
-            // Partial redraw since the start: frames whole, in part, skipped; parts' total share
-            // of the frame in thousandths; frames a check (GLACIER_DAMAGE_VERIFY) found wrong;
-            // then how many skipped frames were not shown at all (no present).
-            ("damage", _) => format!(
-                "ok {:?} unshown {}",
-                ruffle_render_wgpu::damage::stats(),
-                ruffle_render_wgpu::damage::skipped()
-            ),
-            // Shape meshes since the start (see ruffle_core::background_tessellation::stats).
-            ("tess", _) => format!("ok {:?}", ruffle_core::background_tessellation::stats()),
+            // The last full second of the session: ticks, frames, the share of the window drawn
+            // again, CPU or GPU.
+            ("damage", _) => match main.session() {
+                Some(s) => {
+                    let sec = s.last_second();
+                    format!(
+                        "ok ticks={} frames={} redrawn={:.3} gpu={}",
+                        sec.ticks,
+                        sec.frames,
+                        sec.redrawn / f64::from(sec.frames.max(1)),
+                        sec.on_gpu
+                    )
+                }
+                None => "error: no movie".into(),
+            },
             _ => format!("error: can't do {line:?}"),
         };
         let _ = reply.send(answer);
@@ -401,37 +312,37 @@ impl App {
             return;
         }
         if let Some(letter) = name.strip_prefix("ctrl+") {
-            let (physical, code) = match letter {
-                "a" => (PhysicalKey::KeyA, TextControlCode::SelectAll),
-                "c" => (PhysicalKey::KeyC, TextControlCode::Copy),
-                "v" => (PhysicalKey::KeyV, TextControlCode::Paste),
-                "x" => (PhysicalKey::KeyX, TextControlCode::Cut),
+            let control = match letter {
+                "a" => TextControl::SelectAll,
+                "c" => TextControl::Copy,
+                "v" => TextControl::Paste,
+                "x" => TextControl::Cut,
                 _ => {
                     let _ = reply.send(format!("error: no key {name:?}"));
                     return;
                 }
             };
             let Some(main) = &mut self.main else { return };
-            let ctrl = descriptor(PhysicalKey::ControlLeft, LogicalKey::Named(NamedKey::Control));
-            let key = descriptor(physical, LogicalKey::Character(letter.chars().next().unwrap_or('a')));
-            main.send(PlayerEvent::KeyDown { key: ctrl });
-            main.send(PlayerEvent::KeyDown { key });
-            main.send(PlayerEvent::TextControl { code });
-            main.send(PlayerEvent::KeyUp { key });
-            main.send(PlayerEvent::KeyUp { key: ctrl });
+            let c = letter.chars().next().unwrap_or('a');
+            let code = key::from_char(c.to_ascii_uppercase());
+            main.send(InputEvent::KeyDown { code: key::CONTROL, char: None });
+            main.send(InputEvent::KeyDown { code, char: Some(c) });
+            main.send(InputEvent::TextControl(control));
+            main.send(InputEvent::KeyUp { code, char: Some(c) });
+            main.send(InputEvent::KeyUp { code: key::CONTROL, char: None });
             let _ = reply.send(ok());
             return;
         }
-        let (physical, named, text) = match name {
-            "Enter" => (PhysicalKey::Enter, NamedKey::Enter, Some(TextControlCode::Enter)),
-            "Tab" => (PhysicalKey::Tab, NamedKey::Tab, None),
-            "Escape" => (PhysicalKey::Escape, NamedKey::Escape, None),
-            "Backspace" => (PhysicalKey::Backspace, NamedKey::Backspace, Some(TextControlCode::Backspace)),
-            "Delete" => (PhysicalKey::Delete, NamedKey::Delete, Some(TextControlCode::Delete)),
-            "Left" => (PhysicalKey::ArrowLeft, NamedKey::ArrowLeft, Some(TextControlCode::MoveLeft)),
-            "Right" => (PhysicalKey::ArrowRight, NamedKey::ArrowRight, Some(TextControlCode::MoveRight)),
-            "Up" => (PhysicalKey::ArrowUp, NamedKey::ArrowUp, None),
-            "Down" => (PhysicalKey::ArrowDown, NamedKey::ArrowDown, None),
+        let (code, char, text) = match name {
+            "Enter" => (key::ENTER, Some('\r'), Some(TextControl::Enter)),
+            "Tab" => (key::TAB, Some('\t'), None),
+            "Escape" => (key::ESCAPE, Some('\u{1b}'), None),
+            "Backspace" => (key::BACKSPACE, Some('\u{8}'), Some(TextControl::Backspace)),
+            "Delete" => (key::DELETE, Some('\u{7f}'), Some(TextControl::Delete)),
+            "Left" => (key::LEFT, None, Some(TextControl::MoveLeft)),
+            "Right" => (key::RIGHT, None, Some(TextControl::MoveRight)),
+            "Up" => (key::UP, None, None),
+            "Down" => (key::DOWN, None, None),
             "Space" => {
                 return self.control("type  ", reply);
             }
@@ -441,18 +352,21 @@ impl App {
             }
         };
         let Some(main) = &mut self.main else { return };
-        let key = descriptor(physical, LogicalKey::Named(named));
-        main.send(PlayerEvent::KeyDown { key });
-        if let Some(code) = text {
-            main.send(PlayerEvent::TextControl { code });
+        main.send(InputEvent::KeyDown { code, char });
+        if let Some(control) = text {
+            main.send(InputEvent::TextControl(control));
         }
-        main.send(PlayerEvent::KeyUp { key });
+        main.send(InputEvent::KeyUp { code, char });
         let _ = reply.send(ok());
     }
 }
 
-fn descriptor(physical_key: PhysicalKey, logical_key: LogicalKey) -> KeyDescriptor {
-    KeyDescriptor { physical_key, logical_key, key_location: KeyLocation::Standard }
+/// A frame (premultiplied RGBA over black) as an opaque PNG.
+fn save_png(target: &seaweed_embed::Target, path: &std::path::Path) -> anyhow::Result<()> {
+    let rgb: Vec<u8> = target.pixels.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let image = image::RgbImage::from_raw(target.width, target.height, rgb).ok_or_else(|| anyhow::anyhow!("bad frame size"))?;
+    image.save_with_format(path, image::ImageFormat::Png)?;
+    Ok(())
 }
 
 fn ok() -> String {

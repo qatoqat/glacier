@@ -13,12 +13,11 @@ mod crash;
 #[cfg(target_os = "linux")]
 mod desktop;
 mod detail;
+mod engine;
 mod external;
 mod fonts;
 mod icons;
 mod friends;
-mod keys;
-mod lanczos;
 mod loader;
 mod media_cache;
 #[cfg(feature = "memprof")]
@@ -36,10 +35,7 @@ mod saves;
 mod server;
 mod servers;
 mod settings;
-#[cfg(all(target_os = "linux", not(feature = "mimalloc")))]
-mod small_alloc;
 mod stats;
-mod surface;
 mod update;
 mod websocket;
 
@@ -56,10 +52,8 @@ static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 #[cfg(all(feature = "memprof", not(feature = "mimalloc")))]
 #[global_allocator]
 static ALLOC: memprof::Profiler = memprof::Profiler;
-// The main thread's small blocks in size-class pages (see `small_alloc.rs`), the rest from glibc.
-#[cfg(all(target_os = "linux", not(feature = "memprof"), not(feature = "mimalloc")))]
-#[global_allocator]
-static ALLOC: small_alloc::SmallAlloc = small_alloc::SmallAlloc;
+// `small_alloc.rs` (the main thread's small blocks in size-class pages) needs Ruffle's
+// allocation hints; on seaweed glacier uses glibc's allocator as it is.
 use url::Url;
 use winit::event_loop::EventLoop;
 
@@ -77,7 +71,7 @@ fn ui() -> std::borrow::Cow<'static, [u8]> {
     UI.into()
 }
 
-/// Writes one of glacier's own SWFs to the cache dir, so Ruffle can load it by URL.
+/// Writes one of glacier's own SWFs to the cache dir, so it has a URL like a server's movie.
 fn own_swf(name: &str, bytes: &[u8]) -> anyhow::Result<Url> {
     let dir = paths::cache();
     std::fs::create_dir_all(&dir)?;
@@ -178,9 +172,6 @@ fn start() -> anyhow::Result<()> {
     unsafe {
         libc::prctl(libc::PR_SET_THP_DISABLE, 1, 0, 0, 0);
     }
-    // This thread runs the player and the renderer: its small blocks go to size-class pages.
-    #[cfg(all(target_os = "linux", not(feature = "mimalloc")))]
-    small_alloc::enable();
     crash::install();
     let settings = settings::Settings::load();
     settings.renderer.apply_env();
@@ -201,7 +192,7 @@ fn start() -> anyhow::Result<()> {
 }
 
 async fn run(settings: settings::Settings) -> anyhow::Result<()> {
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn,ruffle_core=error,glacier=info"));
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn,seaweed_core=error,glacier=info"));
     tracing_subscriber::registry().with(filter).with(tracing_subscriber::fmt::layer()).with(logs::Recent).init();
     #[cfg(target_os = "linux")]
     desktop::install();

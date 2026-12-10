@@ -1,12 +1,9 @@
-//! The second level of the F3 stats: what the frames made the graphics card do. Shared with the
-//! web version (web/page).
+//! The second level of the F3 stats: what drawing the frames took. Shared with the web version
+//! (web/page).
 
-/// What happened since the last lines, `seconds` ago.
+/// What happened in the session's last full second.
 pub struct Detail<'a> {
-    pub seconds: f64,
-    /// `damage::stats`, now and then.
-    pub redraws: [u64; 5],
-    pub before: [u64; 5],
+    pub second: seaweed_embed::Second,
     /// The share of the time (percent) the graphics card worked for this program, if known.
     pub gpu: Option<f64>,
     /// The longest time between two frames (ms).
@@ -19,21 +16,18 @@ pub struct Detail<'a> {
 
 impl Detail<'_> {
     pub fn lines(&self) -> String {
-        let [whole, part, none, share, _] = std::array::from_fn(|i| self.redraws[i].saturating_sub(self.before[i]) as f64 / self.seconds);
+        let s = &self.second;
         let gpu = self.gpu.map_or("GPU % unknown".to_owned(), |gpu| format!("GPU {gpu:.0}%"));
-        // `share` is in thousandths of the frame, of all parts together.
-        let area = if part > 0.0 { share / part / 10.0 } else { 0.0 };
+        let frames = f64::from(s.frames.max(1));
+        let share = s.redrawn / frames * 100.0;
+        let draw_ms = s.render_time.as_secs_f64() * 1000.0 / frames;
+        let tick_ms = s.tick_time.as_secs_f64() * 1000.0 / f64::from(s.ticks.max(1));
         let (width, height) = self.size;
         let scale = if self.scale > 1.0 { format!(" ({}x)", self.scale) } else { String::new() };
-        let why = ruffle_render_wgpu::damage::why_whole();
-        let hidden = match ruffle_render_wgpu::damage::hidden() {
-            0 => String::new(),
-            n => format!("\nhidden things skipped: {n}"),
-        };
-        let why = if why.is_empty() { why } else { format!("\nwhole for {why}") };
+        let on = if s.on_gpu { "GPU" } else { "CPU" };
         format!(
-            "{gpu}\nredraws/s: {whole:.0} whole, {part:.0} small ({area:.0}% each), {none:.0} not needed{why}{hidden}\nlongest frame {:.0} ms\n{width} x {height}{scale}\n{}",
-            self.longest, self.renderer
+            "{gpu}\nframes/s {}, {share:.0}% of the window each, {draw_ms:.1} ms on the {on}\nticks/s {}, {tick_ms:.1} ms each\nlongest frame {:.0} ms\n{width} x {height}{scale}\n{}",
+            s.frames, s.ticks, self.longest, self.renderer
         )
     }
 }

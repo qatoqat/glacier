@@ -1,8 +1,8 @@
 use crate::app::UserEvent;
+use crate::engine::Value;
 use crate::settings::Settings;
-use ruffle_core::context::UpdateContext;
-use ruffle_core::external::{ExternalInterface, ExternalInterfaceProvider, Value};
-use std::sync::{Arc, LazyLock, Mutex};
+use seaweed_embed::{Caller, Embedder, ExternalCx};
+use std::sync::{Arc, Mutex};
 use url::Url;
 use winit::event_loop::EventLoopProxy;
 
@@ -15,6 +15,10 @@ pub struct Bridge {
     captcha: Option<Url>,
     token: Arc<Mutex<Option<String>>>,
     settings: Arc<Mutex<Settings>>,
+    /// The root movie is glacier's own (the launcher), so its code may call `glacier_` names.
+    own_root: bool,
+    /// Where the movie's requests go, for navigations that leave the page.
+    routes: Option<Arc<crate::navigator::Routes>>,
 }
 
 impl Bridge {
@@ -25,28 +29,28 @@ impl Bridge {
         token: Arc<Mutex<Option<String>>>,
         settings: Arc<Mutex<Settings>>,
     ) -> Self {
-        Self { proxy, page_url, captcha, token, settings }
+        Self { proxy, own_root: page_url.is_none(), page_url, captcha, token, settings, routes: None }
+    }
+
+    pub fn with_routes(self, routes: Arc<crate::navigator::Routes>) -> Self {
+        Self { routes: Some(routes), ..self }
     }
 
     fn send(&self, event: UserEvent) -> Value {
         let _ = self.proxy.send_event(event);
         Value::Undefined
     }
-}
 
-/// Whether glacier's own launcher or in-game UI is calling. The UI shares the stage with the
-/// server's movie, whose scripts could call `glacier_` names too, and change settings or the
-/// server list. (`GLACIER_SWF` tries out another launcher.)
-fn is_own_call(context: &UpdateContext<'_>) -> bool {
-    static OWN: LazyLock<Vec<Vec<u8>>> = LazyLock::new(|| {
-        let modules = crate::modules::ALL.into_iter().map(|(_, swf)| swf);
-        let movies = [crate::LAUNCHER, crate::UI].into_iter().chain(modules);
-        movies.filter_map(|swf| Some(ruffle_core::swf::decompress_swf(swf).ok()?.data)).collect()
-    });
-    OWN.iter().any(|movie| ExternalInterface::called_only_by(context, movie))
-        || std::env::var_os("GLACIER_SWF").is_some()
-        || std::env::var_os("GLACIER_UI").is_some()
-        || std::env::var_os("GLACIER_MODULES").is_some()
+    /// Whether glacier's own launcher, in-game UI or modules are calling. The UI shares the
+    /// stage with the server's movie, whose scripts could call `glacier_` names too, and change
+    /// settings or the server list. (`GLACIER_SWF` tries out another launcher.)
+    fn is_own_call(&self, caller: &Caller) -> bool {
+        caller.module.is_some()
+            || (self.own_root && !caller.avm1)
+            || std::env::var_os("GLACIER_SWF").is_some()
+            || std::env::var_os("GLACIER_UI").is_some()
+            || std::env::var_os("GLACIER_MODULES").is_some()
+    }
 }
 
 fn is_location(code: &str) -> bool {
@@ -54,8 +58,8 @@ fn is_location(code: &str) -> bool {
     matches!(code, "window.location.href" | "document.location.href" | "top.location.href")
 }
 
-impl ExternalInterfaceProvider for Bridge {
-    fn call_method(&self, context: &mut UpdateContext<'_>, name: &str, args: &[Value]) -> Value {
+impl Embedder for Bridge {
+    fn external_call(&mut self, cx: &mut ExternalCx<'_>, name: &str, args: &[Value]) -> Value {
         // The console window polls these every second; logging that would fill it.
         if name != "glacier_logs" && name != "glacier_log_counts" {
             tracing::debug!("ExternalInterface.call({name}, {args:?})");
@@ -76,14 +80,12 @@ impl ExternalInterfaceProvider for Bridge {
             let query = self.page_url.as_ref().and_then(|u| u.query()).unwrap_or_default();
             return Value::String(query.to_owned());
         }
-        if name.starts_with("glacier_") && !is_own_call(context) {
+        if name.starts_with("glacier_") && !self.is_own_call(&cx.caller) {
             tracing::warn!("The game called {name}: ignored");
             return Value::Undefined;
         }
         match (name, args.first()) {
-            ("glacier_connect", Some(Value::Number(index))) => {
-                self.send(UserEvent::ConnectIndex(*index as usize))
-            }
+            ("glacier_connect", Some(Value::Number(index))) => self.send(UserEvent::ConnectIndex(*index as usize)),
             ("glacier_connect", Some(Value::String(typed))) => {
                 let name = match args.get(1) {
                     Some(Value::String(name)) => name.clone(),
@@ -114,11 +116,11 @@ impl ExternalInterfaceProvider for Bridge {
                 None => Value::Null,
             },
             ("isRuffle", _) => Value::Bool(true),
-            // A module's reach into the game's AVM1 objects.
+            // A module's reach into the game's AVM1 display objects (seaweed's avm1_view).
             ("glacier_avm1", Some(Value::String(op))) => {
                 static FIRST: std::sync::Once = std::sync::Once::new();
                 FIRST.call_once(|| tracing::info!("a module reaches the game ({op})"));
-                ruffle_core::avm1_bridge::call(context, op, &args[1..])
+                cx.avm1_view(op, &args[1..])
             }
             ("glacier_menu", Some(Value::String(choice))) => self.send(UserEvent::Menu(choice.clone())),
             ("glacier_update", _) => self.send(UserEvent::InstallUpdate),
@@ -163,7 +165,7 @@ impl ExternalInterfaceProvider for Bridge {
         }
     }
 
-    fn on_callback_available(&self, name: &str) {
+    fn callback_added(&mut self, name: &str) {
         match name {
             "glacier_roster" => _ = self.proxy.send_event(UserEvent::PanelReady),
             "glacier_ping" => _ = self.proxy.send_event(UserEvent::PingReady),
@@ -172,7 +174,29 @@ impl ExternalInterfaceProvider for Bridge {
         }
     }
 
-    fn get_id(&self) -> Option<String> {
+    fn object_id(&self) -> Option<String> {
         Some("glacier".into())
+    }
+
+    /// When a server's client navigates its page away (a reload, or "Learn More" after a
+    /// disconnect), glacier reloads that client instead, back at its start screen; other
+    /// pages open in the browser.
+    fn navigate(&mut self, url: &str, target: &str, _post: Option<&str>) {
+        tracing::info!("navigate to {url} ({target})");
+        if let Some(routes) = &self.routes {
+            if routes.leaves_page(url, target) {
+                let _ = self.proxy.send_event(UserEvent::Reload);
+                return;
+            }
+            if let Some(url) = routes.resolve(url).filter(|u| matches!(u.scheme(), "http" | "https")) {
+                let _ = self.proxy.send_event(UserEvent::OpenLink(url));
+            }
+            return;
+        }
+        if let Ok(url) = Url::parse(url)
+            && matches!(url.scheme(), "http" | "https")
+        {
+            let _ = self.proxy.send_event(UserEvent::OpenLink(url));
+        }
     }
 }

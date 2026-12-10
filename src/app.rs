@@ -1,14 +1,13 @@
 use crate::external::Bridge;
 use crate::friends::Friends;
 use crate::pane::{Hotkey, Pane};
-use crate::player::{self, Movie, Task};
+use crate::player::{self, Movie};
 use crate::prefetch::{self, Prefetched};
 use crate::servers::{self, Server};
 use crate::settings::Settings;
 use crate::stats::Stats;
 use crate::{browser, captcha};
-use ruffle_core::external::Value;
-use ruffle_render_wgpu::descriptors::Descriptors;
+use crate::engine::Value;
 use std::sync::{Arc, Mutex};
 use url::Url;
 use winit::application::ApplicationHandler;
@@ -23,7 +22,8 @@ mod menu;
 mod settings;
 
 pub enum UserEvent {
-    Task(Task),
+    /// Data for movie N arrived (a load or socket): it ticks soon even if still.
+    Wake(u64),
     ConnectIndex(usize),
     /// A typed address and the name to give the server (empty: its host).
     ConnectTyped(String, String),
@@ -100,7 +100,6 @@ pub struct App {
     proxy: EventLoopProxy<UserEvent>,
     launcher_url: Url,
     servers: Vec<Server>,
-    descriptors: Option<Arc<Descriptors>>,
     main: Option<Pane>,
     friends: Friends,
     token: Arc<Mutex<Option<String>>>,
@@ -138,6 +137,8 @@ pub struct App {
     suspended: bool,
     /// When a frame was last drawn while in the background.
     background_frame: std::time::Instant,
+    /// A frame waits to be drawn at the background rate.
+    redraw_waiting: bool,
 }
 
 impl App {
@@ -148,7 +149,6 @@ impl App {
             proxy,
             launcher_url,
             servers,
-            descriptors: None,
             main: None,
             friends: Friends::default(),
             token: Arc::default(),
@@ -172,6 +172,7 @@ impl App {
             pointer: (0.0, 0.0),
             suspended: false,
             background_frame: std::time::Instant::now(),
+            redraw_waiting: false,
         }
     }
 
@@ -181,7 +182,7 @@ impl App {
 
     fn play(&mut self, movie: Movie, captcha: Option<Url>, title: &str) {
         let bridge = self.bridge(movie.page_url.clone(), captcha);
-        let (Some(main), Some(descriptors)) = (&mut self.main, &self.descriptors) else {
+        let Some(main) = &mut self.main else {
             return;
         };
         main.set(None);
@@ -202,9 +203,8 @@ impl App {
         if let Ok(more) = std::env::var("GLACIER_SKIP") {
             skip.extend(more.split(',').filter(|s| !s.is_empty()).map(str::to_owned));
         }
-        let lazy = self.settings.lock().expect("settings lock").optimization_mask() & ruffle_core::inexact::LAZY_PIPELINES != 0;
-        ruffle_render_wgpu::LAZY_PIPELINES.store(lazy, std::sync::atomic::Ordering::Relaxed);
-        match player::start(movie, bridge, &main.window, &main.surface, descriptors, &self.proxy, skip) {
+        let settings = self.settings.lock().expect("settings lock").clone();
+        match player::start(movie, bridge, &main.window, &self.proxy, skip, &settings) {
             Ok(active) => main.set(Some(active)),
             Err(e) => tracing::error!("Couldn't start player: {e}"),
         }
@@ -255,8 +255,8 @@ impl App {
                 if self.on_launcher {
                     self.launcher(None);
                 }
-            } else if let (Ok(bytes), Some(mut player)) = (std::fs::read(&path), self.main.as_ref().and_then(|m| m.player())) {
-                player.reload_stage_overlay(bytes);
+            } else if let (Ok(bytes), Some(main)) = (std::fs::read(&path), self.main.as_mut()) {
+                main.reload_ui(&bytes);
             }
         }
     }
@@ -266,7 +266,7 @@ impl App {
     }
 
     /// `busy`: the launcher takes no clicks meanwhile.
-    fn show_update(&self, label: String, busy: bool) {
+    fn show_update(&mut self, label: String, busy: bool) {
         if self.on_launcher && self.pending.is_none() {
             self.game_call("glacier_update", vec![Value::String(label), Value::Bool(busy)]);
         }
@@ -454,9 +454,9 @@ impl App {
         }
     }
 
-    fn game_call(&self, name: &str, args: Vec<Value>) {
-        if let Some(mut player) = self.main.as_ref().and_then(|m| m.player()) {
-            player.call_internal_interface(name, args);
+    fn game_call(&mut self, name: &str, args: Vec<Value>) {
+        if let Some(main) = self.main.as_mut() {
+            main.call(name, &args);
         }
     }
 
@@ -471,34 +471,10 @@ impl App {
                 main.window.set_fullscreen(next);
             }
             Hotkey::Stats => self.toggle_stats(),
-            Hotkey::Redraws => {
-                ruffle_render_wgpu::damage::set_flashing(!ruffle_render_wgpu::damage::flashing());
-                self.game_call("glacier_refresh", Vec::new());
-            }
+            // Ruffle's flashing of redrawn areas: seaweed's stats give the share redrawn instead.
+            Hotkey::Redraws => self.game_call("glacier_refresh", Vec::new()),
             #[cfg(feature = "devtools")]
-            Hotkey::Marks => {
-                // Marks on screen, and every draw recorded: saved to snowballs.txt in the cache
-                // folder (with the smooth motion settings in force) when turned off again.
-                let on = !ruffle_core::inspect::marking();
-                ruffle_core::inspect::marks(on.then_some(".ballnormal"));
-                if on {
-                    ruffle_core::inspect::trace_start(".ballnormal");
-                } else {
-                    let settings = self.settings.lock().expect("settings lock");
-                    let header = format!(
-                        "# motion_fps={} smooth_frames={} snowball={} hop={}",
-                        settings.motion_fps, settings.smooth_frames, settings.snowball, settings.motion_hop
-                    );
-                    drop(settings);
-                    let lines = ruffle_core::inspect::trace_take();
-                    let path = crate::paths::cache().join("snowballs.txt");
-                    let text = std::iter::once(header).chain(lines).collect::<Vec<_>>().join("\n");
-                    match std::fs::write(&path, text) {
-                        Ok(()) => tracing::info!("snowball draws saved to {}", path.display()),
-                        Err(e) => tracing::warn!("couldn't save {}: {e}", path.display()),
-                    }
-                }
-            }
+            Hotkey::Marks => tracing::info!("draw marks are not on seaweed"),
             Hotkey::Settings => self.game_call("glacier_toggle_settings", Vec::new()),
             Hotkey::Menu => self.game_call("glacier_toggle_menu", Vec::new()),
             Hotkey::Launcher => self.launcher(None),
@@ -508,16 +484,11 @@ impl App {
 
 impl ApplicationHandler<UserEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if let (Some(main), Some(descriptors)) = (&self.main, &self.descriptors) {
+        if let Some(main) = &mut self.main {
             if self.suspended {
                 self.suspended = false;
-                if let Err(e) = main.surface.resume(descriptors, &main.window) {
-                    tracing::error!("No screen: {e}");
-                }
-                main.resize(main.window.inner_size());
-                if let Some(mut player) = main.player() {
-                    player.set_is_playing(true);
-                }
+                let size = main.window.inner_size();
+                main.resize(size);
             }
             return;
         }
@@ -528,15 +499,9 @@ impl ApplicationHandler<UserEvent> for App {
         #[cfg(target_os = "linux")]
         let attrs = winit::platform::wayland::WindowAttributesExtWayland::with_name(attrs, "glacier", "glacier");
         let window = Arc::new(event_loop.create_window(attrs).expect("create window"));
-        let choices = self.settings.lock().expect("settings lock").renderer.backends();
-        let mut errors = Vec::new();
-        let descriptors = choices.into_iter().find_map(|backends| player::gpu(&window, backends).map_err(|e| errors.push(format!("{backends:?}: {e}"))).ok());
-        let descriptors = Arc::new(descriptors.unwrap_or_else(|| panic!("no usable graphics\n{}", errors.join("\n"))));
-        self.note_adapter(&descriptors);
-        let main = Pane::new(window, &descriptors).expect("create window surface");
-        self.main = Some(main);
+        self.note_adapter();
+        self.main = Some(Pane::new(window));
         self.apply_settings();
-        self.descriptors = Some(descriptors);
         crate::icons::fetch_missing(&self.servers, self.proxy.clone());
         crate::update::clean_up();
         if self.settings.lock().expect("settings lock").check_updates {
@@ -548,20 +513,15 @@ impl ApplicationHandler<UserEvent> for App {
     /// Android: the app went to the background.
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.suspended = true;
-        if let Some(main) = &self.main {
-            if let Some(mut player) = main.player() {
-                player.set_is_playing(false);
-            }
-            main.surface.suspend();
-        }
     }
 
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: UserEvent) {
         match event {
-            UserEvent::Task(Task(runnable)) => {
-                let generation = *runnable.metadata();
-                if self.main.as_ref().is_some_and(|p| p.owns(generation)) {
-                    runnable.run();
+            UserEvent::Wake(generation) => {
+                if let Some(main) = self.main.as_mut().filter(|p| p.owns(generation))
+                    && let Some(session) = main.session()
+                {
+                    session.wake();
                 }
             }
             UserEvent::ConnectIndex(i) => match self.servers.get(i).cloned() {
@@ -656,7 +616,7 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::OpenLink(url) => self.open_page(Page::Link(url)),
             #[cfg(all(target_os = "android", feature = "tour"))]
             UserEvent::Tour(what) => match (what.strip_prefix("redraws "), Url::parse(&what)) {
-                (Some(on), _) => ruffle_render_wgpu::damage::set_flashing(on == "on"),
+                (Some(_), _) => {}
                 (None, Ok(url)) => {
                     self.play(Movie { ui: true, ..Movie::local(url, Vec::new()) }, None, "Glacier");
                     self.stats.more = Some("Vulkan".into());
@@ -670,8 +630,8 @@ impl ApplicationHandler<UserEvent> for App {
             #[cfg(target_os = "android")]
             UserEvent::Back => {
                 // All of the movie shows again: the menu is in its middle.
-                if let Some(mut player) = self.main.as_ref().and_then(|main| main.player()) {
-                    player.pinch_stage(0.0, (0.0, 0.0), (0.0, 0.0));
+                if let Some(main) = self.main.as_mut() {
+                    main.unzoom();
                 }
                 self.hotkey(Hotkey::Menu);
             }
@@ -711,7 +671,13 @@ impl ApplicationHandler<UserEvent> for App {
                 event_loop.exit();
             }
             WindowEvent::RedrawRequested => {
-                if pane.redraw() {
+                // In the background frames are drawn at most `background_fps` a second.
+                let draw = self.focused || self.background_frame.elapsed() >= self.background_period();
+                let Some(pane) = self.main.as_mut() else { return };
+                if !draw {
+                    self.redraw_waiting = true;
+                } else if pane.redraw() {
+                    self.background_frame = std::time::Instant::now();
                     self.stats.frame();
                 }
             }
@@ -742,19 +708,13 @@ impl ApplicationHandler<UserEvent> for App {
             return event_loop.exit();
         }
         let mut next = None;
-        let draw = self.may_draw();
-        let background_due = self.background_due();
         #[cfg(target_os = "android")]
         let started = crate::android::hint::cpu_time();
-        if let Some(pane) = &mut self.main {
+        if let Some(pane) = &mut self.main
+            && !self.suspended
+        {
+            // seaweed asks for a redraw itself when a frame changed.
             next = pane.tick();
-            if draw && pane.render_if_needed() {
-                self.stats.frame();
-            } else if !draw {
-                // A skipped draw leaves the render time behind, so the wake-up it asks for has
-                // passed already: wake for the movie's next frame or the next background draw.
-                next = next.map(|n| n.max(pane.next_frame.min(background_due)));
-            }
         }
         #[cfg(target_os = "android")]
         {
@@ -766,24 +726,25 @@ impl ApplicationHandler<UserEvent> for App {
         }
         #[cfg(feature = "devtools")]
         self.swap_own_swfs();
-        // Test builds on a phone: what is off the stage but still run each frame.
-        #[cfg(all(target_os = "android", feature = "devtools"))]
-        {
-            static NEXT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
-            let now = std::time::Instant::now();
-            let mut next = NEXT.lock().expect("orphans lock");
-            if next.is_none_or(|next| now >= next) {
-                *next = Some(now + std::time::Duration::from_secs(30));
-                if let Some(mut player) = self.main.as_ref().and_then(|main| main.player()) {
-                    tracing::info!("ORPHANS {}", ruffle_core::inspect::orphan_classes(&mut player));
-                }
-            }
+        if let Some(second) = self.main.as_mut().and_then(|m| m.session()).map(|s| s.last_second()) {
+            self.stats.second = second;
         }
         let drawn = || self.main.as_ref().map_or(((0, 0), 1.0), |main| main.drawn_size());
         if let Some(lines) = self.stats.update(drawn) {
             self.show_stats(&lines);
             #[cfg(feature = "tour")]
             tracing::info!("STATS {}", lines.replace('\n', " | "));
+        }
+        if self.redraw_waiting {
+            let due = self.background_frame + self.background_period();
+            if std::time::Instant::now() >= due || self.focused {
+                self.redraw_waiting = false;
+                if let Some(main) = &self.main {
+                    main.window.request_redraw();
+                }
+            } else {
+                next = Some(next.map_or(due, |n| n.min(due)));
+            }
         }
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }

@@ -10,7 +10,7 @@
 
 use crate::paths;
 use crate::prefetch::Body;
-use ruffle_core::tag_utils::SwfBytes;
+use crate::engine::SwfBytes;
 use serde::{Deserialize, Serialize};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{Read, Write};
@@ -217,7 +217,7 @@ impl Cached {
 
     fn into_body(self) -> Body {
         match self {
-            Cached::Mapped(map) => Body::Shared(SwfBytes::new(map)),
+            Cached::Mapped(map) => Body::Shared(SwfBytes::mapped(map)),
             Cached::Read(bytes) => Body::Owned(bytes),
         }
     }
@@ -241,14 +241,14 @@ fn read(key: u64) -> Option<(Meta, Cached)> {
 
 /// Mapped files' pages, all read once by the hash check and again by parsing, count in the
 /// process's memory although the kernel can always drop and re-read them: with
-/// `ruffle_core::inexact::RELEASE_MAPPED`, they're let go of after loading and every 20 s.
+/// `crate::engine::inexact::RELEASE_MAPPED`, they're let go of after loading and every 20 s.
 mod mapped {
     use std::sync::{Arc, Mutex, Once, Weak};
 
     static MAPS: Mutex<Vec<Weak<memmap2::Mmap>>> = Mutex::new(Vec::new());
 
     fn on() -> bool {
-        ruffle_core::inexact::on(ruffle_core::inexact::RELEASE_MAPPED)
+        crate::engine::inexact::on(crate::engine::inexact::RELEASE_MAPPED)
     }
 
     fn release(map: &memmap2::Mmap) {
@@ -348,7 +348,7 @@ mod mapped {
             let _ = std::thread::Builder::new().name("release-mapped".into()).spawn(|| {
                 loop {
                     std::thread::sleep(std::time::Duration::from_secs(20));
-                    if ruffle_core::inexact::on(ruffle_core::inexact::RELEASE_CODE) {
+                    if crate::engine::inexact::on(crate::engine::inexact::RELEASE_CODE) {
                         release_code();
                     }
                     let on = on();
@@ -456,7 +456,7 @@ pub fn client() -> &'static reqwest::Client {
     return CLIENT.get_or_init(reqwest::Client::new);
     #[cfg(target_os = "android")]
     CLIENT.get_or_init(|| {
-        let builder = ruffle_frontend_utils::backends::navigator::with_tls_roots(reqwest::Client::builder());
+        let builder = reqwest::Client::builder();
         builder.build().expect("HTTP client")
     })
 }

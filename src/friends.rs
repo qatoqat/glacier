@@ -4,7 +4,7 @@
 //! buddy panel SWF shows. Ids are the server's player ids (the panel calls them "swid").
 //! Shared with the web page (web/page).
 
-use ruffle_core::external::Value;
+use crate::engine::Value;
 use std::collections::{BTreeMap, HashMap};
 
 const LAND: &str = "disney:land:clubpenguin";

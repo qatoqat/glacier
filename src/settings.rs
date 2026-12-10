@@ -2,8 +2,7 @@
 //! in-game settings window (F12). Shared with the web page (web/page), which keeps them in the
 //! browser's storage instead.
 
-use ruffle_render_wgpu::damage;
-use ruffle_core::external::Value;
+use crate::engine::Value;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 #[cfg(not(target_family = "wasm"))]
@@ -86,7 +85,7 @@ pub struct Settings {
     /// (Town with 40 penguins: ~3.5%, ~5% and ~5.5% of the main thread for ~695, ~656 and
     /// ~645 MB).
     pub gc_mode: u8,
-    /// Keys of the optional optimizations switched off (`ruffle_core::inexact::ALL`; only in
+    /// Keys of the optional optimizations switched off (`crate::engine::inexact::ALL`; only in
     /// builds with the `inexact` feature, each of which may differ from Flash Player): the rest,
     /// new ones included, run.
     pub optimizations_off: Vec<String>,
@@ -199,14 +198,12 @@ impl Default for Settings {
 }
 
 impl Settings {
-    pub fn stage_quality(&self) -> ruffle_render::quality::StageQuality {
-        use ruffle_render::quality::StageQuality as Q;
+    pub fn stage_quality(&self) -> seaweed_embed::Quality {
+        use seaweed_embed::Quality as Q;
         match self.quality.as_str() {
             "low" => Q::Low,
             "medium" => Q::Medium,
-            // As many samples as the GPU takes, up to 16 (Ruffle's "best" is 4, as "high"):
-            // small text especially needs more than 4 to look smooth.
-            "best" => Q::High16x16,
+            "best" => Q::Best,
             _ => Q::High,
         }
     }
@@ -242,18 +239,14 @@ impl Renderer {
         Self::ALL.iter().find(|(r, _)| *r == self).map(|(_, n)| *n).unwrap_or("auto")
     }
 
-    /// Backends to try in order; `WGPU_BACKEND` still overrides.
+    /// How seaweed draws: on the CPU (software), the GPU (vulkan, opengl: `WGPU_BACKEND`
+    /// picks the API), or auto (the CPU while frames are cheap, the GPU while they are not).
     #[cfg(not(target_family = "wasm"))]
-    pub fn backends(self) -> Vec<wgpu::Backends> {
-        if let Some(backends) = wgpu::Backends::from_env() {
-            return vec![backends];
-        }
+    pub fn mode(self) -> seaweed_embed::RenderMode {
         match self {
-            // What most of the drawing was tuned on, then Windows' own.
-            Renderer::Auto if cfg!(windows) => vec![wgpu::Backends::VULKAN, wgpu::Backends::DX12, wgpu::Backends::GL],
-            Renderer::Auto => vec![wgpu::Backends::PRIMARY, wgpu::Backends::GL],
-            Renderer::Vulkan => vec![wgpu::Backends::VULKAN],
-            Renderer::OpenGl | Renderer::Software => vec![wgpu::Backends::GL],
+            Renderer::Auto => seaweed_embed::RenderMode::Auto,
+            Renderer::Vulkan | Renderer::OpenGl => seaweed_embed::RenderMode::Gpu,
+            Renderer::Software => seaweed_embed::RenderMode::Cpu,
         }
     }
 
@@ -261,12 +254,9 @@ impl Renderer {
     /// that must be set before any other thread starts.
     #[cfg(not(target_family = "wasm"))]
     pub fn apply_env(self) {
-        if self == Renderer::Software {
+        if self == Renderer::OpenGl && std::env::var_os("WGPU_BACKEND").is_none() {
             // SAFETY: called first thing in `main`, before glacier starts any thread.
-            unsafe {
-                std::env::set_var("LIBGL_ALWAYS_SOFTWARE", "1");
-                std::env::set_var("GALLIUM_DRIVER", "llvmpipe");
-            }
+            unsafe { std::env::set_var("WGPU_BACKEND", "gl") };
         }
     }
 }
@@ -290,42 +280,14 @@ impl Settings {
 
 impl Settings {
     /// The drawing quality, smooth motion and engine settings, on the movie playing now.
-    pub fn apply_to(&self, player: &mut ruffle_core::Player) {
-        player.set_quality(self.stage_quality());
-        // Supersampling smooths edges already: multisampling too only if the row is off.
-        let optimizations = self.optimization_mask();
-        let supersampled = matches!(self.supersample_scale, 15 | 20);
-        let no_msaa = supersampled && optimizations & ruffle_core::inexact::NO_MSAA_SUPERSAMPLED != 0;
-        player.renderer_mut().set_max_sample_count(if no_msaa { 1 } else { u32::MAX });
-        player.set_smooth_motion(self.motion_fps != 0);
-        player.set_smooth_motion_hop(u32::from(self.motion_hop));
-        player.set_hide_new(u32::from(self.hide_new));
-        // CP's snowballs (ballnormal<n> and their arc and shadow) show at the hand at once.
-        player.set_hide_new_except(vec![".ballnormal".to_owned()]);
-        player.set_smooth_frames(self.smooth_frames);
-        player.set_still_dancers(self.still_dancers);
-        // CP's penguins dance on their art clip's frame 26.
-        player.set_dance_frame("art_mc".to_owned(), 26);
-        player.set_young_glides(self.snowball);
-        // Sleep and work factors (see `Player::set_gc_pacing`), measured in a 40-penguin room.
-        let (gc_sleep, gc_work) = [(0.5, 0.5), (0.25, 0.25), (0.15, 0.2)][usize::from(self.gc_mode.min(2))];
-        player.set_gc_pacing(gc_sleep, gc_work);
-        // CP's walked puffles (the client names them puffleAvatarClip<n>).
-        let puffle_ease = [0.0, 0.08, 0.15, 0.04][usize::from(self.puffle_ease.min(3))];
-        let puffle_curve = match self.puffle_curve {
-            1 => ruffle_core::Ease::In,
-            2 => ruffle_core::Ease::Out,
-            _ => ruffle_core::Ease::InOut,
-        };
-        player.set_eased(vec!["puffleAvatarClip".to_owned()], puffle_ease, puffle_curve);
-        player.set_sharp_text(self.sharp_text);
-        player.set_letterbox_color(ruffle_core::Color::from_rgb(self.side_color(), 255));
-        player.set_stage_crop(self.crop());
-        player.set_inexact(optimizations);
-        let skip_hidden = optimizations & ruffle_core::inexact::SKIP_HIDDEN != 0;
-        damage::SKIP_HIDDEN.store(skip_hidden, std::sync::atomic::Ordering::Relaxed);
-        let skip_tiny = optimizations & ruffle_core::inexact::SKIP_TINY_MOVES != 0;
-        damage::SKIP_TINY_MOVES.store(skip_tiny, std::sync::atomic::Ordering::Relaxed);
+    pub fn apply_to(&self, session: &mut seaweed_embed::Session) {
+        session.set_quality(self.stage_quality());
+        session.set_letterbox(Some(crate::player::letterbox(self.side_color())));
+        session.set_crop(self.crop() as f32);
+        crate::engine::inexact::set(self.optimization_mask());
+        // Ruffle-fork features with no seaweed counterpart yet (SEAWEED.md): smooth motion and
+        // frames, eased puffles, young snowball glides, still dancers, hiding new objects, GC
+        // pacing, sharp text.
     }
 
     /// The share of the game left out at each edge.
@@ -352,7 +314,7 @@ impl Settings {
         // Lists slide under a finger; a phone's window has one size.
         map.insert("touch".to_owned(), Value::Bool(cfg!(target_os = "android")));
         map.insert("phone".to_owned(), Value::Bool(cfg!(target_os = "android")));
-        map.insert("redraws".to_owned(), Value::Bool(damage::flashing()));
+        map.insert("redraws".to_owned(), Value::Bool(false));
         map.insert("stats_level".to_owned(), Value::Number(f64::from(self.stats_level())));
         for (key, level) in self.levels() {
             map.insert(key.to_owned(), Value::Number(f64::from(level)));
@@ -370,7 +332,7 @@ impl Settings {
         map.insert("puffle_curve".to_owned(), Value::Number(f64::from(self.puffle_curve)));
         map.insert("gc_mode".to_owned(), Value::Number(f64::from(self.gc_mode)));
         // The optional optimizations, a row each on the settings screen.
-        let optimizations = ruffle_core::inexact::ALL.iter().map(|o| {
+        let optimizations = crate::engine::inexact::ALL.iter().map(|o| {
             let mut row = BTreeMap::new();
             row.insert("key".to_owned(), Value::String(o.key.to_owned()));
             row.insert("label".to_owned(), Value::String(o.label.to_owned()));
@@ -488,7 +450,8 @@ impl Settings {
                 }
             }
             // Not kept: for looking into something.
-            ("redraws", Value::Bool(on)) => damage::set_flashing(*on),
+            // Ruffle's flashing redraws; nothing on seaweed.
+            ("redraws", Value::Bool(_)) => {}
             ("stats_level", Value::Number(level)) => (self.stats, self.stats_more) = (*level >= 1.0, *level >= 2.0),
             (key, Value::Bool(on)) => match key {
                 "stats" => self.stats = *on,
@@ -510,7 +473,7 @@ impl Settings {
                 "side_bar_ends" => self.side_bar_ends = *on,
                 key if key.starts_with("opt:") => {
                     let key = &key[4..];
-                    if !ruffle_core::inexact::ALL.iter().any(|o| o.key == key) {
+                    if !crate::engine::inexact::ALL.iter().any(|o| o.key == key) {
                         return false;
                     }
                     self.optimizations_off.retain(|k| k != key);
@@ -536,9 +499,9 @@ fn path() -> PathBuf {
 impl Settings {
     /// The `ruffle_core::inexact` mask of the optimizations switched on.
     pub fn optimization_mask(&self) -> u32 {
-        ruffle_core::inexact::ALL
+        crate::engine::inexact::ALL
             .iter()
             .filter(|o| !self.optimizations_off.iter().any(|k| k == o.key))
-            .fold(0, |mask, o| mask | o.bit)
+            .fold(0, |mask, o| mask | o.mask)
     }
 }

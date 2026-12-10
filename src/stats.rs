@@ -2,7 +2,6 @@
 //! second, and more with `detail`; the app shows them in glacier's in-game UI or, without one, over the frame.
 
 use crate::detail::Detail;
-use ruffle_render_wgpu::damage;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -14,12 +13,13 @@ pub struct Stats {
     pub last: String,
     frames: u32,
     since: Instant,
-    /// The whole process's and the main thread's (Ruffle's) CPU time so far.
+    /// The whole process's and the main thread's (seaweed's) CPU time so far.
     cpu_ticks: Option<(u64, u64)>,
     /// The last frame, and the longest time between two since the last lines.
     last_frame: Instant,
     longest: Duration,
-    redraws: [u64; 5],
+    /// What the movie's session did in its last full second (redraws, renderer).
+    pub second: seaweed_embed::Second,
     /// How long the graphics card has worked for this process so far (ns).
     gpu: Option<u64>,
 }
@@ -36,7 +36,7 @@ impl Stats {
             cpu_ticks: cpu_ticks(),
             last_frame: now,
             longest: Duration::ZERO,
-            redraws: damage::stats(),
+            second: Default::default(),
             gpu: None,
         }
     }
@@ -56,7 +56,7 @@ impl Stats {
         }
         let fps = f64::from(self.frames) / elapsed.as_secs_f64();
         let ticks = cpu_ticks();
-        // Like `top`, as a share of one core: Ruffle does nearly all its work on one thread,
+        // Like `top`, as a share of one core: seaweed does nearly all its work on one thread,
         // the main one, whose share is what limits smoothness.
         let cpu = match (self.cpu_ticks, ticks) {
             (Some(before), Some(now)) => {
@@ -75,8 +75,7 @@ impl Stats {
         self.cpu_ticks = ticks;
         let parts: Vec<String> = [Some(format!("{fps:.0} fps")), cpu, memory].into_iter().flatten().collect();
         self.last = parts.join("\n");
-        let (redraws, longest) = (damage::stats(), std::mem::take(&mut self.longest));
-        let before = std::mem::replace(&mut self.redraws, redraws);
+        let longest = std::mem::take(&mut self.longest);
         // Only looked for when shown: it reads a file for each open one.
         let gpu = self.more.as_ref().and_then(|_| gpu_time());
         let gpu_before = std::mem::replace(&mut self.gpu, gpu);
@@ -84,7 +83,7 @@ impl Stats {
             let seconds = elapsed.as_secs_f64();
             let (size, scale) = drawn();
             let gpu = gpu.zip(gpu_before).map(|(now, before)| now.saturating_sub(before) as f64 / 1e7 / seconds);
-            let detail = Detail { seconds, redraws, before, gpu, longest: longest.as_secs_f64() * 1000.0, size, scale, renderer };
+            let detail = Detail { second: self.second, gpu, longest: longest.as_secs_f64() * 1000.0, size, scale, renderer };
             self.last += "\n";
             self.last += &detail.lines();
         }

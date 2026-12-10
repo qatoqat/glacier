@@ -8,8 +8,7 @@ mod keyring;
 
 use chacha20poly1305::aead::{Aead, Generate, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
-use ruffle_core::backend::storage::StorageBackend;
-use ruffle_frontend_utils::backends::storage::DiskStorageBackend;
+use seaweed_embed::{DiskStorage, Storage};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -83,18 +82,19 @@ fn seal_file(cipher: &ChaCha20Poly1305, path: &Path) -> anyhow::Result<()> {
     Ok(std::fs::rename(new, path)?)
 }
 
-/// The saves of one server, in its folder.
-pub struct Saves(DiskStorageBackend);
+/// The saves of one server, in its folder: `<folder>/<host>/<path>/<name>.sol`, as Ruffle's
+/// desktop player keeps them, so saves from glacier on Ruffle read back.
+pub struct Saves(DiskStorage);
 
 impl Saves {
     pub fn new(folder: PathBuf) -> Self {
         unlock();
-        Self(DiskStorageBackend::new(folder))
+        Self(DiskStorage::new(folder))
     }
 }
 
-impl StorageBackend for Saves {
-    fn get(&self, name: &str) -> Option<Vec<u8>> {
+impl Storage for Saves {
+    fn get(&mut self, name: &str) -> Option<Vec<u8>> {
         let data = self.0.get(name)?;
         match KEYRING.get()? {
             Keyring::Key(cipher) if data.starts_with(MARK) => unseal(cipher, &data),
@@ -110,8 +110,8 @@ impl StorageBackend for Saves {
         }
     }
 
-    fn remove_key(&mut self, name: &str) {
-        self.0.remove_key(name);
+    fn remove(&mut self, name: &str) {
+        self.0.remove(name);
     }
 }
 

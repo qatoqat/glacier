@@ -3,11 +3,7 @@
 
 use crate::app::UserEvent;
 use crate::servers::Server;
-use encoding_rs::Encoding;
-use ruffle_core::backend::navigator::{OwnedFuture, SuccessResponse};
-use ruffle_core::tag_utils::SwfBytes;
-use ruffle_core::loader::Error;
-use std::borrow::Cow;
+use crate::engine::SwfBytes;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use url::Url;
@@ -184,12 +180,6 @@ pub fn cached_fonts() -> Vec<Vec<u8>> {
     entries.flatten().filter_map(|entry| std::fs::read(entry.path()).ok()).collect()
 }
 
-/// A response whose body is already in memory.
-pub struct Preloaded {
-    pub url: String,
-    pub body: Option<Body>,
-}
-
 /// A response body: bytes of its own, or shared ones such as a memory-mapped cached SWF,
 /// which a movie then uses in place (`shared_body`).
 pub enum Body {
@@ -198,62 +188,10 @@ pub enum Body {
 }
 
 impl Body {
-    fn len(&self) -> usize {
-        match self {
-            Body::Owned(bytes) => bytes.len(),
-            Body::Shared(bytes) => bytes.len(),
-        }
-    }
-
     pub fn into_vec(self) -> Vec<u8> {
         match self {
             Body::Owned(bytes) => bytes,
             Body::Shared(bytes) => bytes.to_vec(),
         }
-    }
-}
-
-impl SuccessResponse for Preloaded {
-    fn url(&self) -> Cow<'_, str> {
-        Cow::Borrowed(&self.url)
-    }
-
-    fn set_url(&mut self, url: String) {
-        self.url = url;
-    }
-
-    fn body(self: Box<Self>) -> OwnedFuture<Vec<u8>, Error> {
-        Box::pin(async move { Ok(self.body.map(Body::into_vec).unwrap_or_default()) })
-    }
-
-    fn shared_body(self: Box<Self>) -> OwnedFuture<SwfBytes, Error> {
-        Box::pin(async move {
-            Ok(match self.body {
-                Some(Body::Shared(bytes)) => bytes,
-                Some(Body::Owned(bytes)) => bytes.into(),
-                None => SwfBytes::default(),
-            })
-        })
-    }
-
-    fn text_encoding(&self) -> Option<&'static Encoding> {
-        None
-    }
-
-    fn status(&self) -> u16 {
-        200
-    }
-
-    fn redirected(&self) -> bool {
-        false
-    }
-
-    fn next_chunk(&mut self) -> OwnedFuture<Option<Vec<u8>>, Error> {
-        let chunk = self.body.take().map(Body::into_vec);
-        Box::pin(async move { Ok(chunk) })
-    }
-
-    fn expected_length(&self) -> Result<Option<u64>, Error> {
-        Ok(self.body.as_ref().map(|b| b.len() as u64))
     }
 }

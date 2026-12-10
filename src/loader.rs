@@ -3,7 +3,6 @@
 //! its document class unlinked, so the launcher can load it as a plain asset library without
 //! starting the game, and show that loader from the first frame of the next connect.
 
-use ruffle_core::swf;
 use std::path::PathBuf;
 use url::Url;
 
