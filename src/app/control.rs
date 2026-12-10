@@ -189,6 +189,22 @@ impl App {
                 let malloc = String::new();
                 format!("ok{malloc}")
             }
+            // The engine's heap numbers (objects of both VMs, display objects) as JSON.
+            #[cfg(feature = "devtools")]
+            ("heap", _) => match main.session() {
+                Some(s) => format!("ok {}", s.player.heap_stats()),
+                None => "error: no movie".into(),
+            },
+            // memprof PATH: the sampled live heap by call stack (glacier-testkit/memprof-report.py);
+            // heapwalk PATH: where the main arena's free bytes are.
+            #[cfg(all(feature = "memprof", not(feature = "mimalloc")))]
+            ("memprof", _) | ("heapwalk", _) if !rest.trim().is_empty() => {
+                let done = if command == "memprof" { crate::memprof::dump(rest.trim()) } else { crate::memprof::heapwalk(rest.trim()) };
+                match done {
+                    Ok(summary) => format!("ok {summary}"),
+                    Err(e) => format!("error: {e}"),
+                }
+            }
             // glibc's per-arena report (XML: sizes of free chunks by bin, mmapped chunks) to a file.
             #[cfg(all(feature = "devtools", target_os = "linux", not(feature = "mimalloc")))]
             ("malloc-info", _) if !rest.trim().is_empty() => {

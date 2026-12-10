@@ -12,9 +12,7 @@
 //! `/proc/self/maps`, for `glacier-testkit/memprof-report.py` to symbolize with `addr2line`.
 
 use std::alloc::{GlobalAlloc, Layout};
-#[cfg(target_os = "linux")]
-use crate::small_alloc::SmallAlloc as Inner;
-#[cfg(not(target_os = "linux"))]
+// glibc's allocator (small_alloc.rs needed Ruffle's allocation hints).
 use std::alloc::System as Inner;
 use std::cell::Cell;
 use std::ffi::c_void;
@@ -306,7 +304,7 @@ pub fn dump(path: &str) -> std::io::Result<String> {
     // Copy out under the lock (the copy allocates: keep this thread out of the profiler).
     let mut by_stack: HashMap<u32, (u64, u64)> = HashMap::new();
     // Live samples in size-class pages at most 2/8 full (what keeps sparse pages resident).
-    let mut sparse: HashMap<u32, (u64, u64)> = HashMap::new();
+    let sparse: HashMap<u32, (u64, u64)> = HashMap::new();
     let mut churn: HashMap<u32, (u64, u64)> = HashMap::new();
     let mut stacks: Vec<(u32, Vec<usize>)> = Vec::new();
     let (total, dropped) = {
@@ -318,14 +316,6 @@ pub fn dump(path: &str) -> std::io::Result<String> {
             e.0 += s.weight;
             e.1 += 1;
             total += s.weight;
-            #[cfg(target_os = "linux")]
-            if let Some((used, cap)) = crate::small_alloc::page_fill(s.ptr)
-                && used as u32 * 4 <= cap as u32
-            {
-                let e = sparse.entry(s.stack).or_default();
-                e.0 += s.weight;
-                e.1 += 1;
-            }
         }
         for (i, s) in t.stacks.iter().enumerate().filter(|(_, s)| s.churn > 0) {
             churn.insert(i as u32, (s.churn, 1));

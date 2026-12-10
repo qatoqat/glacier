@@ -114,7 +114,8 @@ Found by running the vanilla client offline with seaweed-embed's `headless` exam
 | engine.rs (new) | `Value` (seaweed's `ExtValue`), `SwfBytes`, glacier's own `inexact` rows |
 | prefetch.rs, media_cache.rs, loader.rs | engine types; `swf` crate directly |
 | app.rs, app/settings.rs, app/control.rs, app/buddies.rs, settings.rs, stats.rs, detail.rs, friends.rs | `Value`, the session instead of the player, renderer modes, stats from the session, control commands on seaweed input |
-| small_alloc.rs, android.rs, memprof.rs | not built on desktop (small_alloc needs Ruffle's hints; Android not ported; memprof not tried) |
+| small_alloc.rs, android.rs | not built on desktop (small_alloc needs Ruffle's hints; Android not ported) |
+| memprof.rs | feature `memprof`: samples around glibc's allocator (small_alloc's page split dropped) |
 
 ## Testing offline
 
@@ -135,9 +136,13 @@ written encrypted under the same host and path as glacier on Ruffle and read bac
 start shows the remembered penguin). Room SWFs also render standalone (`seaweed render`),
 matching Glacier-on-Ruffle captures in content.
 
-Measured there: login screen ~25 fps, ~4% CPU, ~240 MiB; Town ~20-27 fps, ~10% CPU,
-~480-520 MiB resident (Glacier on Ruffle measured ~240 MB in Town: seaweed's memory use is
-the first thing to work on).
+Measured there: login screen ~25 fps, ~4% CPU; Town ~20-27 fps, ~10% CPU. Town resident
+(RSS, release `--features devtools`, 25 s in the room): before seaweed's memory work 340 MB
+on the CPU, 342 MB on the GPU (Vulkan), 410 MB in auto mode (which moves to the GPU in Town);
+after it 247, 243 and ~252 MB (Glacier on Ruffle measured ~240 MB in Town). The control
+socket's `mem` (glibc's counters), `heap` (seaweed's object tables) and, with the `memprof`
+feature, `memprof PATH` (the sampled live heap by call stack, for
+glacier-testkit/memprof-report.py) and `heapwalk PATH` show where it goes.
 
 Not seen offline: other players, chat, the buddy panel, games, a real server's world packets.
 
