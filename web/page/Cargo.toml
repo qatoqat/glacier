@@ -1,5 +1,5 @@
-# glacier in a browser page: ruffle_web's player with glacier's in-game UI and settings (see src/lib.rs).
-# Built by ../src/main.rs.
+# glacier in a browser page: seaweed's web player (seaweed-web's `host`) with glacier's launcher,
+# in-game UI and settings (see src/lib.rs). Built by ../src/main.rs.
 [package]
 name = "glacier-page"
 version = "0.1.0"
@@ -11,20 +11,19 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-ruffle_core = { path = "../../../ruffle/core" }
-ruffle_render = { path = "../../../ruffle/render" }
-ruffle_render_wgpu = { path = "../../../ruffle/render/wgpu" }
-ruffle_web = { path = "../../../ruffle/web", features = ["glacier"] }
+# seaweed's web player under the name the shared desktop files (../../src/settings.rs,
+# detail.rs) use for seaweed-embed: it has the same `Session`, `Second`, `Quality` and `ExtValue`.
+seaweed-embed = { package = "seaweed-web", path = "../../../seaweed/crates/seaweed-web", default-features = false, features = ["general", "gpu"] }
+swf = "0.4"
 anyhow = "1"
 base64 = "0.23"
-futures = "0.3"
 js-sys = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry"] }
 url = "2"
-wasm-bindgen = "=0.2.127"
+# The same version as seaweed-web's (and the build tool's wasm-bindgen-cli-support).
+wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Cache", "CacheStorage", "CanvasRenderingContext2d", "Crypto", "CryptoKey", "Document", "Element", "Event", "History", "HtmlCanvasElement", "HtmlElement", "HtmlImageElement", "IdbDatabase", "IdbFactory", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "KeyboardEvent", "Location", "Response", "Storage", "SubtleCrypto", "WebGl2RenderingContext", "WebGlQuery", "Window"] }
-wgpu = "30.0.2"
+web-sys = { version = "0.3", features = ["Cache", "CacheStorage", "CanvasRenderingContext2d", "Crypto", "CryptoKey", "Document", "Element", "Event", "History", "HtmlCanvasElement", "HtmlElement", "HtmlImageElement", "IdbDatabase", "IdbFactory", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest", "IdbTransaction", "IdbTransactionMode", "KeyboardEvent", "Location", "MediaQueryList", "Response", "Storage", "SubtleCrypto", "Window", "console"] }

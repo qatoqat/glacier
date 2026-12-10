@@ -4,7 +4,7 @@ use crate::is_local;
 use crate::server::{self, Server};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use ruffle_web::glacier::download;
+use seaweed_embed::host::download;
 use url::Url;
 
 /// Their place in the browser's storage.
@@ -19,6 +19,23 @@ pub fn local_wand() -> Server {
         [(6112, 8080), (9875, 8081)].map(|(port, bridge)| (format!("{host}:{port}"), format!("ws://127.0.0.1:{bridge}")))
     });
     Server { sockets: sockets.collect(), ..server::local_wand() }
+}
+
+/// The offline stand-in of tools/seaweed-offline (fake_cp.py: media on 39080, the game server's
+/// WebSocket bridges on 39011 and 39012; `offline_base` in the page's address moves them as
+/// FAKE_CP_BASE does), for tests on this computer (`?server=offline`).
+pub fn offline() -> Server {
+    let base: u16 = crate::option("offline_base").and_then(|b| b.parse().ok()).unwrap_or(39000);
+    let media = format!("http://127.0.0.1:{}/play/", base + 80);
+    let sockets = [(1, 11), (2, 12)].map(|(port, bridge)| (format!("127.0.0.1:{}", base + port), format!("ws://127.0.0.1:{}", base + bridge)));
+    Server {
+        name: "Offline test".into(),
+        media: media.clone(),
+        page: Some(media.clone()),
+        fonts: vec![format!("{media}v2/client/fonts/en/FontLibrary.swf")],
+        sockets: sockets.into(),
+        ..Server::default()
+    }
 }
 
 pub fn load() -> Vec<Server> {

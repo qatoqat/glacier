@@ -4,7 +4,7 @@
 use crate::server::{Server, icon_href, icon_site};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use ruffle_web::glacier::download;
+use seaweed_embed::host::download;
 use url::Url;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;

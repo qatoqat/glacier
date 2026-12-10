@@ -6,7 +6,8 @@ use crate::app::UserEvent;
 use jni::objects::{JByteArray, JClass, JObject, JString, JValue};
 use jni::sys::jint;
 use jni::{JNIEnv, JavaVM};
-use ruffle_core::focus_tracker;
+use seaweed_embed::Session;
+use seaweed_embed::core::display::Content;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
 use winit::event_loop::EventLoopProxy;
@@ -31,7 +32,6 @@ fn android_main(app: AndroidApp) {
     if rustls::crypto::ring::default_provider().install_default().is_err() {
         tracing::warn!("TLS was set up already");
     }
-    ruffle_frontend_utils::backends::navigator::set_tls_roots(certificates());
     if let Err(error) = crate::start() {
         eprintln!("glacier stopped: {error:?}");
     }
@@ -39,8 +39,8 @@ fn android_main(app: AndroidApp) {
     std::process::exit(0);
 }
 
-/// The certificate authorities the phone trusts.
-fn certificates() -> Vec<reqwest::Certificate> {
+/// The certificate authorities the phone trusts (for glacier's HTTP client, media_cache.rs).
+pub fn certificates() -> Vec<reqwest::Certificate> {
     let folders = ["/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"];
     let read = |folder: &str| -> Vec<_> {
         let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
@@ -106,6 +106,43 @@ fn convert(method: &str, data: &[u8]) -> anyhow::Result<Vec<u8>> {
     })?)
 }
 
+/// The text field that has the focus: its top and bottom in window pixels, and whether it takes a
+/// password (`text_focus`).
+static TEXT_FIELD_TOP: AtomicI32 = AtomicI32::new(0);
+static TEXT_FIELD_BOTTOM: AtomicI32 = AtomicI32::new(0);
+static PASSWORD_FOCUSED: AtomicBool = AtomicBool::new(false);
+/// A text field had the focus at the last look.
+static FOCUSED: AtomicBool = AtomicBool::new(false);
+
+/// Looks at which text field of the movie has the focus (after its input and frames): one that
+/// gets it asks for the keyboard (as Flash Player's `softKeyboard` does), as Ruffle's focus
+/// tracker told the Ruffle build.
+pub fn text_focus(session: &Session) {
+    let st = session.player.stage_ref();
+    // AS3 movies keep theirs in the stage's properties (stage.focus).
+    let focus = match &st.as3 {
+        Some(a) => a.stage_props.focus,
+        None => st.input.focus.focus,
+    };
+    let field = focus.and_then(|f| match st.list.live(f).map(|o| &o.content) {
+        Some(Content::EditText(text)) => Some((f, text.is_password())),
+        _ => None,
+    });
+    let Some((id, password)) = field else {
+        if FOCUSED.swap(false, Relaxed) {
+            want_keyboard(false);
+        }
+        return;
+    };
+    let bounds = st.bounds_with(id, &st.world_matrix(id)).transformed(&session.stage_to_window());
+    TEXT_FIELD_TOP.store(bounds.y_min as i32, Relaxed);
+    TEXT_FIELD_BOTTOM.store(bounds.y_max as i32, Relaxed);
+    PASSWORD_FOCUSED.store(password, Relaxed);
+    if !FOCUSED.swap(true, Relaxed) {
+        want_keyboard(true);
+    }
+}
+
 /// The game has a text field selected, and selected it in this tap.
 static WANTED: AtomicBool = AtomicBool::new(false);
 static ASKED: AtomicBool = AtomicBool::new(false);
@@ -139,7 +176,7 @@ pub fn want_keyboard(wanted: bool) {
 /// than the window the movie is drawn.
 pub fn tapped(y: f64, scale: f64) {
     let in_window = |at: &AtomicI32| (f64::from(at.load(Relaxed)) / scale) as i32;
-    let (top, bottom) = (in_window(&focus_tracker::TEXT_FIELD_TOP), in_window(&focus_tracker::TEXT_FIELD_BOTTOM));
+    let (top, bottom) = (in_window(&TEXT_FIELD_TOP), in_window(&TEXT_FIELD_BOTTOM));
     let on_field = (top - NEAR..bottom + NEAR).contains(&(y as i32));
     let open = ASKED.swap(false, Relaxed) || on_field;
     keyboard((WANTED.load(Relaxed) && open).then_some(bottom));
@@ -153,7 +190,7 @@ fn keyboard(at: Option<i32>) {
     if !OPEN.swap(at.is_some(), Relaxed) && at.is_none() && !always {
         return;
     }
-    let password = WANTED.load(Relaxed) && focus_tracker::PASSWORD_FOCUSED.load(Relaxed);
+    let password = WANTED.load(Relaxed) && PASSWORD_FOCUSED.load(Relaxed);
     call("keyboard", "(ZZI)V", |_| Ok(vec![at.is_some().into(), password.into(), at.unwrap_or(0).into()]));
 }
 

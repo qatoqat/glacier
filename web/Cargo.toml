@@ -17,8 +17,8 @@ anyhow = "1"
 base64 = "0.23"
 serde_json = "1"
 tiny_http = { version = "0.12", default-features = false }
-# The same version as ruffle's wasm-bindgen (../../ruffle/Cargo.toml).
-wasm-bindgen-cli-support = "=0.2.127"
+# The same version as the page's wasm-bindgen (seaweed-web's).
+wasm-bindgen-cli-support = "=0.2.130"
 
 # The page's profile. No fat LTO: it inlines the engine into a fifth more code.
 [profile.dist]

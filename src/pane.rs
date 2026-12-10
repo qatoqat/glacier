@@ -232,6 +232,9 @@ impl Pane {
         }
         let session = self.session()?;
         let next = session.advance();
+        // The keyboard follows the text field with the focus.
+        #[cfg(target_os = "android")]
+        crate::android::text_focus(session);
         for line in session.player.take_traces() {
             tracing::debug!(target: "glacier::movie", "{line}");
         }
@@ -412,6 +415,10 @@ impl Pane {
             TouchPhase::Ended | TouchPhase::Cancelled => {
                 self.finger = None;
                 self.release(x, y, MouseButton::Left);
+                #[cfg(target_os = "android")]
+                if let Some(s) = self.session() {
+                    crate::android::text_focus(s);
+                }
                 #[cfg(target_os = "android")]
                 crate::android::tapped(y, 1.0);
             }

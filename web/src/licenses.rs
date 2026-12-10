@@ -1,4 +1,5 @@
-//! The notices of what the page, or a release of the program, is made of: its crates, Rust's library and Ruffle's font.
+//! The notices of what the page, or a release of the program, is made of: its crates, Rust's library and, in the
+//! page, seaweed's fallback fonts.
 
 use anyhow::{Context, ensure};
 use serde_json::Value;
@@ -6,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
-const FONT: &str = "Noto Sans (a subset of it)";
-const FONT_COPYRIGHT: &str = "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)";
+/// The page's fonts for text the games don't bring fonts for (a browser lets a page read none of its own).
+const WEB_FONT: &str = "Liberation Sans, Serif and Mono";
 
 fn run(program: &str, args: &[&str], here: &Path) -> anyhow::Result<String> {
     let output = Command::new(program).args(args).current_dir(here).output()?;
@@ -29,8 +30,8 @@ fn notices(folder: &Path) -> anyhow::Result<Vec<String>> {
     Ok(found)
 }
 
-/// `here` is the folder of the workspace of `package`, `ruffle` that of Ruffle's checkout.
-pub fn text(here: &Path, ruffle: &Path, package: &str, target: &str, extra: &str) -> anyhow::Result<String> {
+/// `here` is the folder of the workspace of `package`, `seaweed` that of seaweed's checkout.
+pub fn text(here: &Path, seaweed: &Path, package: &str, target: &str, extra: &str) -> anyhow::Result<String> {
     let tree = ["tree", "--locked", "-p", package, "--target", target, "-e", "normal", "--prefix", "none", "-f", "{p}"];
     let tree = run("cargo", &tree, here)?;
     // "name v1.2.3 (folder)"
@@ -54,11 +55,11 @@ pub fn text(here: &Path, ruffle: &Path, package: &str, target: &str, extra: &str
         let license = if name.starts_with("nihav") { "MIT" } else { field("license") };
         list += &format!("{title}: {license}\n");
         let folder = Path::new(field("manifest_path")).parent().context("folder")?;
-        // Ruffle's own crates have theirs at its root, others from a repository often at its.
-        let ruffle = (package["source"].is_null() && notices(folder)?.is_empty()).then_some(ruffle);
-        for folder in ruffle.unwrap_or(folder).ancestors() {
+        // seaweed's own crates have theirs at its root, others from a repository often at its.
+        let seaweed = (package["source"].is_null() && notices(folder)?.is_empty()).then_some(seaweed);
+        for folder in seaweed.unwrap_or(folder).ancestors() {
             let found = notices(folder)?;
-            let last = !found.is_empty() || ruffle.is_some() || folder.join(".cargo-ok").exists();
+            let last = !found.is_empty() || seaweed.is_some() || folder.join(".cargo-ok").exists();
             for text in found {
                 texts.entry(text).or_default().insert(title.clone());
             }
@@ -71,12 +72,17 @@ pub fn text(here: &Path, ruffle: &Path, package: &str, target: &str, extra: &str
     for name in ["MIT.txt", "Apache-2.0.txt"] {
         texts.entry(general(name)?.trim().to_owned()).or_default().insert(rust.clone());
     }
-    texts.entry(format!("{FONT_COPYRIGHT}\n\n{}", general("OFL-1.1.txt")?.trim())).or_default().insert(FONT.to_owned());
+    let web = target.starts_with("wasm32");
+    if web {
+        let font = std::fs::read_to_string(seaweed.join("crates/seaweed-web/fonts/OFL.txt")).context("seaweed's font license")?;
+        texts.entry(font.replace("\r\n", "\n").trim().to_owned()).or_default().insert(WEB_FONT.to_owned());
+    }
+    let fonts = if web { format!("{WEB_FONT}: OFL-1.1\n") } else { String::new() };
 
     let mut out = format!(
         "Glacier is unofficial: not affiliated with any organizations. It contains no game files.\n\n\
-         It is made with Ruffle (https://ruffle.rs), under the MIT or Apache 2.0 license, and with:\n\n{list}\
-         Rust's standard library: MIT OR Apache-2.0\n{FONT}: OFL-1.1\n{extra}"
+         It is made with seaweed (a SWF player in Rust), under the MIT or Apache 2.0 license, and with:\n\n{list}\
+         Rust's standard library: MIT OR Apache-2.0\n{fonts}{extra}"
     );
     for (text, of) in texts {
         let of: Vec<String> = of.into_iter().collect();

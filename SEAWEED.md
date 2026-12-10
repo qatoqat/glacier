@@ -53,7 +53,7 @@ Status words: **done** (seaweed has it and this branch uses it), **partial**, **
 | `navigate_to_url` (leaving the page reloads the client; links open in the browser) | navigator.rs | `Embedder::navigate` | done |
 | `FutureSpawner`, `OwnedFuture`, `SuccessResponse`, `SwfBytes` (memory-mapped bodies) | player.rs, prefetch.rs, media_cache.rs | tokio tasks; bodies are `Vec<u8>` (`engine::SwfBytes` keeps the map until the engine copies it) | partial (seaweed holds a copy of each SWF) |
 | `connect_socket`, `SocketAction`, `ConnectionState` | navigator.rs, websocket.rs | `SocketHost` through `seaweed_embed::net::HostSockets`: tokio TCP or the server's WebSocket proxy per `host:port` | done |
-| `set_tls_roots`, `with_tls_roots` | android.rs, media_cache.rs | Glacier's reqwest (Android not ported) | missing on Android |
+| `set_tls_roots`, `with_tls_roots` | android.rs, media_cache.rs | Glacier's reqwest with the phone's certificate authorities (`android::certificates`, `tls_certs_only`) | done (built; not yet run on the phone) |
 
 ## Fonts, text, clipboard, cursor
 
@@ -94,8 +94,8 @@ Found by running the vanilla client offline with seaweed-embed's `headless` exam
 | Glacier | Status |
 |---|---|
 | Desktop (Linux) | done: built (debug and release) and run offline (below). Windows: not built on this branch |
-| Web (`web/`, Ruffle's web player) | missing: seaweed-web has the player in a page but no Embedder (ExternalInterface to the page's JS), Storage (the browser's), sockets through WebSocket proxies or modules yet; the page's Rust (`web/page`) shares `settings.rs`/`detail.rs` and needs porting with it |
-| Android (`android/`, branch `android`) | missing: seaweed's Android shell is in progress; `android.rs` and the `android/` crate still name Ruffle |
+| Web (`web/`) | done: seaweed's web player (seaweed-web's `host`) with the launcher, in-game UI, settings, F3 stats, saves and WebSocket sockets; built and run offline in a headless browser (below) |
+| Android (`android/`) | built: the desktop program on seaweed-embed in a NativeActivity, app id `com.qatoqat.glacier.seaweed` (beside Glacier on Ruffle); installed for the phone's user 10, not yet run there (below) |
 
 ## The 25 files that used Ruffle
 
@@ -114,7 +114,9 @@ Found by running the vanilla client offline with seaweed-embed's `headless` exam
 | engine.rs (new) | `Value` (seaweed's `ExtValue`), `SwfBytes`, glacier's own `inexact` rows |
 | prefetch.rs, media_cache.rs, loader.rs | engine types; `swf` crate directly |
 | app.rs, app/settings.rs, app/control.rs, app/buddies.rs, settings.rs, stats.rs, detail.rs, friends.rs | `Value`, the session instead of the player, renderer modes, stats from the session, control commands on seaweed input |
-| small_alloc.rs, android.rs | not built on desktop (small_alloc needs Ruffle's hints; Android not ported) |
+| small_alloc.rs | not built (small_alloc needs Ruffle's hints) |
+| android.rs, android/ | the Android app on seaweed (below) |
+| web/ | the web page on seaweed (below) |
 | memprof.rs | feature `memprof`: samples around glibc's allocator (small_alloc's page split dropped) |
 
 ## Testing offline
@@ -170,6 +172,63 @@ Frame cost and memory (2026-12-11, seaweed's frame work; numbers in seaweed's DE
 The catalogue keeps ~100 MB per visit after it closes: the client's own (a global signal's
 listener holds the closed catalogue's mediator; `whyalive` shows the chain); Glacier on Ruffle
 grows the same ~110 MB per visit.
+
+## Web (`web/`)
+
+`web/page` is the page's Rust, as on Ruffle, now on seaweed-web's `host` module (seaweed's web
+player with an application's page around it; seaweed-web goes by the name `seaweed_embed` there,
+so the shared `settings.rs`, `detail.rs`, `friends.rs`, `logs.rs` and `server.rs` compile as
+they are). `cd web && cargo run` builds it into `web/dist` (with seaweed's fallback fonts in
+`dist/fonts`) and serves it on 127.0.0.1:8890.
+
+| Ruffle web (`ruffle_web::glacier`) | seaweed-web | Status |
+|---|---|---|
+| `Page` (frame, call, callback_available, key, skips, socket, navigate) | `host::Page` (frame gets the `Session`; `route` rewrites media hosts and skips modules) | done |
+| `play(Movie)`, `set_up`, `download`, `show`, `open_tab`, fullscreen | the same in `host` | done |
+| ExternalInterface: `called_only_by` the launcher or UI | `cx.caller` (a module, or the launcher while it is the root); actions only during the user's input (`host::in_input`) | done |
+| `load_stage_overlay(ui.swf)` | `load_module("ui")` once the movie ran a frame | done |
+| socket proxies (`socketProxy`) | `WebSockets`: one WebSocket per connection, binary messages | done (fake_cp's bridges) |
+| saves: encrypted with a key kept in IndexedDB, in localStorage | the same file (`Saves` is a seaweed `Storage`); AS2 shared objects are written every 5 s and when the page is hidden or left (Flash writes them when a movie goes) | done: "Remember me" read back after a reload |
+| font libraries (`fontSources`) | `add_device_font_library`, then seaweed's Liberation fonts | done |
+| WebGPU/WebGL renderer, supersampling, GPU timer | seaweed's renderer: auto (CPU, the GPU when frames get expensive), cpu, gpu (WebGPU, else WebGL2); no supersampling or GPU timing | partial |
+| volume, music/ambience/effects levels | master volume only | partial |
+| F4 flashing redraws, smooth motion, `fps=24` | none | missing |
+| captcha | as before: says the web version can't | same |
+
+Offline test (tools/seaweed-offline): `fake_cp.py` now also answers on WebSocket bridges (39011,
+39012 for the game server's 39001, 39002) and sends CORS headers on everything;
+`FAKE_CP_BASE=49000` moves all its ports (49080, ...). The page's `?server=offline` (this
+computer only; `offline_base=49000` for a moved fake_cp) plays it. Driven headless over the
+DevTools protocol (Vivaldi with `--disable-vivaldi`, a profile of its own, every host but
+127.0.0.1 unreachable): the launcher, the client's login screen, login over the WebSocket bridge,
+the server list, Town, F2 menu, F3 stats, F12 settings, "Remember me" read back after a reload,
+Switch server back to the launcher, and a server that can't be reached reported in the launcher.
+
+Measured (2026-12-11, release `dist` profile, headless on this machine): the page's wasm is
+9.17 MB (3.47 MB gzip, 2.43 MB brotli; the Ruffle build's was 12.7 MB, 4.58 MB gzip); served
+locally it is fetched in ~70 ms and the launcher's canvas is up 0.2 s after navigation; the
+client's first file to its login screen 8 s; Town idle 6-9% of the page's main thread, 7-14
+frames drawn a second, 295 MiB of wasm memory.
+
+## Android (`android/`)
+
+The desktop program on seaweed-embed (winit's NativeActivity, softbuffer or wgpu on Vulkan, cpal's
+AAudio), as the Ruffle build was the desktop program on Ruffle. `android/build.sh` makes
+`target-android/apk/glacier-seaweed.apk`, app id `com.qatoqat.glacier.seaweed` (label "Glacier
+(seaweed)", its own provider authority), so it installs beside Glacier on Ruffle; its classes
+keep their package (`com.qatoqat.glacier`), so the JNI names are the same.
+
+What changed: `android.rs` takes the focused text field from seaweed (`text_focus`: its bounds
+in window pixels and `EditText::is_password`, after each tap and frame) in place of Ruffle's focus
+tracker, and gives media_cache's HTTP client the phone's certificate authorities in place of
+`set_tls_roots`. 14.8 MB APK (the Ruffle release: 19.9 MB).
+
+Not yet seen running: installed for the phone's user 10 (`adb install --user 10`), but the
+phone's current user was the owner, and Android doesn't start an activity of a user that isn't
+the current one ("Can't resume non-current user"). To test: with user 10 in front,
+`adb reverse tcp:49080 tcp:49080` (and 49001, 49002), fake_cp with `FAKE_CP_BASE=49000`,
+`am start --user 10 -n com.qatoqat.glacier.seaweed/com.qatoqat.glacier.Main`, then add
+`127.0.0.1:49080` in the launcher.
 
 ## Live test (when the CPPS testing allows)
 

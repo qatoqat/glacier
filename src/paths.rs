@@ -17,6 +17,7 @@ pub fn cache() -> PathBuf {
 }
 
 /// Whether `GLACIER_HOME` moved glacier's folders.
+#[cfg_attr(target_os = "android", expect(dead_code, reason = "a phone app has its own folder"))]
 pub fn isolated() -> bool {
     std::env::var_os("GLACIER_HOME").is_some()
 }

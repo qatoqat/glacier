@@ -1,21 +1,21 @@
-//! glacier in a browser page: ruffle_web's player (`ruffle_web::glacier`) with the desktop's
-//! launcher (launcher/launcher.swf), then a server's game under the in-game UI (launcher/ui.swf);
-//! their calls are answered here. The settings, logs, friends and supersampling are the desktop's
-//! own files. In the page's address, `server=cpzero` (or `local`) skips the launcher.
+//! glacier in a browser page: seaweed's web player (`seaweed_embed::host`, seaweed-web under the
+//! desktop's name for seaweed-embed) with the desktop's launcher (launcher/launcher.swf), then a
+//! server's game under the in-game UI (launcher/ui.swf); their calls are answered here. The
+//! settings, logs and friends are the desktop's own files. In the page's address,
+//! `server=cpzero` (or `local`, or on this computer `offline`) skips the launcher.
 //!
 //! The UI shares the stage with the server's movie, whose scripts could make the same calls, so
-//! the `glacier_` ones are answered only when the UI's own code makes them, and the ones that change
-//! something only while the user's input is being handled, as a movie could click the UI's
-//! buttons by script (`Glacier::call`). The server list only changes while the launcher plays,
-//! and no server's code ever runs in the launcher's player.
+//! the `glacier_` ones are answered only when the UI's own code makes them (a module's code, or
+//! the launcher's while it is the root movie), and the ones that change something only while
+//! the user's input is being handled, as a movie could click the UI's buttons by script
+//! (`Glacier::call`). The server list only changes while the launcher plays, and no server's
+//! code ever runs in the launcher's player.
 
 #[allow(dead_code)] // The desktop's own parts.
 #[path = "../../../src/friends.rs"]
 mod friends;
 #[path = "../../../src/detail.rs"]
 mod detail;
-#[path = "../../../src/lanczos.rs"]
-mod lanczos;
 #[path = "../../../src/logs.rs"]
 mod logs;
 #[allow(dead_code)] // The desktop's window sizes.
@@ -23,30 +23,24 @@ mod logs;
 mod settings;
 #[path = "../../../src/server.rs"]
 mod server;
-mod servers;
-mod gpu;
+mod engine;
 mod kept;
+mod player;
 mod saves;
-mod target;
+mod servers;
 
 use detail::Detail;
+use engine::Value;
 use friends::{Call, Friends};
-use futures::FutureExt;
-use futures::future::LocalBoxFuture;
-use lanczos::Supersample;
-use ruffle_core::backend::storage::StorageBackend;
-use ruffle_core::context::UpdateContext;
-use ruffle_core::external::{ExternalInterface, Value};
-use ruffle_core::{Player, inexact, swf};
-use ruffle_web::glacier::{LogLayer, Movie, Page, Renderer, download, in_input, is_fullscreen, open_tab, set_fullscreen, show};
+use seaweed_embed::host::{self, Movie, download, in_input, is_fullscreen, open_tab, set_fullscreen, show};
+use seaweed_embed::{ExternalCx, ModuleOptions, RenderMode, Session, Storage};
 use server::Server;
-use settings::{Settings, VSYNC};
+use settings::{Renderer, Settings, VSYNC};
 use std::cell::{Cell, RefCell};
-use std::error::Error;
 use std::rc::Rc;
 use url::Url;
 use wasm_bindgen::prelude::*;
-use web_sys::{Event, HtmlCanvasElement, HtmlElement, KeyboardEvent, Storage};
+use web_sys::{Event, HtmlElement, KeyboardEvent};
 
 const LAUNCHER: &[u8] = include_bytes!("../../../launcher/launcher.swf");
 const UI: &[u8] = include_bytes!("../../../launcher/ui.swf");
@@ -65,13 +59,6 @@ const SAVED_GAP: &str = "glacier.gap";
 /// How far below its bar the game is.
 const GAPS: [&str; 3] = ["none", "near", "far"];
 
-/// Frames are drawn at most this often (ms), unless things move smoothly; also how often pointer
-/// moves go to the movie while a button is held.
-const RENDER_INTERVAL: f64 = 1000.0 / 60.0;
-
-/// Optimizations with nothing to do in a browser: no threads, mapped files or program pages.
-const NOT_HERE: u32 = inexact::BACKGROUND_TESSELLATION | inexact::RELEASE_MAPPED | inexact::RELEASE_CODE;
-
 /// What waits for the player, which is busy when the page hears of it.
 enum Todo {
     Calls(Vec<Call>),
@@ -84,8 +71,6 @@ enum Todo {
 
 struct Glacier {
     settings: RefCell<Settings>,
-    /// `motion_fps` as saved, while the page's address (`fps=24`) overrides it.
-    saved_motion: Cell<Option<u16>>,
     friends: RefCell<Friends>,
     todo: RefCell<Vec<Todo>>,
     servers: RefCell<Vec<Server>>,
@@ -100,31 +85,19 @@ struct Glacier {
     size: Cell<&'static str>,
     place: Cell<&'static str>,
     gap: Cell<&'static str>,
-    /// The uncompressed bytes of the launcher and the UI, to know their code by.
-    own: [Vec<u8>; 2],
     ui_loaded: Cell<bool>,
     ui_ready: Cell<bool>,
     /// What the renderer runs on, for the settings window.
-    active: Rc<Cell<&'static str>>,
-    supersamples: Rc<Cell<bool>>,
-    supersample: Rc<Cell<Supersample>>,
+    active: RefCell<String>,
     focused: Cell<bool>,
-    last_render: Cell<f64>,
-    /// When the next frame between the game's own is due (see `frame`).
-    motion_due: Cell<f64>,
-    /// Since the last stats: frames drawn, ms of work, and when that was.
-    frames: Cell<u32>,
-    /// `damage::stats` then.
-    redraws: Cell<[u64; 5]>,
-    /// The longest time between two frames since then (ms).
-    longest: Cell<f64>,
-    /// Times the graphics card while the detailed stats show.
-    gpu: Rc<RefCell<Option<gpu::Timer>>>,
+    /// Where `media*.clubpenguin.com` requests of the game go.
+    media_root: RefCell<Option<Url>>,
+    /// Since the last stats: ms of work, and when that was.
     worked: Cell<f64>,
     since: Cell<f64>,
 }
 
-fn storage() -> Option<Storage> {
+fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok()?
 }
 
@@ -166,22 +139,56 @@ fn version() -> Option<String> {
     Some(format!("{version} ({:02}{month:02}{day:02}{hours:02}{minutes:02}{seconds:02})", year % 100))
 }
 
-fn game_canvas() -> Option<HtmlCanvasElement> {
-    element("player")?.query_selector("canvas").ok()??.dyn_into().ok()
+/// Log lines go to the console window's list (logs.rs) and, warnings and errors, to the browser's.
+fn set_up_logs() {
+    use tracing_subscriber::layer::SubscriberExt;
+    let subscriber = tracing_subscriber::registry().with(logs::Recent).with(Console);
+    let _ = tracing::subscriber::set_global_default(subscriber);
+}
+
+struct Console;
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Console {
+    fn on_event(&self, event: &tracing::Event<'_>, _ctx: tracing_subscriber::layer::Context<'_, S>) {
+        struct Message(String);
+        impl tracing::field::Visit for Message {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                use std::fmt::Write;
+                let _ = if field.name() == "message" { write!(self.0, "{value:?}") } else { write!(self.0, " {}={value:?}", field.name()) };
+            }
+        }
+        let level = *event.metadata().level();
+        if level > tracing::Level::INFO {
+            return;
+        }
+        let mut message = Message(String::new());
+        event.record(&mut message);
+        let line = format!("{}: {}", event.metadata().target(), message.0).into();
+        match level {
+            tracing::Level::ERROR => web_sys::console::error_1(&line),
+            tracing::Level::WARN => web_sys::console::warn_1(&line),
+            _ => web_sys::console::log_1(&line),
+        }
+    }
 }
 
 #[wasm_bindgen(start)]
 async fn start() {
+    set_up_logs();
+    std::panic::set_hook(Box::new(|info| {
+        web_sys::console::error_1(&info.to_string().into());
+        show(&format!("Glacier stopped: {info}"));
+    }));
     let saved = storage().and_then(|s| s.get_item(SAVED).ok()?);
-    let mut settings = saved.and_then(|s| serde_json::from_str(&s).ok())
-        // Smooth motion by default: unlike the desktop's window, a page is drawn at the display's rate anyway.
+    let mut settings: Settings = saved.and_then(|s| serde_json::from_str(&s).ok())
+        // As the Ruffle-based page did: a page is drawn at the display's rate anyway.
         .unwrap_or_else(|| Settings { motion_fps: VSYNC, ..Settings::default() });
-    let plain = option("fps").as_deref() == Some("24");
-    let saved_motion = plain.then(|| std::mem::replace(&mut settings.motion_fps, 0));
+    // The desktop's renderer names; a page has WebGPU or WebGL behind "vulkan".
+    if settings.renderer == Renderer::OpenGl {
+        settings.renderer = Renderer::Vulkan;
+    }
     let page = Rc::new(Glacier {
-        supersample: Rc::new(Cell::new(Supersample::from_setting(settings.supersample_scale, settings.supersample_filter))),
         settings: RefCell::new(settings),
-        saved_motion: Cell::new(saved_motion),
         friends: RefCell::default(),
         todo: RefCell::default(),
         servers: RefCell::new(servers::load()),
@@ -192,18 +199,11 @@ async fn start() {
         size: Cell::new(SIZES[0]),
         place: Cell::new(PLACES[0]),
         gap: Cell::new(GAPS[0]),
-        own: [LAUNCHER, UI].map(|movie| swf::decompress_swf(movie).map(|movie| movie.data).unwrap_or_default()),
         ui_loaded: Cell::new(false),
         ui_ready: Cell::new(false),
-        active: Rc::default(),
-        supersamples: Rc::default(),
+        active: RefCell::default(),
         focused: Cell::new(true),
-        last_render: Cell::new(0.0),
-        motion_due: Cell::new(0.0),
-        frames: Cell::new(0),
-        redraws: Cell::default(),
-        longest: Cell::new(0.0),
-        gpu: Rc::default(),
+        media_root: RefCell::default(),
         worked: Cell::new(0.0),
         since: Cell::new(0.0),
     });
@@ -225,12 +225,14 @@ async fn start() {
     // Opens the page's own popover.
     button(&page, "get", |_| {});
     watch_fullscreen(&page);
-    if let Err(e) = ruffle_web::glacier::set_up(page.clone()) {
+    close_message_on_click();
+    if let Err(e) = host::set_up(page.clone()) {
         return show(&format!("Glacier can't start: {e}"));
     }
     match option("server").as_deref() {
         Some("cpzero") => connect(page, server::cpzero()).await,
         Some("local") => connect(page, servers::local_wand()).await,
+        Some("offline") if is_local() => connect(page, servers::offline()).await,
         _ => launcher(page, None).await,
     }
 }
@@ -245,24 +247,37 @@ fn spawn<F: Future<Output = ()> + 'static>(task: impl FnOnce(Rc<Glacier>) -> F) 
     }
 }
 
-async fn play(page: &Rc<Glacier>, movie: Movie, server: Option<Server>) {
+/// The renderer the settings ask for.
+fn render_mode(settings: &Settings) -> RenderMode {
+    match settings.renderer {
+        Renderer::Auto => RenderMode::Auto,
+        Renderer::Software => RenderMode::Cpu,
+        Renderer::Vulkan | Renderer::OpenGl => RenderMode::Gpu,
+    }
+}
+
+async fn play(page: &Rc<Glacier>, mut movie: Movie, server: Option<Server>) {
     let title = server.as_ref().map_or("Glacier".to_owned(), |server| format!("Glacier | {}", server.name));
     let class = if server.is_some() { "" } else { "launcher" };
-    let played = ruffle_web::glacier::play(movie, || {
-        page.ui_loaded.set(false);
-        page.ui_ready.set(false);
-        page.started.set(false);
-        page.friends.take();
-        page.todo.replace(vec![Todo::Settings]);
-        page.current.replace(server);
-        if let Some(document) = web_sys::window().and_then(|w| w.document()) {
-            document.set_title(&title);
-        }
-        set_body_class(class);
-        show("");
-    });
-    if let Err(e) = played.await {
-        show(&format!("The player didn't start: {e}"));
+    page.ui_loaded.set(false);
+    page.ui_ready.set(false);
+    page.started.set(false);
+    page.friends.take();
+    page.todo.replace(vec![Todo::Settings]);
+    page.media_root.replace(server.as_ref().and_then(|s| s.media_root().ok()));
+    page.current.replace(server);
+    if let Some(document) = web_sys::window().and_then(|w| w.document()) {
+        document.set_title(&title);
+    }
+    set_body_class(class);
+    let settings = page.settings.borrow().clone();
+    movie.mode = Some(render_mode(&settings));
+    movie.letterbox = Some(player::letterbox(settings.side_color()));
+    movie.object_id = Some("glacier".to_owned());
+    let played = host::play(movie).await;
+    match played {
+        Ok(()) => show(""),
+        Err(e) => show(&format!("The player didn't start: {e}")),
     }
     page.pending.set(false);
 }
@@ -328,8 +343,8 @@ fn add(servers: &mut Vec<Server>, server: Server) -> Server {
 }
 
 /// A typed address without WebSockets: plays the server its play page tells of. Without one it
-/// asks for them, and given the same again keeps a website, which opens in a tab. `edited` is the place in the list of an edited one, which
-/// is only saved.
+/// asks for them, and given the same again keeps a website, which opens in a tab. `edited` is the
+/// place in the list of an edited one, which is only saved.
 async fn look_up(page: Rc<Glacier>, address: String, name: String, edited: Option<usize>) {
     // Asked once already: it is to be a website.
     let again = page.not_found.take() == address;
@@ -350,32 +365,33 @@ async fn look_up(page: Rc<Glacier>, address: String, name: String, edited: Optio
         page.not_found.replace(address);
         return;
     }
-    let mut servers = page.servers.borrow_mut();
     let host = || Url::parse(&address).ok().and_then(|url| Some(url.host_str()?.to_owned())).unwrap_or_default();
     let mut server = found.unwrap_or_else(|| Server { name: host(), web: Some(address.clone()), ..Server::default() });
     if !name.is_empty() {
         server.name = name;
     }
-    match edited.and_then(|index| servers.get_mut(index)) {
-        Some(old) => *old = server.clone(),
-        None => _ = add(&mut servers, server.clone()),
+    {
+        let mut servers = page.servers.borrow_mut();
+        match edited.and_then(|index| servers.get_mut(index)) {
+            Some(old) => *old = server.clone(),
+            None => _ = add(&mut servers, server.clone()),
+        }
+        servers::save(&servers);
     }
-    servers::save(&servers);
     if server.web.is_none() && edited.is_none() {
-        drop(servers);
         page.pending.set(true);
         return connect(page, server).await;
     }
-    page.list(&servers, &[]);
-    if let (Some(Ok(url)), None) = (server.web.as_deref().map(Url::parse), edited) {
-        open_tab(&url);
+    page.list(&page.servers.borrow(), &[]);
+    if let (Some(web), None) = (server.web.as_deref(), edited) {
+        open_tab(web);
     }
 }
 
 async fn client(server: &Server, others: &[Server]) -> Result<Movie, String> {
     let wrong = |e: anyhow::Error| e.to_string();
     let url = server.client_url().map_err(wrong)?;
-    let data = download(url.as_str()).await.map_err(|e| match e.as_string() {
+    let data = download(url.as_str()).await.map_err(|e| match e.strip_prefix("HTTP ") {
         Some(status) => format!("its game file answers {status}."),
         // The browser doesn't tell a page which.
         None => "it is offline, or doesn't let other sites' pages load its files.".to_owned(),
@@ -391,8 +407,8 @@ async fn client(server: &Server, others: &[Server]) -> Result<Movie, String> {
             Err(e) => tracing::warn!("{font}: {e:?}"),
         }
     }
-    let saves = match saves::Saves::open(server::save_folder(server.page_url().ok().as_ref(), &url)).await {
-        Ok(saves) => Some(Box::new(saves) as Box<dyn StorageBackend>),
+    let storage = match saves::Saves::open(server::save_folder(server.page_url().ok().as_ref(), &url)).await {
+        Ok(saves) => Some(Box::new(saves) as Box<dyn Storage>),
         Err(e) => {
             tracing::warn!("The game's saves won't be kept: {e:?}");
             None
@@ -402,11 +418,11 @@ async fn client(server: &Server, others: &[Server]) -> Result<Movie, String> {
         url: url.to_string(),
         data,
         flashvars: server.flashvars().map_err(wrong)?,
-        page: Some(server.page_url().map_err(wrong)?),
-        media_root: Some(server.media_root().map_err(wrong)?),
-        saves,
+        page: Some(server.page_url().map_err(wrong)?.to_string()),
+        storage,
         sockets: server.sockets.clone().into_iter().collect(),
         fonts,
+        ..Movie::default()
     })
 }
 
@@ -417,6 +433,14 @@ fn watch_fullscreen(page: &Rc<Glacier>) {
     let changed = Closure::<dyn FnMut()>::new(move || page.call_ui("glacier_refresh"));
     let _ = document.add_event_listener_with_callback("fullscreenchange", changed.as_ref().unchecked_ref());
     changed.forget();
+}
+
+/// A message over the game goes at the next click.
+fn close_message_on_click() {
+    let Some(window) = web_sys::window() else { return };
+    let close = Closure::<dyn FnMut()>::new(|| show(""));
+    let _ = window.add_event_listener_with_callback_and_bool("pointerdown", close.as_ref().unchecked_ref(), true);
+    close.forget();
 }
 
 /// A button of the page around the game. The game keeps the keyboard.
@@ -438,7 +462,7 @@ async fn friends_data(page: Rc<Glacier>) {
         match download(url.as_str()).await {
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(e) => {
-                tracing::debug!("{url}: {e:?}");
+                tracing::debug!("{url}: {e}");
                 String::new()
             }
         }
@@ -458,26 +482,33 @@ async fn friends_data(page: Rc<Glacier>) {
     (friends.worlds, friends.images, friends.rooms) = (worlds, images, rooms);
     if page.ui_ready.get() {
         page.todo.borrow_mut().push(Todo::Calls(friends.panel_ready()));
+        host::wake();
     }
+}
+
+/// The client's media hosts (`media*.clubpenguin.com`), pointed at the server's media root.
+fn rewrite(url: Url, root: Option<&Url>) -> Url {
+    let Some(root) = root else { return url };
+    let is_media = url.host_str().is_some_and(|host| {
+        host.strip_suffix(".clubpenguin.com")
+            .and_then(|sub| sub.strip_prefix("media"))
+            .is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
+    });
+    if !is_media {
+        return url;
+    }
+    let mut path = url.path().trim_start_matches('/').to_owned();
+    if let Some(query) = url.query() {
+        path = format!("{path}?{query}");
+    }
+    root.join(&path).unwrap_or(url)
 }
 
 impl Glacier {
     fn later(&self, todo: Todo) -> Option<Value> {
         self.todo.borrow_mut().push(todo);
+        host::wake();
         Some(Value::Undefined)
-    }
-
-    /// Has the frames drawn timed (each until `busy`) while the detailed stats show.
-    fn time_gpu(&self) {
-        let mut gpu = self.gpu.borrow_mut();
-        let canvas = game_canvas().filter(|_| self.settings.borrow().stats && self.settings.borrow().stats_more);
-        let Some(canvas) = canvas else {
-            *gpu = None;
-            return;
-        };
-        if gpu.as_ref().is_none_or(|gpu| !gpu.is_for(&canvas)) {
-            *gpu = gpu::Timer::new(canvas);
-        }
     }
 
     fn toggle_stats(&self) {
@@ -575,9 +606,7 @@ impl Glacier {
         servers::save(&servers);
         match picked {
             Some(Server { web: Some(web), .. }) => {
-                if let Ok(url) = Url::parse(&web) {
-                    open_tab(&url);
-                }
+                open_tab(&web);
                 self.list(&servers, &[]);
             }
             Some(server) => {
@@ -633,11 +662,7 @@ impl Glacier {
         if !settings.set(key, value) {
             return;
         }
-        if key == "motion_fps" {
-            self.saved_motion.set(None);
-        }
-        let saved = Settings { motion_fps: self.saved_motion.get().unwrap_or(settings.motion_fps), ..settings.clone() };
-        let saved = serde_json::to_string(&saved).unwrap_or_default();
+        let saved = serde_json::to_string(&*settings).unwrap_or_default();
         if storage().is_none_or(|s| s.set_item(SAVED, &saved).is_err()) {
             tracing::warn!("Couldn't save the settings in the browser");
         }
@@ -651,86 +676,79 @@ impl Glacier {
             map.insert("web".to_owned(), Value::Bool(true));
             let coarse = web_sys::window().and_then(|w| w.match_media("(pointer: coarse)").ok()?).is_some_and(|m| m.matches());
             map.insert("touch".to_owned(), Value::Bool(coarse));
-            map.insert("active".to_owned(), Value::String(self.active.get().to_owned()));
+            map.insert("active".to_owned(), Value::String(self.active.borrow().clone()));
             map.insert("version".to_owned(), Value::String(version().unwrap_or_default()));
             let size = if is_fullscreen() { "fullscreen" } else { self.size.get() };
             map.insert("window_size".to_owned(), Value::String(size.to_owned()));
             map.insert("game_place".to_owned(), Value::String(self.place.get().to_owned()));
             map.insert("bar_gap".to_owned(), Value::String(self.gap.get().to_owned()));
-            if let Some(Value::List(rows)) = map.get_mut("optimizations") {
-                let hidden = |key: &str| inexact::ALL.iter().any(|o| o.key == key && o.bit & NOT_HERE != 0);
-                rows.retain(|row| !matches!(row, Value::Object(row) if matches!(row.get("key"), Some(Value::String(key)) if hidden(key))));
-            }
         }
         value
     }
 
-    /// Brings the player in line with the settings; skipped modules apply on the next load.
-    fn apply(&self, player: &mut Player) {
+    /// Brings the player in line with the settings; skipped modules apply on the next load, the
+    /// renderer on the next movie.
+    fn apply(&self, session: &mut Session) {
         let settings = self.settings.borrow();
-        if self.supersamples.get() {
-            self.supersample.set(Supersample::from_setting(settings.supersample_scale, settings.supersample_filter));
-        }
-        settings.apply_to(player);
+        settings.apply_to(session);
         let root = web_sys::window().and_then(|w| w.document()?.document_element());
         if let Some(root) = root {
             let _ = root.set_attribute("style", &format!("--sides: #{:06x}", settings.side_color()));
         }
-        self.apply_sound(player);
-        if !settings.stats {
-            self.show_stats(player, "");
+        drop(settings);
+        self.apply_sound(session);
+        if !self.settings.borrow().stats {
+            self.show_stats(session, "");
         }
     }
 
-    fn apply_sound(&self, player: &mut Player) {
-        let (master, rules, effects) = self.settings.borrow().sound(self.focused.get());
-        player.set_volume(master);
-        player.set_sound_levels(rules, effects);
+    /// The master volume; seaweed has no per-movie levels yet (music, ambience, effects).
+    fn apply_sound(&self, session: &mut Session) {
+        let (master, _rules, _effects) = self.settings.borrow().sound(self.focused.get());
+        session.set_volume(master);
     }
 
-    fn show_stats(&self, player: &mut Player, lines: &str) {
+    fn show_stats(&self, session: &mut Session, lines: &str) {
         if self.ui_ready.get() {
-            player.call_internal_interface("glacier_stats", [Value::String(lines.to_owned())]);
+            session.player.call_callback("glacier_stats", &[Value::String(lines.to_owned())]);
         }
     }
 
-    /// F3: frames drawn a second, the share of the time the page's one thread worked on them, and
-    /// the engine's memory. (A page can't know its processes' CPU time or whole memory.)
-    fn stats(&self, player: &mut Player, now: f64) {
+    /// F3: frames drawn a second, the share of the time the page's one thread worked, and the
+    /// engine's memory. (A page can't know its processes' CPU time or whole memory.)
+    fn stats(&self, session: &mut Session, now: f64) {
         let elapsed = now - self.since.get();
         if elapsed < 1000.0 {
             return;
         }
-        let (frames, worked) = (self.frames.take(), self.worked.take());
+        let worked = self.worked.take();
         self.since.set(now);
-        if self.settings.borrow().stats {
-            let memory = core::arch::wasm32::memory_size(0) / 16;
-            let fps = f64::from(frames) * 1000.0 / elapsed;
-            let mut lines = format!("{fps:.0} fps\nCPU main {:.0}%\n{memory} MiB", 100.0 * worked / elapsed);
-            let redraws = ruffle_render_wgpu::damage::stats();
-            let before = self.redraws.replace(redraws);
-            let (longest, gpu) = (self.longest.take(), self.gpu.borrow().as_ref().map(|gpu| 100.0 * gpu.take() / elapsed));
-            if self.settings.borrow().stats_more {
-                let scale = self.supersample.get().scale;
-                let up = |n: u32| (f64::from(n) * scale).round() as u32;
-                let size = game_canvas().map_or((0, 0), |canvas| (up(canvas.width()), up(canvas.height())));
-                let detail = Detail { seconds: elapsed / 1000.0, redraws, before, gpu, longest, size, scale, renderer: self.active.get() };
-                lines = format!("{lines}\n{}", detail.lines());
-            }
-            self.show_stats(player, &lines);
-            // For scripts that test the page.
-            if let Some(element) = element("player") {
-                let _ = element.set_attribute("data-stats", &lines.replace('\n', " | "));
-            }
+        self.active.replace(session.renderer_name());
+        if !self.settings.borrow().stats {
+            return;
+        }
+        let second = session.last_second();
+        let memory = core::arch::wasm32::memory_size(0) / 16;
+        let mut lines = format!("{} fps\nCPU main {:.0}%\n{memory} MiB", second.frames, 100.0 * worked / elapsed);
+        if self.settings.borrow().stats_more {
+            let longest = second.longest_frame.as_secs_f64() * 1000.0;
+            let renderer = self.active.borrow().clone();
+            let detail = Detail { second, gpu: None, longest, size: session.canvas_size(), scale: 1.0, renderer: &renderer };
+            lines = format!("{lines}\n{}", detail.lines());
+        }
+        self.show_stats(session, &lines);
+        // For scripts that test the page.
+        if let Some(element) = element("player") {
+            let _ = element.set_attribute("data-stats", &lines.replace('\n', " | "));
         }
     }
 
-    fn run(&self, player: &mut Player, todo: Todo) {
+    fn run(&self, session: &mut Session, todo: Todo) {
         let calls = match todo {
             Todo::Calls(calls) => calls,
             Todo::Disney(name, args) => self.friends.borrow_mut().disney(&name, &args),
             Todo::Buddy(action, id) => self.friends.borrow_mut().buddy(&action, id),
-            Todo::Settings => return self.apply(player),
+            Todo::Settings => return self.apply(session),
             Todo::UiReady => self.friends.borrow().panel_ready(),
             Todo::Menu(choice) => {
                 let here = web_sys::window().and_then(|w| Url::parse(&w.location().href().ok()?).ok());
@@ -745,88 +763,49 @@ impl Glacier {
                         spawn(|page| launcher(page, None));
                     }
                     "launcher" => {}
-                    "window" => open_tab(&here),
+                    "window" => open_tab(here.as_str()),
                     _ => tracing::warn!("Unknown menu choice {choice}"),
                 }
                 return;
             }
         };
         for (name, args) in calls {
-            player.call_internal_interface(name, args);
+            session.player.call_callback(name, &args);
         }
+    }
+
+    /// Whether glacier's own code is calling: one of its modules (the UI), or the launcher while
+    /// it is the root movie.
+    fn is_own_call(&self, cx: &ExternalCx<'_>) -> bool {
+        cx.caller.module.is_some() || (self.current.borrow().is_none() && !cx.caller.avm1)
     }
 }
 
-impl Page for Glacier {
-    fn log(&self) -> Option<LogLayer> {
-        Some(Box::new(logs::Recent))
-    }
-
-    fn renderer(&self, webgpu: bool) -> LocalBoxFuture<'static, Result<Renderer, Box<dyn Error>>> {
-        let lazy = self.settings.borrow().optimization_mask() & inexact::LAZY_PIPELINES != 0;
-        ruffle_render_wgpu::LAZY_PIPELINES.store(lazy, std::sync::atomic::Ordering::Relaxed);
-        let (active, supersamples) = (self.active.clone(), self.supersamples.clone());
-        let (supersample, gpu) = (self.supersample.clone(), self.gpu.clone());
-        async move {
-            let (renderer, canvas, on) = target::renderer(webgpu, supersample, gpu).await?;
-            active.set(on.name);
-            supersamples.set(on.supersamples);
-            Ok((renderer, canvas))
-        }
-        .boxed_local()
-    }
-
-    fn frame(&self, player: &mut Player, now: f64) -> bool {
-        if !self.ui_loaded.get() {
-            self.ui_loaded.set(player.load_stage_overlay(UI.to_vec()));
+impl host::Page for Glacier {
+    fn frame(&self, session: &mut Session, now: f64) {
+        // glacier's in-game UI goes on the stage once the movie has run its first frame.
+        if !self.ui_loaded.get() && session.player.ticks() > 0 {
+            self.ui_loaded.set(true);
+            if let Err(e) = session.player.load_module("ui", UI, &ModuleOptions::default()) {
+                tracing::error!("glacier's UI: {e}");
+            }
         }
         let todo = std::mem::take(&mut *self.todo.borrow_mut());
         for todo in todo {
-            self.run(player, todo);
+            self.run(session, todo);
         }
         let focused = web_sys::window().and_then(|w| w.document()).is_none_or(|d| d.has_focus().unwrap_or(true));
         if self.focused.replace(focused) != focused {
-            self.apply_sound(player);
+            self.apply_sound(session);
         }
-        self.stats(player, now);
-
-        let (motion_fps, background_fps) = {
-            let settings = self.settings.borrow();
-            (settings.motion_fps, settings.background_fps)
-        };
-        // An animation frame may come a little early.
-        let since = now - self.last_render.get() + 1.0;
-        if !focused && background_fps != 0 && since < 1000.0 / f64::from(background_fps) {
-            return false;
-        }
-        let motion_interval = match motion_fps {
-            VSYNC => 0.0,
-            0 => RENDER_INTERVAL,
-            fps => 1000.0 / f64::from(fps),
-        };
-        // Due times a fixed step apart, so 48 a second stays 48 on a 60 Hz display.
-        let due = self.motion_due.get();
-        let moving = player.is_playing() && player.in_motion() && now + 1.0 >= due;
-        if moving {
-            self.motion_due.set((due + motion_interval).max(now - motion_interval));
-        }
-        let draw = moving || (player.needs_render() && since >= RENDER_INTERVAL);
-        if draw {
-            self.longest.set(self.longest.get().max(now - self.last_render.replace(now)));
-            self.frames.set(self.frames.get() + 1);
-            self.time_gpu();
-        }
-        draw
+        self.stats(session, now);
     }
 
     fn busy(&self, ms: f64) {
         self.worked.set(self.worked.get() + ms);
-        if let Some(gpu) = &*self.gpu.borrow() {
-            gpu.stop();
-        }
     }
 
-    fn call(&self, context: &mut UpdateContext<'_>, name: &str, args: &[Value]) -> Option<Value> {
+    fn call(&self, cx: &mut ExternalCx<'_>, name: &str, args: &[Value]) -> Option<Value> {
         // The client's Disney Friends bridge only talks to a page whose API answers toString.
         if name == "Disney.Friends.API.toString" {
             return Some(Value::String("[object Object]".into()));
@@ -834,12 +813,21 @@ impl Page for Glacier {
         if name.starts_with("Disney.") {
             return self.later(Todo::Disney(name.to_owned(), args.to_vec()));
         }
+        // The server's own page would run its captcha here. This one can't, and has no token.
+        match name {
+            "triggerCaptcha" | "grecaptchaSubmit" => {
+                show("This server wants a sign-in check, which the web version of Glacier can't do yet.\nUse the desktop version or the server's own page. (Click to close)");
+                return Some(Value::Undefined);
+            }
+            "getCaptchaToken" => return Some(Value::Null),
+            _ => {}
+        }
         if !name.starts_with("glacier_") {
             return None;
         }
         let picks = matches!(name, "glacier_connect" | "glacier_edit" | "glacier_forget");
         let acts = picks || matches!(name, "glacier_set" | "glacier_menu" | "glacier_buddy");
-        if !self.own.iter().any(|movie| ExternalInterface::called_only_by(context, movie)) || (acts && !in_input()) {
+        if !self.is_own_call(cx) || (acts && !in_input()) {
             tracing::warn!("The game called {name}: ignored");
             return Some(Value::Undefined);
         }
@@ -859,6 +847,8 @@ impl Page for Glacier {
             }
             "glacier_menu" => self.later(Todo::Menu(text(0))),
             "glacier_buddy" => self.later(Todo::Buddy(text(0), text(1))),
+            // A module's reach into the game's AVM1 display objects (seaweed's avm1_view).
+            "glacier_avm1" => Some(cx.avm1_view(&text(0), args.get(1..).unwrap_or_default())),
             "glacier_logs" => {
                 let entries = logs::recent(&text(0), 300).into_iter();
                 Some(Value::List(entries.map(|e| Value::List(e.into_iter().map(Value::String).collect())).collect()))
@@ -875,7 +865,11 @@ impl Page for Glacier {
 
     fn callback_available(&self, name: &str) {
         match name {
-            "glacier_stats" => self.ui_ready.set(true),
+            "glacier_stats" => {
+                self.ui_ready.set(true);
+                // The settings again, for the UI's first stats.
+                self.later(Todo::Settings);
+            }
             "glacier_roster" => _ = self.later(Todo::UiReady),
             "glacier_icon" => spawn(missing_icons),
             _ => {}
@@ -883,48 +877,48 @@ impl Page for Glacier {
     }
 
     fn key(&self, event: &KeyboardEvent) -> bool {
+        if event.shift_key() {
+            return false;
+        }
         match event.key().as_str() {
             "F2" => self.call_ui("glacier_toggle_menu"),
             "F12" => self.call_ui("glacier_toggle_settings"),
             "F3" => self.toggle_stats(),
-            "F4" => {
-                ruffle_render_wgpu::damage::set_flashing(!ruffle_render_wgpu::damage::flashing());
-                self.call_ui("glacier_refresh");
-            }
             "F11" => _ = set_fullscreen(!is_fullscreen()),
             _ => return false,
         }
         true
     }
 
-    fn skips(&self, url: &Url) -> bool {
-        if server::is_start_screen(url) && self.started.replace(true) {
+    fn route(&self, url: &str) -> Option<String> {
+        let url = Url::parse(url).ok()?;
+        let url = rewrite(url, self.media_root.borrow().as_ref());
+        if server::is_start_screen(&url) && self.started.replace(true) {
             self.start_over();
         }
-        self.settings.borrow().skipped_modules().iter().any(|text| url.path().contains(text))
+        let skipped = self.settings.borrow().skipped_modules().iter().any(|text| url.path().contains(text));
+        (!skipped).then(|| url.to_string())
     }
 
     fn socket(&self, host: &str, port: u16) {
         let mut friends = self.friends.borrow_mut();
         if friends.joined(host, port) {
-            self.later(Todo::Calls(vec![friends.refresh()]));
+            self.todo.borrow_mut().push(Todo::Calls(vec![friends.refresh()]));
+            host::wake();
         }
     }
 
     /// As on the desktop: a client that would leave its page starts over.
-    fn navigate(&self, url: Url, target: &str) {
-        if self.current.borrow().is_some() && matches!(target, "" | "_self" | "_top" | "_parent") && url.scheme() != "javascript" {
+    fn navigate(&self, url: &str, target: &str) {
+        let base = self.current.borrow().as_ref().and_then(|s| s.page_url().ok());
+        let resolved = match &base {
+            Some(base) => base.join(url).ok(),
+            None => Url::parse(url).ok(),
+        };
+        if self.current.borrow().is_some() && matches!(target, "" | "_self" | "_top" | "_parent") && !url.starts_with("javascript:") {
             self.start_over();
-        } else {
-            open_tab(&url);
+        } else if let Some(url) = resolved.map(|u| rewrite(u, self.media_root.borrow().as_ref())) {
+            open_tab(url.as_str());
         }
-    }
-
-    fn move_interval(&self, held: bool) -> f64 {
-        if held { RENDER_INTERVAL } else { 1000.0 / f64::from(self.settings.borrow().hover_hz.max(1)) }
-    }
-
-    fn supersample(&self) -> f64 {
-        self.supersample.get().scale
     }
 }

@@ -2,16 +2,22 @@
 
 - HTTP on 127.0.0.1:39080: the vanilla media folder (read-only), with servers.xml pointing the
   client at the fake game server below, and empty answers for the web services it pings.
+- WebSocket bridges to that game server on 127.0.0.1:39011 (login) and 39012 (world), as a
+  CPPS's socket proxies for web clients (Ruffle's `socketProxy`, glacier's web page): each
+  binary message carries bytes of the stream, both ways.
 - XMLSocket game server on 127.0.0.1:39001 (login) and 39002 (world): answers the policy file
   request and the sys handshake (verChk, rndK) like Houdini, and logs every packet. A login is
   answered with an error packet (no accounts here), or with FAKE_CP_ACCEPT=1 with a guess at
   Houdini's answers up to joining Town. FAKE_CP_CROWD=N puts N other penguins in every room
   joined, each walking somewhere new every few seconds (for measuring a busy room).
-  FAKE_CP_HTTP_SLOW=SECONDS answers one HTTP request at a time, each after that long (a
+  FAKE_CP_BASE=N moves all of it to N+80, N+1, N+2, N+11 and N+12 (default 39000), so that
+  two can run at once. FAKE_CP_HTTP_SLOW=SECONDS answers one HTTP request at a time, each after that long (a
   single-threaded media server such as the local CPPS's).
 
 Usage: python3 -I fake_cp.py MEDIA_DIR LOG_FILE
 """
+import base64
+import hashlib
 import http.server
 import mimetypes
 import os
@@ -29,17 +35,18 @@ def log(*parts):
     LOG.write(time.strftime("%H:%M:%S ") + " ".join(str(p) for p in parts) + "\n")
 
 
-SERVERS_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
+BASE = int(os.environ.get("FAKE_CP_BASE", "39000"))
+SERVERS_XML = f"""<?xml version="1.0" encoding="UTF-8"?>
 <servers>
    <environment name="live">
-      <login address="127.0.0.1" port="39001" />
-      <redemption address="127.0.0.1" port="39003" />
+      <login address="127.0.0.1" port="{BASE + 1}" />
+      <redemption address="127.0.0.1" port="{BASE + 3}" />
       <language locale="en">
-         <server id="3100" name="Offline" safe="false" address="127.0.0.1" port="39002" />
+         <server id="3100" name="Offline" safe="false" address="127.0.0.1" port="{BASE + 2}" />
       </language>
    </environment>
 </servers>
-"""
+""".encode()
 
 EMPTY = ()
 HTTP_SLOW = float(os.environ.get("FAKE_CP_HTTP_SLOW", "0"))
@@ -54,11 +61,15 @@ class Media(http.server.SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         log("http", self.command, self.path, fmt % args)
 
+    def end_headers(self):
+        # Every answer may be read by other sites' pages (glacier's web page on its own port).
+        self.send_header("Access-Control-Allow-Origin", "*")
+        super().end_headers()
+
     def answer(self, body, kind="text/xml"):
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -136,15 +147,25 @@ POLICY = b'<cross-domain-policy><allow-access-from domain="*" to-ports="*" /></c
 
 
 class Game(socketserver.BaseRequestHandler):
+    def port(self):
+        return self.server.server_address[1]
+
+    def send(self, data):
+        self.request.sendall(data)
+
+    def receive(self):
+        """The next bytes of the stream (empty: it ended)."""
+        try:
+            return self.request.recv(4096)
+        except OSError:
+            return b""
+
     def handle(self):
-        port = self.server.server_address[1]
+        port = self.port()
         log("game", port, "connected", self.client_address)
         buf = b""
         while True:
-            try:
-                data = self.request.recv(4096)
-            except OSError:
-                break
+            data = self.receive()
             if not data:
                 break
             buf += data
@@ -154,7 +175,7 @@ class Game(socketserver.BaseRequestHandler):
                 log("game", port, "<-", text)
                 for reply in self.reply(text):
                     log("game", port, "->", reply)
-                    self.request.sendall(reply.encode() + b"\x00")
+                    self.send(reply.encode() + b"\x00")
         log("game", port, "closed")
 
     def walk(self):
@@ -164,20 +185,20 @@ class Game(socketserver.BaseRequestHandler):
             i = random.randint(1, CROWD)
             move = f"%xt%sp%-1%{1000 + i}%{random.randint(150, 610)}%{random.randint(250, 430)}%"
             try:
-                self.request.sendall(move.encode() + b"\x00")
+                self.send(move.encode() + b"\x00")
             except OSError:
                 return
 
     def reply(self, text):
         if text.startswith("<policy-file-request/>"):
-            self.request.sendall(POLICY)
+            self.send(POLICY)
             return []
         if "action='verChk'" in text or 'action="verChk"' in text:
             return ["<msg t='sys'><body action='apiOK' r='0'></body></msg>"]
         if "action='rndK'" in text:
             return ["<msg t='sys'><body action='rndK' r='-1'><k>offlinekey</k></body></msg>"]
-        port = self.server.server_address[1]
-        if "action='login'" in text and port == 39001:
+        port = self.port()
+        if "action='login'" in text and port == BASE + 1:
             if not ACCEPT:
                 # No accounts here: Houdini's "password wrong" error (101).
                 return ["%xt%e%-1%101%"]
@@ -214,6 +235,99 @@ class Game(socketserver.BaseRequestHandler):
         return []
 
 
+WS_GUID = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+
+class WebSocketGame(Game):
+    """The game server behind a WebSocket (RFC 6455, no extensions): port 39011 is 39001's,
+    39012 is 39002's (with FAKE_CP_BASE, 10 above each)."""
+
+    def port(self):
+        return self.server.server_address[1] - 10
+
+    def setup(self):
+        super().setup()
+        self.lock = threading.Lock()
+        self.pending = b""
+
+    def read_exact(self, n):
+        while len(self.pending) < n:
+            data = self.request.recv(4096)
+            if not data:
+                raise OSError("closed")
+            self.pending += data
+        out, self.pending = self.pending[:n], self.pending[n:]
+        return out
+
+    def handshake(self):
+        head = b""
+        while b"\r\n\r\n" not in head:
+            data = self.request.recv(4096)
+            if not data:
+                return False
+            head += data
+        head, self.pending = head.split(b"\r\n\r\n", 1)
+        key = None
+        for line in head.split(b"\r\n")[1:]:
+            name, _, value = line.partition(b":")
+            if name.strip().lower() == b"sec-websocket-key":
+                key = value.strip()
+        if key is None:
+            self.request.sendall(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
+            return False
+        accept = base64.b64encode(hashlib.sha1(key + WS_GUID).digest())
+        self.request.sendall(
+            b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+            b"Sec-WebSocket-Accept: " + accept + b"\r\n\r\n")
+        return True
+
+    def handle(self):
+        try:
+            if not self.handshake():
+                return
+        except OSError:
+            return
+        log("websocket", self.server.server_address[1], "open")
+        super().handle()
+
+    def frame(self, opcode, payload):
+        n = len(payload)
+        if n < 126:
+            head = bytes([0x80 | opcode, n])
+        elif n < 65536:
+            head = bytes([0x80 | opcode, 126]) + n.to_bytes(2, "big")
+        else:
+            head = bytes([0x80 | opcode, 127]) + n.to_bytes(8, "big")
+        with self.lock:
+            self.request.sendall(head + payload)
+
+    def send(self, data):
+        self.frame(0x2, data)
+
+    def receive(self):
+        """The payload of the next data message (pings answered, a close ends it)."""
+        try:
+            while True:
+                b0, b1 = self.read_exact(2)
+                opcode, masked, n = b0 & 0x0F, b1 & 0x80, b1 & 0x7F
+                if n == 126:
+                    n = int.from_bytes(self.read_exact(2), "big")
+                elif n == 127:
+                    n = int.from_bytes(self.read_exact(8), "big")
+                mask = self.read_exact(4) if masked else b"\0\0\0\0"
+                payload = bytes(c ^ mask[i % 4] for i, c in enumerate(self.read_exact(n)))
+                if opcode == 0x8:
+                    self.frame(0x8, b"")
+                    return b""
+                if opcode == 0x9:
+                    self.frame(0xA, payload)
+                    continue
+                if opcode in (0x0, 0x1, 0x2) and payload:
+                    return payload
+        except OSError:
+            return b""
+
+
 class ThreadingTCP(socketserver.ThreadingMixIn, socketserver.TCPServer):
     allow_reuse_address = True
     daemon_threads = True
@@ -226,9 +340,10 @@ def serve(server):
 if __name__ == "__main__":
     http_server = socketserver.TCPServer if HTTP_SLOW else ThreadingTCP
     http_server.allow_reuse_address = True
-    serve(http_server(("127.0.0.1", 39080), Media))
-    for port in (39001, 39002):
+    serve(http_server(("127.0.0.1", BASE + 80), Media))
+    for port in (BASE + 1, BASE + 2):
         serve(ThreadingTCP(("127.0.0.1", port), Game))
-    log("listening on 39080 (media), 39001 and 39002 (game)")
+        serve(ThreadingTCP(("127.0.0.1", port + 10), WebSocketGame))
+    log(f"listening on {BASE + 80} (media), {BASE + 1} and {BASE + 2} (game), {BASE + 11} and {BASE + 12} (game over WebSocket)")
     while True:
         time.sleep(3600)

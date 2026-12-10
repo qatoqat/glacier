@@ -252,7 +252,7 @@ mod mapped {
     }
 
     fn release(map: &memmap2::Mmap) {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         // SAFETY: advice on this mapping's own range; MADV_PAGEOUT only drops clean pages,
         // which are read back from the file when next touched.
         unsafe {
@@ -409,7 +409,7 @@ fn stored(old: u64, new: u64) {
         return;
     }
     let update = |t: u64| Some(t.saturating_add(new).saturating_sub(old));
-    let total = update(TOTAL.fetch_update(Ordering::Relaxed, Ordering::Relaxed, update).unwrap_or(0)).unwrap_or(0);
+    let total = update(TOTAL.try_update(Ordering::Relaxed, Ordering::Relaxed, update).unwrap_or(0)).unwrap_or(0);
     if total > LIMIT {
         trim();
     }
@@ -456,7 +456,8 @@ pub fn client() -> &'static reqwest::Client {
     return CLIENT.get_or_init(reqwest::Client::new);
     #[cfg(target_os = "android")]
     CLIENT.get_or_init(|| {
-        let builder = reqwest::Client::builder();
+        // The phone's certificate authorities: rustls has none of its own here.
+        let builder = reqwest::Client::builder().tls_certs_only(crate::android::certificates());
         builder.build().expect("HTTP client")
     })
 }

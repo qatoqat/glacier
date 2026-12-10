@@ -6,7 +6,7 @@
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use js_sys::{Array, Object, Promise, Reflect, Uint8Array};
-use ruffle_core::backend::storage::StorageBackend;
+use seaweed_embed::Storage;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -168,19 +168,26 @@ impl Shared {
     }
 }
 
-impl StorageBackend for Saves {
-    fn get(&self, name: &str) -> Option<Vec<u8>> {
+/// The keys are Flash's (host, path and name), as the Ruffle-based page kept them, so what it
+/// saved reads back.
+impl Storage for Saves {
+    fn get(&mut self, name: &str) -> Option<Vec<u8>> {
         self.0.files.borrow().get(name).cloned()
     }
 
     fn put(&mut self, name: &str, value: &[u8]) -> bool {
+        // A flush of what is already kept changes nothing.
+        if self.0.files.borrow().get(name).is_some_and(|kept| kept == value) {
+            return true;
+        }
         self.0.files.borrow_mut().insert(name.to_owned(), value.to_vec());
         self.changed();
         true
     }
 
-    fn remove_key(&mut self, name: &str) {
-        self.0.files.borrow_mut().remove(name);
-        self.changed();
+    fn remove(&mut self, name: &str) {
+        if self.0.files.borrow_mut().remove(name).is_some() {
+            self.changed();
+        }
     }
 }

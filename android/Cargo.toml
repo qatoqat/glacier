@@ -13,14 +13,12 @@ path = "../src/main.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-ruffle_core = { path = "../../ruffle/core", features = ["audio", "mp3", "aac", "nellymoser", "lzma", "default_font", "default_compatibility_rules"] }
-ruffle_render = { path = "../../ruffle/render" }
-ruffle_render_wgpu = { path = "../../ruffle/render/wgpu" }
-ruffle_video_software = { path = "../../ruffle/video/software" }
-ruffle_frontend_utils = { path = "../../ruffle/frontend-utils", default-features = false, features = ["cpal", "navigator", "rustls-tls"] }
+# seaweed (a SWF player in Rust), as on the desktop (../Cargo.toml): a checkout next to glacier.
+seaweed-core = { path = "../../seaweed/crates/core" }
+seaweed-embed = { path = "../../seaweed/crates/embed", features = ["audio"] }
+swf = "0.4"
 winit = { version = "0.30.13", default-features = false, features = ["android-native-activity", "rwh_06"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
-async-task = "4.7.1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "sync"] }
 url = "2"
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
@@ -31,13 +29,11 @@ anyhow = "1"
 serde_json = "1"
 encoding_rs = "0.8"
 chacha20poly1305 = "0.11"
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
 async-channel = "2.5"
 futures = "0.3"
-wgpu = "30.0.2"
 memmap2 = "0.9"
 image = { version = "0.25", default-features = false, features = ["png", "ico", "jpeg", "gif"] }
 flate2 = "1"
@@ -48,8 +44,9 @@ jni = { version = "0.21", default-features = false }
 
 [features]
 default = ["inexact", "mimalloc"]
-inexact = ["ruffle_core/inexact"]
-devtools = ["ruffle_core/inspect"]
+# glacier's own memory trimming (see ../Cargo.toml).
+inexact = []
+devtools = []
 # Test builds only: adb can have the app open any movie (`am start -e tour URL`) and reads its stats.
 tour = []
 # In place of the system's allocator, which hardened systems (GrapheneOS) make slow: walking about
@@ -80,12 +77,6 @@ opt-level = "s"
 opt-level = "s"
 [profile.release.package.miniz_oxide]
 opt-level = "s"
-[profile.release.package.regex]
-opt-level = "s"
-[profile.release.package.regex-automata]
-opt-level = "s"
-[profile.release.package.regex-syntax]
-opt-level = "s"
 [profile.release.package.naga]
 opt-level = "s"
 [profile.release.package.hyper]
@@ -93,8 +84,6 @@ opt-level = "s"
 [profile.release.package.reqwest]
 opt-level = "s"
 [profile.release.package.rustls]
-opt-level = "s"
-[profile.release.package.h2]
 opt-level = "s"
 [profile.release.package.quick-xml]
 opt-level = "s"
@@ -114,11 +103,6 @@ opt-level = "s"
 opt-level = "s"
 [profile.release.package.ttf-parser]
 opt-level = "s"
-[profile.release.package.arboard]
-opt-level = "s"
 
-[patch.crates-io]
-wgpu-core = { path = "../vendor/wgpu-core" }
-wgpu-hal = { path = "../vendor/wgpu-hal" }
 
 [workspace]

@@ -1,4 +1,4 @@
-//! `cargo run` (in glacier/web): builds the page (`page`, with the engine of ../../ruffle) to
+//! `cargo run` (in glacier/web): builds the page (`page`, with seaweed's web player, ../../seaweed) to
 //! WebAssembly, makes its JavaScript glue with wasm-bindgen (as a library: no Node, npm or installed
 //! tools) and writes all of it into `dist/`, plain files for any web server and folder, then serves
 //! that on 127.0.0.1:8890 (`PORT` for another), at / and at /app/glacier/. `cargo run -- build` only
@@ -21,10 +21,9 @@ const MANIFEST: &str = include_str!("../../Cargo.toml");
 const ICON: &str = include_str!("../icon.svg");
 /// Where the page will be on its site; served there too, to try it.
 const FOLDER: &str = "/app/glacier/";
-/// As upstream's `web/packages/core/tools/build_wasm.ts` builds its main module, with the stack
-/// `ruffle_web`'s build script asks for.
-const RUSTFLAGS: &str = "--cfg=web_sys_unstable_apis --cfg=getrandom_backend=\"wasm_js\" \
-    -C link-arg=-zstack-size=2000000 -C target-feature=+bulk-memory,+simd128,+nontrapping-fptoint,+sign-ext,+reference-types";
+/// As seaweed-web-serve builds seaweed's page: SIMD besides the default target features (bulk memory,
+/// sign extension, non-trapping float conversion, reference types), which every current browser has.
+const RUSTFLAGS: &str = "-C target-feature=+simd128";
 
 fn main() -> anyhow::Result<()> {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -47,14 +46,15 @@ fn main() -> anyhow::Result<()> {
                 "android" => ("../android", "glacier-android", "aarch64-linux-android"),
                 other => anyhow::bail!("licenses for {other}?"),
             };
-            Ok(std::fs::write(file, licenses::text(&here.join(folder), &here.join("../../ruffle"), package, target, "")?)?)
+            Ok(std::fs::write(file, licenses::text(&here.join(folder), &here.join("../../seaweed"), package, target, "")?)?)
         }
         Some(other) => anyhow::bail!("unknown command {other} (build, serve, licenses SYSTEM FILE, or none for the first two)"),
     }
 }
 
 fn build(here: &Path, dist: &Path) -> anyhow::Result<()> {
-    ensure!(here.join("../../ruffle").is_dir(), "no ruffle checkout next to glacier");
+    let seaweed = here.join("../../seaweed");
+    ensure!(seaweed.is_dir(), "no seaweed checkout next to glacier");
     let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| here.join("target"), PathBuf::from);
     let target = std::path::absolute(target)?;
     // This machine's build lock (no more builds at once than it can take), where there is one.
@@ -102,11 +102,21 @@ fn build(here: &Path, dist: &Path) -> anyhow::Result<()> {
     let version = MANIFEST.lines().find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"')).unwrap_or_default();
     let icon = base64::prelude::BASE64_STANDARD.encode(ICON);
     std::fs::write(dist.join("index.html"), PAGE.replace("{icon}", &icon).replace("{script}", &start).replace("{built}", &built.to_string()).replace("{version}", version))?;
-    std::fs::write(dist.join("licenses.txt"), licenses::text(here, &here.join("../../ruffle"), "glacier-page", "wasm32-unknown-unknown", "")?)?;
+    std::fs::write(dist.join("licenses.txt"), licenses::text(here, &seaweed, "glacier-page", "wasm32-unknown-unknown", "")?)?;
+    // seaweed's fallback fonts for device text, which the page fetches from `fonts/`.
+    std::fs::create_dir_all(dist.join("fonts"))?;
+    for font in std::fs::read_dir(seaweed.join("crates/seaweed-web/fonts"))? {
+        let font = font?;
+        std::fs::copy(font.path(), dist.join("fonts").join(font.file_name()))?;
+    }
 
     let mut total = 0;
-    for file in std::fs::read_dir(dist)? {
+    let fonts = std::fs::read_dir(dist.join("fonts"))?;
+    for file in std::fs::read_dir(dist)?.chain(fonts) {
         let path = file?.path();
+        if path.is_dir() {
+            continue;
+        }
         let data = std::fs::read(&path)?;
         let home = home.as_os_str().as_encoded_bytes();
         ensure!(!data.windows(home.len()).any(|w| w == home), "{} names this computer's home folder", path.display());
@@ -159,8 +169,12 @@ fn answer(request: Request, dist: &Path) {
     let path = url.split('?').next().unwrap_or_default();
     let name = path.strip_prefix(FOLDER).or(path.strip_prefix('/')).unwrap_or_default();
     let name = if name.is_empty() { "index.html" } else { name };
-    // Only names found in the folder, so no path from a request reaches the disk.
-    let file = std::fs::read_dir(dist).ok().and_then(|mut files| files.find_map(|f| f.ok().filter(|f| f.file_name() == name)));
+    // Only names found in the folder (or its fonts folder), so no path from a request reaches the disk.
+    let (folder, name) = match name.strip_prefix("fonts/") {
+        Some(font) => (dist.join("fonts"), font),
+        None => (dist.to_owned(), name),
+    };
+    let file = std::fs::read_dir(folder).ok().and_then(|mut files| files.find_map(|f| f.ok().filter(|f| f.file_name() == name)));
     let Some(file) = file else {
         let _ = request.respond(Response::from_string("Not found").with_status_code(404));
         return;
@@ -169,6 +183,7 @@ fn answer(request: Request, dist: &Path) {
         Some("html") => "text/html; charset=utf-8",
         Some("js") => "text/javascript",
         Some("wasm") => "application/wasm",
+        Some("ttf") => "font/ttf",
         _ => "text/plain; charset=utf-8",
     };
     // The browser may be gone by now: nothing to do about a failed answer.
