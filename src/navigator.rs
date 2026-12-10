@@ -6,6 +6,7 @@
 //!
 //! seaweed asks on the main thread (`seaweed_embed::net::HostFetcher`, `HostSockets`); the
 //! work runs on glacier's tokio runtime and its results enter the movie at the next frame.
+//! At most `PER_HOST` requests go to one host at a time, as in a browser.
 
 use crate::app::UserEvent;
 use crate::engine::SwfBytes;
@@ -17,6 +18,20 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use url::Url;
 use winit::event_loop::EventLoopProxy;
+
+/// Requests in flight to one host at a time (a browser's limit, which Flash content was made
+/// under). The clothing catalogue asks for some 80 pictures at once; a single-threaded media
+/// server (the local CPPS's Python one) keeps 5 connections waiting, and the kernel drops the
+/// others' SYNs, which retry after 1, 3, 7 s...: the catalogue took over 15 s to open.
+const PER_HOST: usize = 6;
+
+/// The request slots of `url`'s host (see `PER_HOST`).
+fn host_slots(url: &Url) -> Arc<tokio::sync::Semaphore> {
+    static SLOTS: Mutex<BTreeMap<String, Arc<tokio::sync::Semaphore>>> = Mutex::new(BTreeMap::new());
+    let host = format!("{}:{}", url.host_str().unwrap_or_default(), url.port_or_known_default().unwrap_or(0));
+    let mut slots = SLOTS.lock().expect("host slots lock");
+    Arc::clone(slots.entry(host).or_insert_with(|| Arc::new(tokio::sync::Semaphore::new(PER_HOST))))
+}
 
 /// Where a movie's requests go.
 pub struct Routes {
@@ -125,6 +140,7 @@ impl Routes {
                 return reply.send(Response::Err { status: 0 });
             }
             tokio::spawn(async move {
+                let _slot = host_slots(&url).acquire_owned().await;
                 match crate::media_cache::get(&url).await {
                     Ok((body, at)) => {
                         tracing::debug!("fetch {asked} -> media {at}");
@@ -139,6 +155,7 @@ impl Routes {
             return;
         }
         tokio::spawn(async move {
+            let _slot = host_slots(&url).acquire_owned().await;
             let client = crate::media_cache::client();
             let builder = match request.post {
                 Some((body, mime)) => client.post(url.as_str()).header("content-type", mime).body(body),

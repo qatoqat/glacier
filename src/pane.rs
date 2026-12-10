@@ -82,10 +82,24 @@ impl Pane {
 
     pub fn set(&mut self, active: Option<Active>) {
         // The old movie's saves are written before it goes.
-        if let Some(old) = &mut self.active {
+        let replaced = if let Some(old) = &mut self.active {
             old.session.player.flush_shared_objects();
-        }
+            true
+        } else {
+            false
+        };
         self.active = None;
+        // The old movie's heap (hundreds of MB after a session in rooms) goes back to the
+        // system now, not at the next 10 s trim (main.rs).
+        #[cfg(all(target_os = "linux", not(feature = "mimalloc")))]
+        if replaced {
+            let _ = std::thread::Builder::new().name("malloc-trim".into()).spawn(|| {
+                // SAFETY: malloc_trim only releases free memory back to the system.
+                unsafe { libc::malloc_trim(0) };
+            });
+        }
+        #[cfg(not(all(target_os = "linux", not(feature = "mimalloc"))))]
+        let _ = replaced;
         self.active = active;
     }
 

@@ -300,11 +300,13 @@ impl App {
                 Some(s) => {
                     let sec = s.last_second();
                     format!(
-                        "ok ticks={} frames={} redrawn={:.3} gpu={}",
+                        "ok ticks={} frames={} redrawn={:.3} gpu={} tick_ms={:.2} draw_ms={:.2}",
                         sec.ticks,
                         sec.frames,
                         sec.redrawn / f64::from(sec.frames.max(1)),
-                        sec.on_gpu
+                        sec.on_gpu,
+                        sec.tick_time.as_secs_f64() * 1000.0 / f64::from(sec.ticks.max(1)),
+                        sec.render_time.as_secs_f64() * 1000.0 / f64::from(sec.frames.max(1))
                     )
                 }
                 None => "error: no movie".into(),
@@ -323,6 +325,7 @@ impl App {
             "F9" => Some(Hotkey::Marks),
             "F11" => Some(Hotkey::Fullscreen),
             "F12" => Some(Hotkey::Settings),
+            "ctrl+l" => Some(Hotkey::Launcher),
             _ => None,
         };
         if let Some(hotkey) = hotkey {
