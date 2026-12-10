@@ -103,8 +103,11 @@ impl Pane {
         self.active = active;
     }
 
+    /// The movie's session, with the ticks a still movie slept through counted.
     pub fn session(&mut self) -> Option<&mut Session> {
-        self.active.as_mut().map(|a| &mut a.session)
+        let session = &mut self.active.as_mut()?.session;
+        session.catch_up();
+        Some(session)
     }
 
     pub fn owns(&self, generation: u64) -> bool {
@@ -131,7 +134,10 @@ impl Pane {
 
     /// Calls a function the movie (or a module) exposed; None if there is none.
     pub fn call(&mut self, name: &str, args: &[Value]) -> Option<Value> {
-        self.session()?.player.call_callback(name, args)
+        let session = self.session()?;
+        // What the call starts is ticked even if the movie was still.
+        session.wake();
+        session.player.call_callback(name, args)
     }
 
     /// The modules wanted now.
@@ -144,6 +150,7 @@ impl Pane {
     fn update_modules(&mut self) {
         let wanted = self.wanted_modules();
         let Some(active) = self.active.as_mut() else { return };
+        active.session.catch_up();
         let player = &mut active.session.player;
         if player.ticks() == 0 {
             return;

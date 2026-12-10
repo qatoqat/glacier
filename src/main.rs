@@ -174,7 +174,6 @@ fn start() -> anyhow::Result<()> {
     }
     crash::install();
     let settings = settings::Settings::load();
-    settings.renderer.apply_env();
     // Two workers: the runtime only waits on sockets, files and timers (the player and renderer run
     // on the main thread), and the default of one per CPU core starts a dozen idle threads, each
     // with its own stack and allocator cache, on a desktop.

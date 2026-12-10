@@ -100,7 +100,7 @@ from glacier's renderer, so tests run in a real session without the desktop's mo
 the game. Its window frame and close button are the client's own, from the prompt library
 `club_penguin.swf` embeds; text uses the server's font library like the client's windows.
 Settings live in `~/.config/glacier/settings.toml`; a renderer choice (auto, vulkan, opengl,
-software) applies on the next start, and `WGPU_BACKEND` still overrides it.
+software; vulkan draws with OpenGL ES for now) applies on the next start.
 
 Web: `cargo run` in `web/` builds the page into `web/dist` and serves it on 127.0.0.1:8890; the
 folder works from any static host and path. Media servers must send CORS headers. The server

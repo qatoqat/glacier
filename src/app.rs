@@ -117,6 +117,9 @@ pub struct App {
     quit: bool,
     /// Pages waiting for the desktop's activation token, oldest first.
     opening: std::collections::VecDeque<Page>,
+    /// A size chosen while the window was fullscreen or maximized, given to it once it left
+    /// (the desktop answers leaving with the size from before).
+    size_after: Option<LogicalSize<f64>>,
     /// The newer release there is, and whether it is being installed.
     update: Option<crate::update::Update>,
     updating: bool,
@@ -161,6 +164,7 @@ impl App {
             pinging: None,
             quit: false,
             opening: Default::default(),
+            size_after: None,
             update: None,
             updating: false,
             current: None,
@@ -689,6 +693,7 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::Resized(size) => {
                 pane.resize(size);
+                self.apply_size_after();
                 self.note_window_size();
             }
             WindowEvent::Focused(focused) => {

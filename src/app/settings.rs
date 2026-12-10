@@ -12,7 +12,8 @@ impl App {
         let mode = self.settings.lock().expect("settings lock").renderer.mode();
         let active = match mode {
             seaweed_embed::RenderMode::Cpu => "seaweed, on the CPU",
-            seaweed_embed::RenderMode::Gpu => "seaweed, on the GPU",
+            seaweed_embed::RenderMode::Gpu => "seaweed, on the GPU (OpenGL ES)",
+            seaweed_embed::RenderMode::Vulkan => "seaweed, on the GPU (Vulkan)",
             seaweed_embed::RenderMode::Auto => "seaweed, CPU or GPU as frames need",
         }
         .to_owned();
@@ -65,15 +66,34 @@ impl App {
     fn apply_window_size(&mut self) {
         let chosen = self.settings.lock().expect("settings lock").new_window.take();
         let (Some(main), Some(chosen)) = (&mut self.main, chosen) else { return };
+        self.size_after = None;
         match chosen.size() {
             Some((width, height)) => {
-                main.window.set_fullscreen(None);
-                main.window.set_maximized(false);
-                if let Some(size) = main.window.request_inner_size(LogicalSize::new(width, height)) {
+                let size = LogicalSize::new(width, height);
+                // Asked to leave fullscreen when it isn't, the desktop still answers with the
+                // size from before it last was, undoing the one chosen here.
+                if main.window.fullscreen().is_some() || main.window.is_maximized() {
+                    self.size_after = Some(size);
+                    main.window.set_fullscreen(None);
+                    main.window.set_maximized(false);
+                } else if let Some(size) = main.window.request_inner_size(size) {
                     main.resize(size);
                 }
             }
             None => main.window.set_fullscreen(Some(Fullscreen::Borderless(None))),
+        }
+    }
+
+    /// Gives the window the size waiting for it to leave fullscreen, once it has.
+    pub(super) fn apply_size_after(&mut self) {
+        let Some(main) = &mut self.main else { return };
+        if main.window.fullscreen().is_some() || main.window.is_maximized() {
+            return;
+        }
+        if let Some(size) = self.size_after.take()
+            && let Some(size) = main.window.request_inner_size(size)
+        {
+            main.resize(size);
         }
     }
 

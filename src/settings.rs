@@ -251,24 +251,15 @@ impl Renderer {
         Self::ALL.iter().find(|(r, _)| *r == self).map(|(_, n)| *n).unwrap_or("auto")
     }
 
-    /// How seaweed draws: on the CPU (software), the GPU (vulkan, opengl: `WGPU_BACKEND`
-    /// picks the API), or auto (the CPU while frames are cheap, the GPU while they are not).
+    /// How seaweed draws: on the CPU (software), the GPU (opengl or vulkan), or auto (the CPU
+    /// while frames are cheap, the GPU while they are not).
     #[cfg(not(target_family = "wasm"))]
     pub fn mode(self) -> seaweed_embed::RenderMode {
         match self {
             Renderer::Auto => seaweed_embed::RenderMode::Auto,
-            Renderer::Vulkan | Renderer::OpenGl => seaweed_embed::RenderMode::Gpu,
+            Renderer::Vulkan => seaweed_embed::RenderMode::Vulkan,
+            Renderer::OpenGl => seaweed_embed::RenderMode::Gpu,
             Renderer::Software => seaweed_embed::RenderMode::Cpu,
-        }
-    }
-
-    /// Software rendering is Mesa's llvmpipe behind OpenGL, chosen by environment variables
-    /// that must be set before any other thread starts.
-    #[cfg(not(target_family = "wasm"))]
-    pub fn apply_env(self) {
-        if self == Renderer::OpenGl && std::env::var_os("WGPU_BACKEND").is_none() {
-            // SAFETY: called first thing in `main`, before glacier starts any thread.
-            unsafe { std::env::set_var("WGPU_BACKEND", "gl") };
         }
     }
 }
