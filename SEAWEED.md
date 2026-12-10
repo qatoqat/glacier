@@ -144,7 +144,32 @@ socket's `mem` (glibc's counters), `heap` (seaweed's object tables) and, with th
 feature, `memprof PATH` (the sampled live heap by call stack, for
 glacier-testkit/memprof-report.py) and `heapwalk PATH` show where it goes.
 
-Not seen offline: other players, chat, the buddy panel, games, a real server's world packets.
+Not seen offline: chat, the buddy panel, games, a real server's world packets.
+
+More of fake_cp.py (2026-12-11): `FAKE_CP_CROWD=N` puts N penguins (outfits from the
+media's paper items) in every room, each walking somewhere new every few seconds; the
+mobile UI's catalogue configs and pictures are served from the media's `play/mobile` (the
+clothing catalogue never opened offline without them); `FAKE_CP_HTTP_SLOW=SECONDS` answers
+one HTTP request at a time, as the local CPPS's Python media server does. The control socket's
+`damage` line gives tick and draw ms, `key ctrl+l` goes back to the launcher, and
+`whyalive FILE PATTERN` (devtools) writes the reference chains keeping AS3 objects of a class
+alive.
+
+Frame cost and memory (2026-12-11, seaweed's frame work; numbers in seaweed's DESIGN.md):
+
+| | before | after |
+|---|---|---|
+| Town idle, local server, user's settings (CPU of a core, 30 s) | 7.5% | 4.2% (Glacier on Ruffle 4.6%) |
+| Town idle offline, GPU (user instructions/s) | 304 M | 145 M |
+| Town with 30 walking penguins offline, GPU | 20% of a core, 5.3 ms a frame drawing | 11%, 1.5-1.9 ms |
+| Clothing catalogue, slow one-at-a-time media server, 20 penguins | not open after 40 s | 9.6 s (the server's queue) |
+| Clothing catalogue, local server | 0.5-2.6 s | 0.5-2.6 s |
+| Back at the launcher after rooms (live, user's settings) | | 302 MB -> 45 MB within a second (fresh launcher 40 MB) |
+| 4 x 22 room changes on the GPU (offline) | | 370 -> 407 -> 462 -> 462 -> 473 MB |
+
+The catalogue keeps ~100 MB per visit after it closes: the client's own (a global signal's
+listener holds the closed catalogue's mediator; `whyalive` shows the chain); Glacier on Ruffle
+grows the same ~110 MB per visit.
 
 ## Live test (when the CPPS testing allows)
 
