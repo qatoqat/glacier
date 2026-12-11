@@ -187,7 +187,8 @@ impl App {
                 );
                 #[cfg(not(target_os = "linux"))]
                 let malloc = String::new();
-                format!("ok{malloc}")
+                let (used, resident) = seaweed_alloc::stats();
+                format!("ok{malloc} small_used={} small_resident={}", used >> 10, resident >> 10)
             }
             // The engine's heap numbers (objects of both VMs, display objects) as JSON.
             #[cfg(feature = "devtools")]

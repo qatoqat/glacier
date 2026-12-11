@@ -52,8 +52,10 @@ static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 #[cfg(all(feature = "memprof", not(feature = "mimalloc")))]
 #[global_allocator]
 static ALLOC: memprof::Profiler = memprof::Profiler;
-// `small_alloc.rs` (the main thread's small blocks in size-class pages) needs Ruffle's
-// allocation hints; on seaweed glacier uses glibc's allocator as it is.
+// The main thread's small blocks in size-class pages (seaweed-alloc, once `small_alloc.rs`).
+#[cfg(not(any(feature = "memprof", feature = "mimalloc")))]
+#[global_allocator]
+static ALLOC: seaweed_alloc::SmallAlloc = seaweed_alloc::SmallAlloc;
 use url::Url;
 use winit::event_loop::EventLoop;
 
@@ -173,6 +175,8 @@ fn start() -> anyhow::Result<()> {
         libc::prctl(libc::PR_SET_THP_DISABLE, 1, 0, 0, 0);
     }
     crash::install();
+    #[cfg(not(feature = "mimalloc"))]
+    seaweed_alloc::enable();
     let settings = settings::Settings::load();
     // Two workers: the runtime only waits on sockets, files and timers (the player and renderer run
     // on the main thread), and the default of one per CPU core starts a dozen idle threads, each

@@ -4,39 +4,34 @@
 /// String, List, Object, as Ruffle's was).
 pub use seaweed_embed::ExtValue as Value;
 
-/// A body shared without copying (a memory-mapped cached SWF) until the engine takes it.
-#[derive(Clone)]
-pub struct SwfBytes(std::sync::Arc<dyn AsRef<[u8]> + Send + Sync>);
-
-impl SwfBytes {
-    pub fn new(data: impl AsRef<[u8]> + Send + Sync + 'static) -> Self {
-        Self(std::sync::Arc::new(data))
-    }
-
-    pub fn to_vec(&self) -> Vec<u8> {
-        (*self.0).as_ref().to_vec()
-    }
-}
+/// A body shared without copying: a movie uses a memory-mapped cached SWF in place.
+pub use seaweed_embed::Bytes as SwfBytes;
 
 /// A memory-mapped file's bytes.
 struct Mapped(std::sync::Arc<memmap2::Mmap>);
 
-impl AsRef<[u8]> for Mapped {
-    fn as_ref(&self) -> &[u8] {
+// SAFETY: a mapping stays where it is while the map lives, and cache files are never written in
+// place (media_cache.rs, `map`).
+unsafe impl seaweed_embed::BytesOwner for Mapped {
+    fn bytes(&self) -> &[u8] {
         &self.0
     }
-}
 
-impl SwfBytes {
-    pub fn mapped(map: std::sync::Arc<memmap2::Mmap>) -> Self {
-        Self::new(Mapped(map))
+    /// Takes the pages out of this process's memory (they stay in the system's cache).
+    fn idle(&self) {
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        if inexact::on(inexact::RELEASE_MAPPED) {
+            // SAFETY: advice on this mapping's own range, read-only and never written: every
+            // page reads back from the file unchanged.
+            unsafe {
+                libc::madvise(self.0.as_ptr() as *mut libc::c_void, self.0.len(), libc::MADV_DONTNEED);
+            }
+        }
     }
 }
 
-impl From<Vec<u8>> for SwfBytes {
-    fn from(bytes: Vec<u8>) -> Self {
-        Self::new(bytes)
-    }
+pub fn mapped(map: std::sync::Arc<memmap2::Mmap>) -> SwfBytes {
+    SwfBytes::from_owner(Mapped(map))
 }
 
 /// glacier's optional optimizations that may differ from Flash Player, behind Settings > Misc >

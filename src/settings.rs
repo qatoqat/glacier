@@ -289,7 +289,8 @@ impl Settings {
         session.set_crop(self.crop() as f32);
         crate::engine::inexact::set(self.optimization_mask());
         // Smooth motion is the desktop's to set (app/settings.rs; the web player has none yet).
-        // Ruffle-fork features with no seaweed counterpart (SEAWEED.md): GC pacing, sharp text.
+        // Ruffle-fork features with no seaweed counterpart (SEAWEED.md): GC pacing.
+        session.set_sharp_text(self.sharp_text);
     }
 
     /// The share of the game left out at each edge.

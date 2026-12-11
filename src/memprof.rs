@@ -13,7 +13,7 @@
 
 use std::alloc::{GlobalAlloc, Layout};
 // glibc's allocator (small_alloc.rs needed Ruffle's allocation hints).
-use std::alloc::System as Inner;
+use seaweed_alloc::SmallAlloc as Inner;
 use std::cell::Cell;
 use std::ffi::c_void;
 use std::sync::Mutex;

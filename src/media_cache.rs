@@ -10,7 +10,6 @@
 
 use crate::paths;
 use crate::prefetch::Body;
-use crate::engine::SwfBytes;
 use serde::{Deserialize, Serialize};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{Read, Write};
@@ -217,7 +216,7 @@ impl Cached {
 
     fn into_body(self) -> Body {
         match self {
-            Cached::Mapped(map) => Body::Shared(SwfBytes::mapped(map)),
+            Cached::Mapped(map) => Body::Shared(crate::engine::mapped(map)),
             Cached::Read(bytes) => Body::Owned(bytes),
         }
     }
@@ -367,7 +366,7 @@ mod mapped {
     }
 }
 
-fn map(file: &std::path::Path) -> Option<Arc<memmap2::Mmap>> {
+pub fn map(file: &std::path::Path) -> Option<Arc<memmap2::Mmap>> {
     let file = std::fs::File::open(file).ok()?;
     // SAFETY: cache files are never written in place once stored, only replaced by a rename
     // (`replace`) or deleted, which leave an existing mapping's file as it was.
@@ -376,7 +375,7 @@ fn map(file: &std::path::Path) -> Option<Arc<memmap2::Mmap>> {
 
 /// Writes `bytes` to `file` by renaming a new file over it; the new file's name is this
 /// write's own, as the same file can be stored twice at once.
-fn replace(file: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+pub fn replace(file: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     let temp = temp(file);
     std::fs::write(&temp, bytes).and_then(|()| std::fs::rename(&temp, file))
 }

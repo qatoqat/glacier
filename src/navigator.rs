@@ -119,7 +119,7 @@ impl Routes {
         }
         if let Some(body) = self.preloaded.lock().expect("preloaded lock").remove(url.as_str()) {
             tracing::debug!("fetch {asked} -> preloaded {url}");
-            return reply.send(Response::Ok { body: body.to_vec(), status: 200 });
+            return reply.send(Response::Shared { body, status: 200 });
         }
         if url.scheme() == "file" {
             let Ok(path) = url.to_file_path() else {
@@ -144,7 +144,7 @@ impl Routes {
                 match crate::media_cache::get(&url).await {
                     Ok((body, at)) => {
                         tracing::debug!("fetch {asked} -> media {at}");
-                        reply.send(Response::Ok { body: body.into_vec(), status: 200 });
+                        reply.send(body.into_response(200));
                     }
                     Err(e) => {
                         tracing::debug!("fetch {asked} failed: {e}");

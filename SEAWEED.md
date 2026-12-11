@@ -62,7 +62,7 @@ Status words: **done** (seaweed has it and this branch uses it), **partial**, **
 | `UiBackend::load_device_font` from the servers' font libraries (`FontUi`) | `seaweed_core::text::add_device_font_library(swf)`: a SWF's fonts stand for device fonts of their names (`_cpBurbankSmall` answers `cpBurbankSmall`), parsed when first asked | done |
 | Clipboard (arboard) | Ctrl+V sends the system clipboard in (`InputEvent::Clipboard`), Ctrl+C/X copy the field's selection out | done |
 | `MouseCursor` (arrow, hand, ibeam, grab) | arrow, hand (buttons, button-mode sprites, links) and I-beam (selectable text), in both VMs, and AS3 `Mouse.cursor`'s named cursors; Ruffle never shows grab either | done |
-| `set_sharp_text` | seaweed's own text rasterization | drop |
+| `set_sharp_text` | `Session::set_sharp_text` (off by default in seaweed; Glacier's setting is on by default); a gliding text moves by whole pixels as one picture | done |
 
 ## Glacier's engine tuning in the Ruffle fork
 

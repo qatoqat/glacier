@@ -12,7 +12,7 @@ use winit::event_loop::EventLoopProxy;
 /// What glacier downloads before a client starts.
 #[derive(Default)]
 pub struct Prefetched {
-    pub fonts: Vec<Vec<u8>>,
+    pub fonts: Vec<SwfBytes>,
     /// Absolute URL → body, served from memory when the client asks for it.
     pub files: HashMap<String, SwfBytes>,
     /// Room id → display name, for the buddy panel.
@@ -160,24 +160,25 @@ fn font_cache() -> PathBuf {
 }
 
 /// A font library from the on-disk cache, downloading it the first time.
-async fn font_library(url: &str) -> anyhow::Result<Vec<u8>> {
+async fn font_library(url: &str) -> anyhow::Result<SwfBytes> {
     let name: String = url.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
     let path = font_cache().join(format!("{name}.swf"));
-    if let Ok(bytes) = std::fs::read(&path) {
-        return Ok(bytes);
+    if let Some(map) = crate::media_cache::map(&path) {
+        return Ok(crate::engine::mapped(map));
     }
     let bytes = get(url).await?;
     std::fs::create_dir_all(font_cache())?;
-    std::fs::write(&path, &bytes)?;
-    Ok(bytes)
+    // Never in place: another glacier may have the file mapped.
+    crate::media_cache::replace(&path, &bytes)?;
+    Ok(crate::media_cache::map(&path).map_or_else(|| bytes.into(), crate::engine::mapped))
 }
 
 /// Every cached font library, so the launcher can use the servers' fonts too.
-pub fn cached_fonts() -> Vec<Vec<u8>> {
+pub fn cached_fonts() -> Vec<SwfBytes> {
     let Ok(entries) = std::fs::read_dir(font_cache()) else {
         return Vec::new();
     };
-    entries.flatten().filter_map(|entry| std::fs::read(entry.path()).ok()).collect()
+    entries.flatten().filter_map(|entry| crate::media_cache::map(&entry.path()).map(crate::engine::mapped)).collect()
 }
 
 /// A response body: bytes of its own, or shared ones such as a memory-mapped cached SWF,
@@ -188,6 +189,15 @@ pub enum Body {
 }
 
 impl Body {
+    /// As the engine takes it: a shared body is used where it is.
+    pub fn into_response(self, status: u16) -> seaweed_core::loader::Response {
+        use seaweed_core::loader::Response;
+        match self {
+            Body::Owned(body) => Response::Ok { body, status },
+            Body::Shared(body) => Response::Shared { body, status },
+        }
+    }
+
     pub fn into_vec(self) -> Vec<u8> {
         match self {
             Body::Owned(bytes) => bytes,

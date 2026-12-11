@@ -88,13 +88,13 @@ pub fn letterbox(color: u32) -> Rgba {
 }
 
 /// The root movie's bytes: fetched before the player started, or one of glacier's own files.
-fn root_bytes(movie: &mut Movie) -> anyhow::Result<Vec<u8>> {
+fn root_bytes(movie: &mut Movie) -> anyhow::Result<crate::engine::SwfBytes> {
     if let Some(body) = movie.prefetched.files.remove(movie.url.as_str()) {
-        return Ok(body.to_vec());
+        return Ok(body);
     }
     if movie.url.scheme() == "file" {
         let path = movie.url.to_file_path().map_err(|()| anyhow::anyhow!("bad path {}", movie.url))?;
-        return Ok(std::fs::read(path)?);
+        return Ok(std::fs::read(path)?.into());
     }
     anyhow::bail!("{} was not fetched", movie.url)
 }
@@ -115,8 +115,7 @@ pub fn start(
         audio: true,
         ..SessionOptions::default()
     };
-    let mut session = Session::new(Arc::clone(window), &swf, options).map_err(|e| anyhow::anyhow!(e))?;
-    drop(swf);
+    let mut session = Session::new(Arc::clone(window), swf, options).map_err(|e| anyhow::anyhow!(e))?;
     let page = movie.page_url.clone().unwrap_or_else(|| movie.url.clone());
     let preloaded = std::mem::take(&mut movie.prefetched.files);
     let routes = Routes::new(page, movie.media_root.clone(), movie.sockets.clone(), preloaded, proxy.clone(), skip);
