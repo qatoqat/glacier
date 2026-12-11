@@ -1,6 +1,9 @@
 //! Server media (SWFs, sounds, images) kept on disk between runs, so rooms and outfits seen
-//! before load without downloading them again. A copy is used as is within the server's
-//! `max-age`; after that it is revalidated (`If-None-Match` / `If-Modified-Since`, or fetched
+//! before load without downloading them again. A copy is used as is while it is fresh (the
+//! server's `max-age` or `Expires`, or the tenth of its age a browser takes when neither is
+//! said), and for a while after that too, with a question to the server once the loading is
+//! over, whose answer counts from the next use (`Use`). Older ones are revalidated first
+//! (`If-None-Match` / `If-Modified-Since`, or fetched
 //! again without a validator), a 304 keeping it and a 200 replacing it, and with the server
 //! unreachable a stale copy still beats failing. zlib SWFs are stored inflated, done off the main thread once, so loading
 //! them skips that too, and are memory-mapped rather than read: a movie uses the mapped file in
@@ -28,6 +31,9 @@ struct Meta {
     etag: Option<String>,
     last_modified: Option<String>,
     max_age: u64,
+    /// The server wants to be asked each time (`no-cache`, `must-revalidate`).
+    #[serde(default)]
+    ask: bool,
     /// When the server last confirmed this copy (unix seconds).
     checked: u64,
     len: usize,
@@ -40,15 +46,94 @@ pub fn cacheable(url: &Url) -> bool {
         && url.path().rsplit('.').next().is_some_and(|ext| MEDIA.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
-/// The body for `url` (from disk when the server agrees it is current) and the final URL.
-pub async fn get(url: &Url) -> anyhow::Result<(Body, String)> {
-    let key = key(url);
-    let cached = blocking(move || read(key)).await;
-    if let Some((meta, body)) = &cached
-        && now().saturating_sub(meta.checked) < meta.max_age
-    {
-        return Ok((body.clone().into_body(), meta.url.clone()));
+/// How a stored copy may be used now.
+#[derive(Debug, PartialEq)]
+enum Use {
+    AsIs,
+    /// Now, with the server asked later (`later`). A client loads some 230 files one after
+    /// another up to its first room: asking about each first took a round trip each time, and
+    /// its loading bar emptied in each.
+    AskLater,
+    AskFirst,
+}
+
+const DAY: u64 = 24 * 60 * 60;
+/// How long past its freshness a copy is used with the question later. One with a version in
+/// its address gets another address when it changes.
+const LATER: u64 = DAY;
+const VERSIONED_LATER: u64 = 30 * DAY;
+
+impl Meta {
+    fn usable(&self, url: &Url, now: u64) -> Use {
+        let until = self.checked.saturating_add(self.max_age);
+        if now < until {
+            return Use::AsIs;
+        }
+        let versioned = url.query_pairs().any(|(name, value)| name.to_ascii_lowercase().contains("version") && !value.is_empty());
+        let later = if versioned { VERSIONED_LATER } else { LATER };
+        if !self.ask && now - until < later { Use::AskLater } else { Use::AskFirst }
     }
+}
+
+/// When a file was last asked for (milliseconds of this run).
+static ASKED: AtomicU64 = AtomicU64::new(0);
+
+fn run_ms() -> u64 {
+    static START: OnceLock<std::time::Instant> = OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64
+}
+
+/// Asks the server about a copy already used: once a run, two at a time, and when nothing was
+/// loaded for a few seconds. What it says counts from the file's next use.
+fn later(url: &Url) {
+    static SEEN: Mutex<std::collections::BTreeSet<u64>> = Mutex::new(std::collections::BTreeSet::new());
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+    const QUIET: u64 = 4000;
+    let key = key(url);
+    if !SEEN.lock().expect("later lock").insert(key) {
+        return;
+    }
+    let url = url.clone();
+    tokio::spawn(async move {
+        let wait = || (QUIET + 50).saturating_sub(run_ms().saturating_sub(ASKED.load(Ordering::Relaxed)));
+        loop {
+            tokio::time::sleep(std::time::Duration::from_millis(wait())).await;
+            if wait() > 50 {
+                continue;
+            }
+            let Ok(_slot) = SLOTS.acquire().await else { return };
+            if wait() > 50 {
+                continue;
+            }
+            let cached = blocking(move || read(key)).await;
+            if let Err(e) = fetch(&url, key, cached).await {
+                tracing::debug!("cache: {url}: {e}");
+            }
+            return;
+        }
+    });
+}
+
+/// The body for `url` (from disk while that may be used) and the final URL.
+pub async fn get(url: &Url) -> anyhow::Result<(Body, String)> {
+    ASKED.store(run_ms(), Ordering::Relaxed);
+    let key = key(url);
+    match blocking(move || read(key)).await {
+        Some((meta, body)) => match meta.usable(url, now()) {
+            Use::AskFirst => fetch(url, key, Some((meta, body))).await,
+            usable => {
+                if usable == Use::AskLater {
+                    later(url);
+                }
+                Ok((body.into_body(), meta.url))
+            }
+        },
+        None => fetch(url, key, None).await,
+    }
+}
+
+/// Asks the server for `url`, or whether the copy `cached` is current.
+async fn fetch(url: &Url, key: u64, cached: Option<(Meta, Cached)>) -> anyhow::Result<(Body, String)> {
     let mut request = client().get(url.as_str());
     if let Some((meta, _)) = &cached {
         if let Some(etag) = &meta.etag {
@@ -66,7 +151,15 @@ pub async fn get(url: &Url) -> anyhow::Result<(Body, String)> {
         && let Some((mut meta, body)) = cached
     {
         meta.checked = now();
-        meta.max_age = max_age(response.headers()).unwrap_or(meta.max_age);
+        // A 304 may leave out what did not change.
+        let mut headers = response.headers().clone();
+        let said = ["cache-control", "expires"].iter().any(|name| headers.contains_key(*name));
+        if let Some(modified) = meta.last_modified.as_ref().and_then(|m| m.parse().ok()) {
+            headers.entry("last-modified").or_insert(modified);
+        }
+        if said || meta.max_age == 0 {
+            (meta.max_age, meta.ask) = freshness(&headers);
+        }
         blocking(move || write_meta(key, &meta)).await;
         tracing::debug!("cache: {url} not modified");
         return Ok((body.into_body(), url.to_string()));
@@ -79,7 +172,7 @@ pub async fn get(url: &Url) -> anyhow::Result<(Body, String)> {
     let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
     let (etag, last_modified) = (header("etag"), header("last-modified"));
     let no_store = header("cache-control").is_some_and(|c| c.contains("no-store"));
-    let max_age = max_age(&headers).unwrap_or(0);
+    let (max_age, ask) = freshness(&headers);
     // Worth keeping if it may be reused for a while, or confirmed later with a validator.
     if no_store || (max_age == 0 && etag.is_none() && last_modified.is_none()) {
         return match response.bytes().await {
@@ -132,7 +225,7 @@ pub async fn get(url: &Url) -> anyhow::Result<(Body, String)> {
             Some(mapped) => (mapped.len(), hash(&mapped)),
             None => std::fs::read(&written).map_or((0, hash(&[])), |b| (b.len(), hash(&b))),
         };
-        let meta = Meta { url: url_text, etag, last_modified, max_age, checked: now(), len, hash };
+        let meta = Meta { url: url_text, etag, last_modified, max_age, ask, checked: now(), len, hash };
         let old = std::fs::metadata(&bin).map_or(0, |m| m.len());
         if let Err(e) = std::fs::rename(&written, &bin) {
             tracing::warn!("cache: couldn't store {}: {e}", meta.url);
@@ -143,7 +236,10 @@ pub async fn get(url: &Url) -> anyhow::Result<(Body, String)> {
         write_meta(key, &meta);
         stored(old, len as u64);
         match map(&bin) {
-            Some(mapped) if mapped.len() == len => Cached::Mapped(mapped).into_body(),
+            Some(mapped) if mapped.len() == len => {
+                mapped::keep(&mapped);
+                Cached::Mapped(mapped).into_body()
+            }
             _ => Body::Owned(std::fs::read(&bin).unwrap_or_default()),
         }
     })
@@ -241,10 +337,32 @@ fn read(key: u64) -> Option<(Meta, Cached)> {
 /// Mapped files' pages, all read once by the hash check and again by parsing, count in the
 /// process's memory although the kernel can always drop and re-read them: with
 /// `crate::engine::inexact::RELEASE_MAPPED`, they're let go of after loading and every 20 s.
+/// Code goes at the same times (`release_code`).
 mod mapped {
-    use std::sync::{Arc, Mutex, Once, Weak};
+    use std::sync::{Arc, Condvar, Mutex, Once, Weak};
+    use std::time::Duration;
 
     static MAPS: Mutex<Vec<Weak<memmap2::Mmap>>> = Mutex::new(Vec::new());
+
+    /// A file was mapped since the last look.
+    static NEW: Mutex<bool> = Mutex::new(false);
+    static MAPPED: Condvar = Condvar::new();
+
+    /// Waits for the end of a burst of loading (the client's start, a room): 3 s without a new
+    /// file. What it touched, the GPU driver's start among it, is mostly not needed again.
+    /// Returns after 20 s without one too.
+    fn wait() {
+        let new = NEW.lock().expect("maps lock");
+        let (mut new, _) = MAPPED.wait_timeout_while(new, Duration::from_secs(20), |new| !*new).expect("maps lock");
+        for _ in 0..6 {
+            if !std::mem::take(&mut *new) {
+                return;
+            }
+            drop(new);
+            std::thread::sleep(Duration::from_secs(3));
+            new = NEW.lock().expect("maps lock");
+        }
+    }
 
     fn on() -> bool {
         crate::engine::inexact::on(crate::engine::inexact::RELEASE_MAPPED)
@@ -337,16 +455,19 @@ mod mapped {
         }
     }
 
+    /// (Not let go of here: the movie is about to be read from these pages, and what is waited
+    /// for longest is a loading screen's next file.)
     pub(super) fn keep(map: &Arc<memmap2::Mmap>) {
-        if on() {
-            release(map);
-        }
         MAPS.lock().expect("maps lock").push(Arc::downgrade(map));
+        *NEW.lock().expect("maps lock") = true;
+        MAPPED.notify_one();
         static SWEEP: Once = Once::new();
         SWEEP.call_once(|| {
             let _ = std::thread::Builder::new().name("release-mapped".into()).spawn(|| {
                 loop {
-                    std::thread::sleep(std::time::Duration::from_secs(20));
+                    // Files that come one by one do not have it run all the time.
+                    std::thread::sleep(Duration::from_secs(4));
+                    wait();
                     if crate::engine::inexact::on(crate::engine::inexact::RELEASE_CODE) {
                         release_code();
                     }
@@ -441,12 +562,29 @@ fn trim() {
     TOTAL.store(total, Ordering::Relaxed);
 }
 
-fn max_age(headers: &reqwest::header::HeaderMap) -> Option<u64> {
-    let control = headers.get("cache-control")?.to_str().ok()?;
-    if control.contains("no-cache") {
-        return Some(0);
+/// For how many seconds an answer is fresh (RFC 9111, 4.2), and whether the server wants to be
+/// asked each time after that.
+fn freshness(headers: &reqwest::header::HeaderMap) -> (u64, bool) {
+    let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or_default();
+    let date = |name: &str| httpdate::parse_http_date(text(name)).ok();
+    let control = text("cache-control").to_ascii_lowercase();
+    let has = |directive: &str| control.split(',').any(|part| part.trim() == directive);
+    if has("no-cache") || has("no-store") {
+        return (0, true);
     }
-    control.split(',').find_map(|part| part.trim().strip_prefix("max-age=")?.parse().ok())
+    let ask = has("must-revalidate");
+    if let Some(age) = control.split(',').find_map(|part| part.trim().strip_prefix("max-age=")?.trim_matches('"').parse().ok()) {
+        // "max-age=0" alone asks for it too.
+        return (age, ask || age == 0);
+    }
+    let now = date("date").unwrap_or_else(SystemTime::now);
+    if headers.contains_key("expires") {
+        let left = date("expires").and_then(|at| at.duration_since(now).ok()).map_or(0, |left| left.as_secs());
+        return (left, ask || left == 0);
+    }
+    // Nothing said: a tenth of the file's age, as browsers do (4.2.2), a week at most.
+    let age = date("last-modified").and_then(|at| now.duration_since(at).ok()).map_or(0, |age| age.as_secs());
+    ((age / 10).min(7 * DAY), ask)
 }
 
 pub fn client() -> &'static reqwest::Client {
@@ -504,12 +642,46 @@ mod tests {
     }
 
     #[test]
-    fn reads_max_age() {
-        let mut headers = reqwest::header::HeaderMap::new();
-        headers.insert("cache-control", "public, max-age=300".parse().unwrap());
-        assert_eq!(max_age(&headers), Some(300));
-        headers.insert("cache-control", "no-cache".parse().unwrap());
-        assert_eq!(max_age(&headers), Some(0));
+    fn reads_freshness() {
+        let of = |pairs: &[(&'static str, &str)]| {
+            let mut headers = reqwest::header::HeaderMap::new();
+            for (name, value) in pairs {
+                headers.insert(*name, value.parse().unwrap());
+            }
+            freshness(&headers)
+        };
+        assert_eq!(of(&[("cache-control", "public, max-age=300")]), (300, false));
+        assert_eq!(of(&[("cache-control", "max-age=300, must-revalidate")]), (300, true));
+        assert_eq!(of(&[("cache-control", "no-cache")]), (0, true));
+        assert_eq!(of(&[("cache-control", "max-age=0")]), (0, true));
+        let date = ("date", "Fri, 11 Dec 2026 12:00:00 GMT");
+        assert_eq!(of(&[date, ("expires", "Fri, 11 Dec 2026 13:00:00 GMT")]), (3600, false));
+        assert_eq!(of(&[date, ("expires", "0")]), (0, true));
+        assert_eq!(of(&[date, ("last-modified", "Fri, 11 Dec 2026 02:00:00 GMT")]), (3600, false));
+        assert_eq!(of(&[date, ("last-modified", "Sat, 11 Dec 2010 12:00:00 GMT")]), (7 * DAY, false));
+        assert_eq!(of(&[]), (0, false));
+    }
+
+    #[test]
+    fn says_how_a_copy_may_be_used() {
+        let meta = |max_age, ask| Meta {
+            url: String::new(),
+            etag: None,
+            last_modified: None,
+            max_age,
+            ask,
+            checked: 1000,
+            len: 0,
+            hash: 0,
+        };
+        let plain = Url::parse("http://a/room.swf").unwrap();
+        let versioned = Url::parse("http://a/room.swf?contentVersion=84421").unwrap();
+        assert_eq!(meta(300, false).usable(&plain, 1299), Use::AsIs);
+        assert_eq!(meta(300, false).usable(&plain, 1300), Use::AskLater);
+        assert_eq!(meta(300, true).usable(&plain, 1300), Use::AskFirst);
+        assert_eq!(meta(300, false).usable(&plain, 1300 + DAY), Use::AskFirst);
+        assert_eq!(meta(300, false).usable(&versioned, 1300 + DAY), Use::AskLater);
+        assert_eq!(meta(0, true).usable(&versioned, 1000), Use::AskFirst);
     }
 
     /// A server answering one request each: first the file with an ETag, then 304 to a

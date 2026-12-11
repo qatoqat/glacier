@@ -12,7 +12,8 @@
   joined, each walking somewhere new every few seconds (for measuring a busy room).
   FAKE_CP_BASE=N moves all of it to N+80, N+1, N+2, N+11 and N+12 (default 39000), so that
   two can run at once. FAKE_CP_HTTP_SLOW=SECONDS answers one HTTP request at a time, each after that long (a
-  single-threaded media server such as the local CPPS's).
+  single-threaded media server such as the local CPPS's). FAKE_CP_HTTP_RTT=SECONDS answers all
+  at once but each after that long (a server far away).
 
 Usage: python3 -I fake_cp.py MEDIA_DIR LOG_FILE
 """
@@ -50,6 +51,7 @@ SERVERS_XML = f"""<?xml version="1.0" encoding="UTF-8"?>
 
 EMPTY = ()
 HTTP_SLOW = float(os.environ.get("FAKE_CP_HTTP_SLOW", "0"))
+HTTP_RTT = float(os.environ.get("FAKE_CP_HTTP_RTT", "0"))
 # The play page's own files (Friends configuration, the services list), next to the media.
 PLAY = os.path.join(os.path.dirname(MEDIA), "play")
 
@@ -75,8 +77,8 @@ class Media(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
 
     def do_GET(self):
-        if HTTP_SLOW:
-            time.sleep(HTTP_SLOW)
+        if HTTP_SLOW or HTTP_RTT:
+            time.sleep(HTTP_SLOW or HTTP_RTT)
         path = self.path.split("?")[0]
         if path.endswith("/servers.xml"):
             return self.answer(SERVERS_XML)

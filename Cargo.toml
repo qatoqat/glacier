@@ -13,6 +13,8 @@ seaweed-alloc = { path = "../seaweed-merged/crates/alloc" }
 seaweed-embed = { path = "../seaweed-merged/crates/embed", features = ["audio"] }
 swf = "0.4"
 winit = "0.30.13"
+# Dates in HTTP headers (media_cache.rs).
+httpdate = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "sync"] }
 async-task = "4.7.1"
 url = "2"

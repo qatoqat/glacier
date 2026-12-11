@@ -14,10 +14,13 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # seaweed (a SWF player in Rust), as on the desktop (../Cargo.toml): a checkout next to glacier.
-seaweed-core = { path = "../../seaweed/crates/core" }
-seaweed-embed = { path = "../../seaweed/crates/embed", features = ["audio"] }
+seaweed-core = { path = "../../seaweed-merged/crates/core" }
+seaweed-alloc = { path = "../../seaweed-merged/crates/alloc" }
+seaweed-embed = { path = "../../seaweed-merged/crates/embed", features = ["audio"] }
 swf = "0.4"
 winit = { version = "0.30.13", default-features = false, features = ["android-native-activity", "rwh_06"] }
+# Dates in HTTP headers (media_cache.rs).
+httpdate = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "sync"] }
 url = "2"
 serde = { version = "1", features = ["derive"] }

@@ -122,7 +122,13 @@ impl App {
         main.side_bar = settings.side_bar;
         if let Some(session) = main.session() {
             settings.apply_to(session);
-            let fps = if settings.motion_fps == crate::settings::VSYNC { 0.0 } else { f32::from(settings.motion_fps) };
+            let fps = match settings.motion_fps {
+                // winit does not know a phone's rate.
+                #[cfg(target_os = "android")]
+                crate::settings::VSYNC => crate::android::refresh_rate() as f32 / 1000.0,
+                crate::settings::VSYNC => 0.0,
+                fps => f32::from(fps),
+            };
             session.set_smooth_motion(motion(&settings), fps);
             if session.flash_redraws() != crate::settings::redraws() {
                 session.set_flash_redraws(crate::settings::redraws());

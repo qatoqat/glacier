@@ -53,7 +53,7 @@ Status words: **done** (seaweed has it and this branch uses it), **partial**, **
 | `navigate_to_url` (leaving the page reloads the client; links open in the browser) | navigator.rs | `Embedder::navigate` | done |
 | `FutureSpawner`, `OwnedFuture`, `SuccessResponse`, `SwfBytes` (memory-mapped bodies) | player.rs, prefetch.rs, media_cache.rs | tokio tasks; bodies are `Vec<u8>` (`engine::SwfBytes` keeps the map until the engine copies it) | partial (seaweed holds a copy of each SWF) |
 | `connect_socket`, `SocketAction`, `ConnectionState` | navigator.rs, websocket.rs | `SocketHost` through `seaweed_embed::net::HostSockets`: tokio TCP or the server's WebSocket proxy per `host:port` | done |
-| `set_tls_roots`, `with_tls_roots` | android.rs, media_cache.rs | Glacier's reqwest with the phone's certificate authorities (`android::certificates`, `tls_certs_only`) | done (built; not yet run on the phone) |
+| `set_tls_roots`, `with_tls_roots` | android.rs, media_cache.rs | Glacier's reqwest with the phone's certificate authorities (`android::certificates`, `tls_certs_only`) | done |
 
 ## Fonts, text, clipboard, cursor
 
@@ -95,7 +95,7 @@ Found by running the vanilla client offline with seaweed-embed's `headless` exam
 |---|---|
 | Desktop (Linux) | done: built (debug and release) and run offline (below). Windows: not built on this branch |
 | Web (`web/`) | done: seaweed's web player (seaweed-web's `host`) with the launcher, in-game UI, settings, F3 stats, saves and WebSocket sockets; built and run offline in a headless browser (below) |
-| Android (`android/`) | built: the desktop program on seaweed-embed in a NativeActivity, app id `com.qatoqat.glacier.seaweed` (beside Glacier on Ruffle); installed for the phone's user 10, not yet run there (below) |
+| Android (`android/`) | built: the desktop program on seaweed-embed in a NativeActivity, app id `com.qatoqat.glacier.seaweed` (beside Glacier on Ruffle); runs on the phone (below) |
 
 ## The 25 files that used Ruffle
 
@@ -249,9 +249,22 @@ in window pixels and `EditText::is_password`, after each tap and frame) in place
 tracker, and gives media_cache's HTTP client the phone's certificate authorities in place of
 `set_tls_roots`. 14.8 MB APK (the Ruffle release: 19.9 MB).
 
-Not yet seen running: installed for the phone's user 10 (`adb install --user 10`), but the
-phone's current user was the owner, and Android doesn't start an activity of a user that isn't
-the current one ("Can't resume non-current user"). To test: with user 10 in front,
+Runs on a Pixel 8 since 2026-12-11. Club Penguin offline, Town, the 2400 x 1080 screen at 120 Hz:
+
+| | fps | CPU | PSS |
+|---|---|---|---|
+| 20 penguins walking, as first built (no GPU: the window was the CPU's for good) | 46 | 2.5 cores | 380 MB |
+| the same on OpenGL ES | 116-120 | 1.0-1.3 GHz, 1.1 cores | 550-570 MB |
+| the same on Vulkan | 111-118 | 1.0-1.1 GHz, 0.9 cores | 600-630 MB |
+| alone, standing / walking (OpenGL ES) | 120 | 0.60 / 0.85 GHz | 475 MB |
+
+About 115 MB of each PSS are libraries shared with all apps, 240-290 graphics. The Ruffle build
+needed about 0.35 GHz when walking.
+
+In the background the session lets go of the window and the GPU (`Session::suspend`, `resume`).
+The frame rate "display" is the phone's own, which winit does not know (`android::refresh_rate`).
+
+To test: with user 10 in front,
 `adb reverse tcp:49080 tcp:49080` (and 49001, 49002), fake_cp with `FAKE_CP_BASE=49000`,
 `am start --user 10 -n com.qatoqat.glacier.seaweed/com.qatoqat.glacier.Main`, then add
 `127.0.0.1:49080` in the launcher.

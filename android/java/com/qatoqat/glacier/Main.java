@@ -110,6 +110,8 @@ public class Main extends NativeActivity {
     private boolean emptying;
     /** How far down the selected text field ends, in window pixels. */
     private int fieldAt;
+    /** The game asked for the keyboard since the app was last in front. */
+    private boolean asked;
     /** The keyboard stays open. */
     private boolean always;
     /** Of the last keyboard, to show that again. */
@@ -175,8 +177,9 @@ public class Main extends NativeActivity {
         getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
             int over = insets.getInsets(WindowInsets.Type.ime()).bottom;
             // Measured once, before the window moves: moved up, the keyboard covers less of it.
-            if (!insets.isVisible(WindowInsets.Type.ime())) covered = 0;
-            else if (covered == 0) {
+            if (!insets.isVisible(WindowInsets.Type.ime())) {
+                covered = 0;
+            } else if (covered == 0) {
                 covered = over;
                 view.removeCallbacks(settle);
                 view.postDelayed(settle, 500);
@@ -207,6 +210,7 @@ public class Main extends NativeActivity {
     @Override
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
+        if (!focused) asked = false;
         WindowInsetsController bars = getWindow().getInsetsController();
         if (focused && bars != null) {
             bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
@@ -216,6 +220,11 @@ public class Main extends NativeActivity {
         if (focused && field != null) field.postDelayed(() -> {
             if (always && hasWindowFocus()) keyboard(true, password, 0);
         }, 400);
+        // A keyboard put away before may open itself again when the screen turns on the way back
+        // from another app (Android's own does); the game opens it when it is wanted.
+        if (focused && field != null && bars != null) for (int later : new int[] {100, 500, 1000}) field.postDelayed(() -> {
+            if (!always && !asked && hasWindowFocus()) bars.hide(WindowInsets.Type.ime());
+        }, later);
     }
 
     private void changed(String text) {
@@ -311,6 +320,7 @@ public class Main extends NativeActivity {
             field.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI
                 | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
             empty();
+            asked = true;
             field.requestFocus();
             keyboards.restartInput(field);
             keyboards.showSoftInput(field, 0);

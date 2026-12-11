@@ -208,9 +208,20 @@ impl App {
             skip.extend(more.split(',').filter(|s| !s.is_empty()).map(str::to_owned));
         }
         let settings = self.settings.lock().expect("settings lock").clone();
+        // Android: a window has one surface, which the old movie lets go of first.
+        #[cfg(target_os = "android")]
+        if let Some(old) = main.session() {
+            old.suspend();
+        }
         match player::start(movie, bridge, &main.window, &self.proxy, skip, &settings) {
             Ok(active) => main.set(Some(active)),
-            Err(e) => tracing::error!("Couldn't start player: {e}"),
+            Err(e) => {
+                tracing::error!("Couldn't start player: {e}");
+                #[cfg(target_os = "android")]
+                if let Some(old) = main.session() {
+                    old.resume();
+                }
+            }
         }
         main.window.set_title(title);
         self.title = title.to_owned();
@@ -494,8 +505,10 @@ impl ApplicationHandler<UserEvent> for App {
         if let Some(main) = &mut self.main {
             if self.suspended {
                 self.suspended = false;
-                let size = main.window.inner_size();
-                main.resize(size);
+                if let Some(session) = main.session() {
+                    session.resume();
+                }
+                main.window.request_redraw();
             }
             return;
         }
@@ -517,9 +530,12 @@ impl ApplicationHandler<UserEvent> for App {
         self.launcher(None);
     }
 
-    /// Android: the app went to the background.
+    /// Android: the app went to the background, and its window's surface goes with it.
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.suspended = true;
+        if let Some(session) = self.main.as_mut().and_then(|main| main.session()) {
+            session.suspend();
+        }
     }
 
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: UserEvent) {
@@ -682,6 +698,9 @@ impl ApplicationHandler<UserEvent> for App {
             }
             WindowEvent::RedrawRequested => {
                 // In the background frames are drawn at most `background_fps` a second.
+                if self.suspended {
+                    return;
+                }
                 let draw = self.focused || self.background_frame.elapsed() >= self.background_period();
                 let Some(pane) = self.main.as_mut() else { return };
                 if !draw {
