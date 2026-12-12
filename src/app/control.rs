@@ -463,6 +463,12 @@ impl App {
             "Space" => {
                 return self.control("type  ", reply);
             }
+            // One printable key, pressed and let go without text input (the game's quick keys:
+            // `key t` opens the snowball crosshair, `key d` dances).
+            _ if name.chars().count() == 1 => {
+                let c = name.chars().next().unwrap_or('a');
+                (key::from_char(c), Some(c), None)
+            }
             _ => {
                 let _ = reply.send(format!("error: no key {name:?}"));
                 return;

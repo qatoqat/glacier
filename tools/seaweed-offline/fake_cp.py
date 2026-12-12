@@ -12,9 +12,13 @@
   joined, each walking somewhere new every few seconds (for measuring a busy room).
   FAKE_CP_SNOWBALLS=N makes N of that crowd snowball spammers: they stand still (the client
   ignores throws from a walking penguin) and each throws FAKE_CP_SPAM_RATE snowballs a second
-  (default 3) at random points of the room (a stress test; needs FAKE_CP_CROWD). A penguin has
-  one snowball (the client removes the one in flight on its next throw; a throw takes
-  distance / 15 frames, 0.5-1.3 s in Town), so faster rates show fewer snowballs, not more.
+  (default 1: Houdini lets a player throw once a second) at random points of the room (needs
+  FAKE_CP_CROWD). What the client shows is capped, as in Flash: a room has 10 snowballs
+  (SnowballManager.maxSnowballs; each throw takes the next of them, the oldest), and a ball is
+  hidden for its first 20 updates (the throw's wind-up, 0.83 s at 24 fps) before it flies for
+  distance / 15 updates. So all the spammers together show every ball in flight up to about 5
+  throws a second, some of them up to 12, and none above that: higher rates still cost the
+  client each throw's work (a stress test) but show no snowballs.
   FAKE_CP_BASE=N moves all of it to N+80, N+1, N+2, N+11 and N+12 (default 39000), so that
   two can run at once. FAKE_CP_HTTP_SLOW=SECONDS answers one HTTP request at a time, each after that long (a
   single-threaded media server such as the local CPPS's). FAKE_CP_HTTP_RTT=SECONDS answers all
@@ -148,7 +152,7 @@ ACCEPT = os.environ.get("FAKE_CP_ACCEPT") == "1"
 PLAYER_ID = 101
 CROWD = int(os.environ.get("FAKE_CP_CROWD", "0"))
 SPAMMERS = int(os.environ.get("FAKE_CP_SNOWBALLS", "0"))
-SPAM_RATE = float(os.environ.get("FAKE_CP_SPAM_RATE", "3"))
+SPAM_RATE = float(os.environ.get("FAKE_CP_SPAM_RATE", "1"))
 
 
 def crowd_items():
