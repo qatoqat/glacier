@@ -218,7 +218,8 @@ they are). `cd web && cargo run` builds it into `web/dist` (with seaweed's fallb
 | font libraries (`fontSources`) | `add_device_font_library`, then seaweed's Liberation fonts | done |
 | WebGPU/WebGL renderer, supersampling, GPU timer | seaweed's renderer: auto (CPU, the GPU when frames get expensive), cpu, gpu (WebGPU, else WebGL2); no supersampling or GPU timing | partial |
 | volume, music/ambience/effects levels | master volume only | partial |
-| F4 flashing redraws, smooth motion, `fps=24` | none | missing |
+| smooth motion | `Session::set_smooth_motion` as on the desktop, frames on `requestAnimationFrame` while something glides (Settings > Smooth motion) | done |
+| F4 flashing redraws, `fps=24` | none | missing |
 | captcha | as before: says the web version can't | same |
 
 Offline test (tools/seaweed-offline): `fake_cp.py` now also answers on WebSocket bridges (39011,

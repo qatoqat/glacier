@@ -4,7 +4,11 @@
 # names no folder of this computer. Ubuntu 22.04, so that the Linux build runs on newer systems too.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-ruffle=$(cd "$here/../ruffle" && pwd)
+seaweed=$(cd "$here/../seaweed-merged" && pwd -P)
+# ANGLE's libEGL.dll, libGLESv2.dll and LICENSE-ANGLE.txt for the Windows zip (OpenGL ES over
+# Direct3D 11): seaweed's tools/release/angle.cmd builds them on Windows, its release workflow's
+# `angle-x64` artifact has them. Without them Glacier on Windows draws on the CPU.
+angle=${ANGLE_DIR:-$here/release/angle}
 tools=${ANDROID_TOOLS:-$HOME/Android}
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$here/Cargo.toml" | head -n1)
 out=$here/release/out
@@ -16,7 +20,7 @@ END
 run() {
   podman run --rm --security-opt label=disable --cpus="${CORES:-3}" \
     -v "$(rustc --print sysroot)":/rust:ro -v "${CARGO_HOME:-$HOME/.cargo}/registry":/cargo/registry:O -v "${CARGO_HOME:-$HOME/.cargo}/git":/cargo/git:O \
-    -v "$here":/src/glacier:ro -v "$ruffle":/src/ruffle:ro -v "$tools":/android:ro -v "$out":/out -v glacier-target:/target \
+    -v "$here":/src/glacier:ro -v "$seaweed":/src/seaweed-merged:ro -v "$angle":/angle:ro -v "$tools":/android:ro -v "$out":/out -v glacier-target:/target \
     -e HOME=/tmp -e CARGO_HOME=/cargo -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_JOBS="${CORES:-3}" -e VERSION="$version" -e GLACIER_RELEASE=1 \
     -e CARGO_PROFILE_RELEASE_DEBUG=0 -e CARGO_PROFILE_RELEASE_STRIP=symbols \
     -e PATH=/rust/bin:/usr/bin:/bin -w /src/glacier glacier-build nice sh -euc "$1"
@@ -69,6 +73,8 @@ windows)
   run "$notices"'
     cargo build --release --locked --target x86_64-pc-windows-gnu
     d=/tmp/Glacier; mkdir $d; cp /target/x86_64-pc-windows-gnu/release/glacier.exe /target/x86_64-pc-windows-gnu/release/glacier-captcha.exe $d/
+    if [ -f /angle/libEGL.dll ]; then cp /angle/libEGL.dll /angle/libGLESv2.dll /angle/LICENSE-ANGLE.txt $d/
+    else echo "no ANGLE in ANGLE_DIR: the Windows zip draws on the CPU only" >&2; fi
     notices windows $d/licenses.txt
     (cd /tmp && rm -f /out/glacier-windows.zip && zip -qr /out/glacier-windows.zip Glacier)
     x86_64-w64-mingw32-objdump -p $d/glacier.exe | grep "DLL Name"'

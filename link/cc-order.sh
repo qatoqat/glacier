@@ -1,5 +1,5 @@
 #!/bin/sh
-# Linker wrapper (set in .cargo/config.toml, and for Android in android/env.sh): links as `cc`
+# Linker wrapper (set in .cargo/config.toml, and for Android through android/cc-order.sh): links as `cc`
 # would, but first places the functions of link/functions.txt together at the start of .text, in
 # its order (lld --symbol-ordering-file).
 #
@@ -17,7 +17,7 @@ cc=${GLACIER_LINK_CC:-cc}
 nm=${GLACIER_LINK_NM:-nm}
 
 # lld: rustc asks for it on x86-64 Linux; the NDK's clang uses it without being asked
-# (GLACIER_LINK_LLD=1, android/env.sh).
+# (GLACIER_LINK_LLD=1, android/cc-order.sh).
 case " $* " in *" -fuse-ld=lld "*) ;; *) [ "${GLACIER_LINK_LLD:-}" = 1 ] || exec $cc "$@" ;; esac
 # Release links only (debug and test builds have hundreds of objects to scan and no use for it).
 # Cargo's objects are in target/[TRIPLE/]release/deps or, since its build-dir layout,

@@ -129,7 +129,7 @@ impl App {
                 crate::settings::VSYNC => 0.0,
                 fps => f32::from(fps),
             };
-            session.set_smooth_motion(motion(&settings), fps);
+            session.set_smooth_motion(settings.motion(), fps);
             if session.flash_redraws() != crate::settings::redraws() {
                 session.set_flash_redraws(crate::settings::redraws());
             }
@@ -167,29 +167,3 @@ fn version() -> String {
     }
 }
 
-/// Smooth motion's settings (seaweed-core's motion.rs), None while off.
-fn motion(settings: &crate::settings::Settings) -> Option<seaweed_embed::core::motion::MotionSettings> {
-    use seaweed_embed::core::motion::{Ease, MotionSettings};
-    if settings.motion_fps == 0 {
-        return None;
-    }
-    // CP's walked puffles (the client names them puffleAvatarClip<n>).
-    let ease = [0.0, 0.08, 0.15, 0.04][usize::from(settings.puffle_ease.min(3))];
-    let curve = match settings.puffle_curve {
-        1 => Ease::In,
-        2 => Ease::Out,
-        _ => Ease::InOut,
-    };
-    Some(MotionSettings {
-        hop: f32::from(settings.motion_hop),
-        hide_new: u32::from(settings.hide_new),
-        // CP's snowballs (ballnormal<n> and their arc and shadow) show at the hand at once.
-        hide_except: vec![".ballnormal".to_owned()],
-        smooth_frames: settings.smooth_frames,
-        still_dancers: settings.still_dancers,
-        // CP's penguins dance on their art clip's frame 26.
-        dance: ("art_mc".to_owned(), 26),
-        young: settings.snowball.min(2),
-        eased: (vec!["puffleAvatarClip".to_owned()], ease, curve),
-    })
-}

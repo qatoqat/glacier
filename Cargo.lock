@@ -3153,8 +3153,10 @@ version = "0.0.0"
 dependencies = [
  "bitflags 2.13.2",
  "flate2",
+ "libc",
  "num-traits",
  "thiserror 2.0.21",
+ "windows",
 ]
 
 [[package]]

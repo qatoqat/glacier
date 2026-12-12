@@ -9,8 +9,11 @@ on:
 permissions:
   contents: read
 env:
-  # The commit of qatoqat/ruffle to build with.
-  RUFFLE: 7cc25befb6dcab7998529d405a88027941bc0b95
+  # The commit of qatoqat/seaweed to build with (Cargo.toml's ../seaweed-merged).
+  SEAWEED: e558a220532416fe5d99bba85a7e19de4c6c6919
+  # ANGLE (OpenGL ES over Direct3D 11: libEGL.dll and libGLESv2.dll next to glacier.exe), built
+  # from source at this commit by seaweed's tools/release/angle.cmd, cached.
+  ANGLE_COMMIT: 63ca6dbc76b6aa53f74bec8d8b522dcdc966f7c8
   # It looks for updates (src/update.rs).
   GLACIER_RELEASE: "1"
   # Microsoft's runtime built in: no other files to install.
@@ -35,10 +38,23 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          repository: qatoqat/ruffle
-          ref: ${{ env.RUFFLE }}
-          path: ruffle
+          repository: qatoqat/seaweed
+          ref: ${{ env.SEAWEED }}
+          path: seaweed-merged
+          # qatoqat/seaweed is private: it is read with a read-only deploy key, kept
+          # as this repository's secret SEAWEED_DEPLOY_KEY.
+          ssh-key: ${{ secrets.SEAWEED_DEPLOY_KEY }}
           persist-credentials: false
+      - id: angle
+        uses: actions/cache@v4
+        with:
+          path: angle-out
+          key: angle-x64-${{ env.ANGLE_COMMIT }}-${{ hashFiles('seaweed-merged/tools/release/angle.cmd', 'seaweed-merged/tools/release/angle_prep.py') }}
+      - name: ANGLE
+        if: steps.angle.outputs.cache-hit != 'true'
+        shell: cmd
+        working-directory: ${{ runner.temp }}
+        run: call "%GITHUB_WORKSPACE%\seaweed-merged\tools\release\angle.cmd" %ANGLE_COMMIT% "%GITHUB_WORKSPACE%\angle-out"
       - run: rustup toolchain install stable --profile default --no-self-update && rustup default stable
       - name: Build
         run: cargo build --release --locked --target x86_64-pc-windows-msvc
@@ -48,6 +64,8 @@ jobs:
         run: |
           mkdir -p out/Glacier
           cp target/x86_64-pc-windows-msvc/release/{glacier,glacier-captcha}.exe out/Glacier/
+          cp ../angle-out/libEGL.dll ../angle-out/libGLESv2.dll ../angle-out/LICENSE-ANGLE.txt out/Glacier/
+          (cd ../angle-out && sha256sum libEGL.dll libGLESv2.dll)
           (cd web && cargo run -q --locked -- licenses windows ../out/Glacier/licenses.txt)
           (cd out && 7z a -bso0 glacier-windows.zip Glacier && sha256sum glacier-windows.zip)
       - name: Start it

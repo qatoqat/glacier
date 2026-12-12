@@ -13,7 +13,7 @@ crate-type = ["cdylib"]
 [dependencies]
 # seaweed's web player under the name the shared desktop files (../../src/settings.rs,
 # detail.rs) use for seaweed-embed: it has the same `Session`, `Second`, `Quality` and `ExtValue`.
-seaweed-embed = { package = "seaweed-web", path = "../../../seaweed/crates/seaweed-web", default-features = false, features = ["general", "gpu"] }
+seaweed-embed = { package = "seaweed-web", path = "../../../seaweed-merged/crates/seaweed-web", default-features = false, features = ["general", "gpu"] }
 swf = "0.4"
 anyhow = "1"
 base64 = "0.23"

@@ -691,6 +691,12 @@ impl Glacier {
     fn apply(&self, session: &mut Session) {
         let settings = self.settings.borrow();
         settings.apply_to(session);
+        // VSync (and 0, off) draws at the browser's animation frames: the display's rate.
+        let fps = match settings.motion_fps {
+            VSYNC => 0.0,
+            fps => f32::from(fps),
+        };
+        session.set_smooth_motion(settings.motion(), fps);
         let root = web_sys::window().and_then(|w| w.document()?.document_element());
         if let Some(root) = root {
             let _ = root.set_attribute("style", &format!("--sides: #{:06x}", settings.side_color()));

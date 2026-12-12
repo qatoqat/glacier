@@ -288,9 +288,36 @@ impl Settings {
         session.set_letterbox(Some(crate::player::letterbox(self.side_color())));
         session.set_crop(self.crop() as f32);
         crate::engine::inexact::set(self.optimization_mask());
-        // Smooth motion is the desktop's to set (app/settings.rs; the web player has none yet).
         // Ruffle-fork features with no seaweed counterpart (SEAWEED.md): GC pacing.
         session.set_sharp_text(self.sharp_text);
+    }
+
+    /// Smooth motion's settings (seaweed-core's motion.rs), None while off: the desktop's
+    /// and the web page's.
+    pub fn motion(&self) -> Option<seaweed_embed::core::motion::MotionSettings> {
+        use seaweed_embed::core::motion::{Ease, MotionSettings};
+        if self.motion_fps == 0 {
+            return None;
+        }
+        // CP's walked puffles (the client names them puffleAvatarClip<n>).
+        let ease = [0.0, 0.08, 0.15, 0.04][usize::from(self.puffle_ease.min(3))];
+        let curve = match self.puffle_curve {
+            1 => Ease::In,
+            2 => Ease::Out,
+            _ => Ease::InOut,
+        };
+        Some(MotionSettings {
+            hop: f32::from(self.motion_hop),
+            hide_new: u32::from(self.hide_new),
+            // CP's snowballs (ballnormal<n> and their arc and shadow) show at the hand at once.
+            hide_except: vec![".ballnormal".to_owned()],
+            smooth_frames: self.smooth_frames,
+            still_dancers: self.still_dancers,
+            // CP's penguins dance on their art clip's frame 26.
+            dance: ("art_mc".to_owned(), 26),
+            young: self.snowball.min(2),
+            eased: (vec!["puffleAvatarClip".to_owned()], ease, curve),
+        })
     }
 
     /// The share of the game left out at each edge.
