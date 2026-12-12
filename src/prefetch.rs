@@ -75,6 +75,10 @@ pub fn fetch(mut server: Server, attempt: u64, proxy: EventLoopProxy<UserEvent>)
         if let Some(found) = find(&server).await {
             prefetched.typed = Some(std::mem::replace(&mut server, found));
         }
+        // Its stored files are checked from now on, ahead of the client's asks.
+        if let Ok(media) = server.media_root() {
+            crate::media_cache::ahead::begin(&media);
+        }
         let client = match server.client_url() {
             Ok(url) => url,
             Err(e) => return drop(proxy.send_event(UserEvent::ConnectFailed(attempt, e.to_string()))),

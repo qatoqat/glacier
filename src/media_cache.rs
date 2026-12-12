@@ -1,8 +1,9 @@
 //! Server media (SWFs, sounds, images) kept on disk between runs, so rooms and outfits seen
 //! before load without downloading them again. A copy is used as is while it is fresh (the
 //! server's `max-age` or `Expires`, or the tenth of its age a browser takes when neither is
-//! said), and for a while after that too, with a question to the server once the loading is
-//! over, whose answer counts from the next use (`Use`). Older ones are revalidated first
+//! said); after that it is checked with the server before it is used, as a browser does, so an
+//! update on the server shows at once. Only a server's own `stale-while-revalidate` lets a copy
+//! be used first and checked after (`Use`). The check is a revalidation
 //! (`If-None-Match` / `If-Modified-Since`, or fetched
 //! again without a validator), a 304 keeping it and a 200 replacing it, and with the server
 //! unreachable a stale copy still beats failing. zlib SWFs are stored inflated, done off the main thread once, so loading
@@ -34,6 +35,10 @@ struct Meta {
     /// The server wants to be asked each time (`no-cache`, `must-revalidate`).
     #[serde(default)]
     ask: bool,
+    /// How long after its freshness the server lets a copy be used while it is checked
+    /// (`stale-while-revalidate`).
+    #[serde(default)]
+    stale_ok: u64,
     /// When the server last confirmed this copy (unix seconds).
     checked: u64,
     len: usize,
@@ -58,20 +63,16 @@ enum Use {
 }
 
 const DAY: u64 = 24 * 60 * 60;
-/// How long past its freshness a copy is used with the question later. One with a version in
-/// its address gets another address when it changes.
-const LATER: u64 = DAY;
-const VERSIONED_LATER: u64 = 30 * DAY;
 
 impl Meta {
-    fn usable(&self, url: &Url, now: u64) -> Use {
+    fn usable(&self, now: u64) -> Use {
         let until = self.checked.saturating_add(self.max_age);
         if now < until {
             return Use::AsIs;
         }
-        let versioned = url.query_pairs().any(|(name, value)| name.to_ascii_lowercase().contains("version") && !value.is_empty());
-        let later = if versioned { VERSIONED_LATER } else { LATER };
-        if !self.ask && now - until < later { Use::AskLater } else { Use::AskFirst }
+        // Past its freshness a browser asks first (a room the server updated is shown at once),
+        // unless the server itself allows using it while asking.
+        if !self.ask && now - until < self.stale_ok { Use::AskLater } else { Use::AskFirst }
     }
 }
 
@@ -117,18 +118,272 @@ fn later(url: &Url) {
 /// The body for `url` (from disk while that may be used) and the final URL.
 pub async fn get(url: &Url) -> anyhow::Result<(Body, String)> {
     ASKED.store(run_ms(), Ordering::Relaxed);
+    ahead::asked(url);
     let key = key(url);
     match blocking(move || read(key)).await {
-        Some((meta, body)) => match meta.usable(url, now()) {
-            Use::AskFirst => fetch(url, key, Some((meta, body))).await,
+        Some((meta, body)) => match meta.usable(now()) {
+            Use::AskFirst => {
+                // A check of it already on its way (`ahead`) answers for this ask too.
+                if ahead::wait(key).await
+                    && let Some((meta, body)) = blocking(move || read(key)).await
+                {
+                    if meta.usable(now()) != Use::AskFirst {
+                        COUNTS.waited.fetch_add(1, Ordering::Relaxed);
+                        return Ok((body.into_body(), meta.url));
+                    }
+                    return ahead::checked(key, fetch(url, key, Some((meta, body)))).await;
+                }
+                ahead::checked(key, fetch(url, key, Some((meta, body)))).await
+            }
             usable => {
                 if usable == Use::AskLater {
                     later(url);
                 }
+                COUNTS.fresh.fetch_add(1, Ordering::Relaxed);
                 Ok((body.into_body(), meta.url))
             }
         },
         None => fetch(url, key, None).await,
+    }
+}
+
+/// What the cache did this run (`counts`).
+struct Counts {
+    /// Requests to servers: checks and downloads.
+    requests: AtomicU64,
+    /// Of them, answered 304 (the stored copy is current).
+    unchanged: AtomicU64,
+    /// Bodies received, and their bytes.
+    downloads: AtomicU64,
+    bytes: AtomicU64,
+    /// Checks made ahead of the client's asks (`ahead`).
+    ahead: AtomicU64,
+    /// Asks answered from disk while fresh, and after a check made ahead.
+    fresh: AtomicU64,
+    waited: AtomicU64,
+}
+
+static COUNTS: Counts = Counts {
+    requests: AtomicU64::new(0),
+    unchanged: AtomicU64::new(0),
+    downloads: AtomicU64::new(0),
+    bytes: AtomicU64::new(0),
+    ahead: AtomicU64::new(0),
+    fresh: AtomicU64::new(0),
+    waited: AtomicU64::new(0),
+};
+
+/// This run's cache work, one line (the control socket's `cache`, the log).
+pub fn counts() -> String {
+    let c = &COUNTS;
+    let n = |a: &AtomicU64| a.load(Ordering::Relaxed);
+    format!(
+        "requests={} unchanged={} downloads={} bytes={} ahead={} fresh={} waited={}",
+        n(&c.requests),
+        n(&c.unchanged),
+        n(&c.downloads),
+        n(&c.bytes),
+        n(&c.ahead),
+        n(&c.fresh),
+        n(&c.waited)
+    )
+}
+
+/// Checking stored copies with the server before the client asks for them. A client asks for
+/// its files one after another (some 230 up to its first room), and a stored copy past its
+/// freshness is checked before it is used: one round trip each, in a row. So when glacier
+/// connects to a server (`begin`), the copies the last sessions there asked for are checked in
+/// parallel, in the order they were asked, a few at a time, ahead of the client. An ask for a
+/// file whose check is on its way waits for that check (`wait`) rather than asking again; one
+/// that comes later finds the copy fresh. When the client asks for a file further down the
+/// list (another room), the checks go on from there. Nothing is used unchecked.
+pub mod ahead {
+    use super::{COUNTS, Meta, Use, blocking, dir, fetch, key, now, read};
+    use std::collections::{BTreeMap, HashSet};
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use url::Url;
+
+    /// Checks at once, by default (`GLACIER_AHEAD` sets another number; 0: none): 4 were as
+    /// fast as 8 with a 250 ms server and are gentler on it.
+    const AT_ONCE: usize = 4;
+    /// Files remembered per server.
+    const KEPT: usize = 3000;
+
+    struct Session {
+        id: u64,
+        /// Scheme, host and port of the server's media.
+        origin: String,
+        /// The last sessions' files in the order asked, and their places.
+        list: Vec<Url>,
+        place: BTreeMap<u64, usize>,
+        /// The next place to check.
+        next: AtomicUsize,
+        /// This session's asks in order (`save`).
+        asked: Mutex<(Vec<String>, HashSet<u64>)>,
+        dirty: AtomicBool,
+        file: PathBuf,
+    }
+
+    static SESSION: Mutex<Option<Arc<Session>>> = Mutex::new(None);
+    static SESSIONS: AtomicU64 = AtomicU64::new(0);
+    /// Checks on their way, by key: asks for the same file wait for them.
+    static CHECKS: Mutex<BTreeMap<u64, tokio::sync::watch::Receiver<bool>>> = Mutex::new(BTreeMap::new());
+
+    fn origin(url: &Url) -> String {
+        format!("{}://{}:{}", url.scheme(), url.host_str().unwrap_or_default(), url.port_or_known_default().unwrap_or(0))
+    }
+
+    fn at_once() -> usize {
+        std::env::var("GLACIER_AHEAD").ok().and_then(|n| n.parse().ok()).unwrap_or(AT_ONCE)
+    }
+
+    /// A client of the server whose media is at `media` starts: its last sessions' stored files
+    /// are checked from now on. Inside the async runtime.
+    pub fn begin(media: &Url) {
+        let origin = origin(media);
+        let file = dir().join(format!("order-{:016x}.txt", super::hash(origin.as_bytes())));
+        let id = SESSIONS.fetch_add(1, Ordering::Relaxed) + 1;
+        tokio::spawn(async move {
+            let path = file.clone();
+            let lines = blocking(move || std::fs::read_to_string(path).unwrap_or_default()).await;
+            let list: Vec<Url> = lines.lines().filter_map(|l| Url::parse(l).ok()).collect();
+            let place = list.iter().enumerate().map(|(i, url)| (key(url), i)).collect();
+            let session = Arc::new(Session {
+                id,
+                origin,
+                list,
+                place,
+                next: AtomicUsize::new(0),
+                asked: Mutex::new((Vec::new(), HashSet::new())),
+                dirty: AtomicBool::new(false),
+                file,
+            });
+            *SESSION.lock().expect("ahead lock") = Some(Arc::clone(&session));
+            // The order is kept while the client runs: written each second while it changes.
+            let saver = Arc::clone(&session);
+            tokio::spawn(async move {
+                while current(saver.id) {
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                    save(&saver).await;
+                }
+            });
+            let started = std::time::Instant::now();
+            let workers: Vec<_> = (0..at_once()).map(|_| tokio::spawn(work(Arc::clone(&session)))).collect();
+            for w in workers {
+                let _ = w.await;
+            }
+            tracing::info!(
+                "cache: {} remembered files, checked ahead in {:.1} s ({})",
+                session.list.len(),
+                started.elapsed().as_secs_f64(),
+                super::counts()
+            );
+        });
+    }
+
+    fn current(id: u64) -> bool {
+        SESSION.lock().expect("ahead lock").as_ref().is_some_and(|s| s.id == id)
+    }
+
+    /// Checks the session's files from `next` on, one at a time, while the session lasts.
+    async fn work(session: Arc<Session>) {
+        loop {
+            let i = session.next.fetch_add(1, Ordering::Relaxed);
+            let Some(url) = session.list.get(i).cloned() else { return };
+            if !current(session.id) {
+                return;
+            }
+            let key = key(&url);
+            let Some(tx) = claim(key) else { continue };
+            let cached = blocking(move || read(key)).await;
+            // Only stored copies past their freshness, and not those the server wants asked
+            // about at each use.
+            let due = |m: &Meta| m.usable(now()) == Use::AskFirst && !m.ask;
+            if let Some((meta, body)) = cached.filter(|(m, _)| due(m)) {
+                COUNTS.ahead.fetch_add(1, Ordering::Relaxed);
+                if let Err(e) = fetch(&url, key, Some((meta, body))).await {
+                    tracing::debug!("cache: checking {url} ahead: {e}");
+                }
+            }
+            done(key, tx);
+        }
+    }
+
+    /// Marks a check of `key` as on its way; None if one is.
+    fn claim(key: u64) -> Option<tokio::sync::watch::Sender<bool>> {
+        let mut checks = CHECKS.lock().expect("checks lock");
+        if checks.contains_key(&key) {
+            return None;
+        }
+        let (tx, rx) = tokio::sync::watch::channel(false);
+        checks.insert(key, rx);
+        Some(tx)
+    }
+
+    fn done(key: u64, tx: tokio::sync::watch::Sender<bool>) {
+        CHECKS.lock().expect("checks lock").remove(&key);
+        let _ = tx.send(true);
+    }
+
+    /// Waits for a check of `key` on its way; false if there is none.
+    pub(super) async fn wait(key: u64) -> bool {
+        let rx = CHECKS.lock().expect("checks lock").get(&key).cloned();
+        let Some(mut rx) = rx else { return false };
+        let _ = rx.wait_for(|done| *done).await;
+        true
+    }
+
+    /// Runs the client's own check of `key`, so that checks ahead skip that file meanwhile.
+    pub(super) async fn checked<T>(key: u64, check: impl std::future::Future<Output = T>) -> T {
+        let tx = claim(key);
+        let result = check.await;
+        if let Some(tx) = tx {
+            done(key, tx);
+        }
+        result
+    }
+
+    /// The client asked for `url`: remembered in order, and the checks go on from the file
+    /// after it when it is further down the list.
+    pub(super) fn asked(url: &Url) {
+        let session = SESSION.lock().expect("ahead lock").clone();
+        let Some(session) = session else { return };
+        if origin(url) != session.origin {
+            return;
+        }
+        let key = key(url);
+        {
+            let mut asked = session.asked.lock().expect("asked lock");
+            if !asked.1.insert(key) {
+                return;
+            }
+            asked.0.push(url.to_string());
+        }
+        session.dirty.store(true, Ordering::Relaxed);
+        if let Some(&at) = session.place.get(&key) {
+            session.next.fetch_max(at + 1, Ordering::Relaxed);
+        }
+    }
+
+    /// Writes the order: this session's asks, then the last sessions' others.
+    async fn save(session: &Arc<Session>) {
+        if !session.dirty.swap(false, Ordering::Relaxed) {
+            return;
+        }
+        let (mut lines, seen) = {
+            let asked = session.asked.lock().expect("asked lock");
+            (asked.0.clone(), asked.1.clone())
+        };
+        lines.extend(session.list.iter().filter(|url| !seen.contains(&key(url))).map(Url::to_string));
+        lines.truncate(KEPT);
+        let file = session.file.clone();
+        blocking(move || {
+            let _ = std::fs::create_dir_all(dir());
+            let _ = super::replace(&file, lines.join("\n").as_bytes());
+        })
+        .await;
     }
 }
 
@@ -143,6 +398,7 @@ async fn fetch(url: &Url, key: u64, cached: Option<(Meta, Cached)>) -> anyhow::R
             request = request.header("If-Modified-Since", modified);
         }
     }
+    COUNTS.requests.fetch_add(1, Ordering::Relaxed);
     let response = match request.send().await {
         Ok(response) => response,
         Err(e) => return stale(cached, e.into()),
@@ -150,6 +406,7 @@ async fn fetch(url: &Url, key: u64, cached: Option<(Meta, Cached)>) -> anyhow::R
     if response.status() == reqwest::StatusCode::NOT_MODIFIED
         && let Some((mut meta, body)) = cached
     {
+        COUNTS.unchanged.fetch_add(1, Ordering::Relaxed);
         meta.checked = now();
         // A 304 may leave out what did not change.
         let mut headers = response.headers().clone();
@@ -158,7 +415,7 @@ async fn fetch(url: &Url, key: u64, cached: Option<(Meta, Cached)>) -> anyhow::R
             headers.entry("last-modified").or_insert(modified);
         }
         if said || meta.max_age == 0 {
-            (meta.max_age, meta.ask) = freshness(&headers);
+            (meta.max_age, meta.ask, meta.stale_ok) = freshness(&headers);
         }
         blocking(move || write_meta(key, &meta)).await;
         tracing::debug!("cache: {url} not modified");
@@ -167,16 +424,20 @@ async fn fetch(url: &Url, key: u64, cached: Option<(Meta, Cached)>) -> anyhow::R
     if !response.status().is_success() {
         return stale(cached, anyhow::anyhow!("{} for {url}", response.status()));
     }
+    COUNTS.downloads.fetch_add(1, Ordering::Relaxed);
     let final_url = response.url().to_string();
     let headers = response.headers().clone();
     let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).map(str::to_owned);
     let (etag, last_modified) = (header("etag"), header("last-modified"));
     let no_store = header("cache-control").is_some_and(|c| c.contains("no-store"));
-    let (max_age, ask) = freshness(&headers);
+    let (max_age, ask, stale_ok) = freshness(&headers);
     // Worth keeping if it may be reused for a while, or confirmed later with a validator.
     if no_store || (max_age == 0 && etag.is_none() && last_modified.is_none()) {
         return match response.bytes().await {
-            Ok(bytes) => Ok((Body::Owned(Vec::from(bytes)), final_url)),
+            Ok(bytes) => {
+                COUNTS.bytes.fetch_add(bytes.len() as u64, Ordering::Relaxed);
+                Ok((Body::Owned(Vec::from(bytes)), final_url))
+            }
             Err(e) => stale(cached, e.into()),
         };
     }
@@ -188,16 +449,19 @@ async fn fetch(url: &Url, key: u64, cached: Option<(Meta, Cached)>) -> anyhow::R
     let mut response = response;
     loop {
         match response.chunk().await {
-            Ok(Some(chunk)) => match &mut file {
-                Some(f) => {
-                    if f.write_all(&chunk).is_err() {
-                        file = None;
-                        memory = std::fs::read(&raw).unwrap_or_default();
-                        memory.extend_from_slice(&chunk);
+            Ok(Some(chunk)) => {
+                COUNTS.bytes.fetch_add(chunk.len() as u64, Ordering::Relaxed);
+                match &mut file {
+                    Some(f) => {
+                        if f.write_all(&chunk).is_err() {
+                            file = None;
+                            memory = std::fs::read(&raw).unwrap_or_default();
+                            memory.extend_from_slice(&chunk);
+                        }
                     }
+                    None => memory.extend_from_slice(&chunk),
                 }
-                None => memory.extend_from_slice(&chunk),
-            },
+            }
             Ok(None) => break,
             Err(e) => {
                 let _ = std::fs::remove_file(&raw);
@@ -225,7 +489,7 @@ async fn fetch(url: &Url, key: u64, cached: Option<(Meta, Cached)>) -> anyhow::R
             Some(mapped) => (mapped.len(), hash(&mapped)),
             None => std::fs::read(&written).map_or((0, hash(&[])), |b| (b.len(), hash(&b))),
         };
-        let meta = Meta { url: url_text, etag, last_modified, max_age, ask, checked: now(), len, hash };
+        let meta = Meta { url: url_text, etag, last_modified, max_age, ask, stale_ok, checked: now(), len, hash };
         let old = std::fs::metadata(&bin).map_or(0, |m| m.len());
         if let Err(e) = std::fs::rename(&written, &bin) {
             tracing::warn!("cache: couldn't store {}: {e}", meta.url);
@@ -564,27 +828,31 @@ fn trim() {
 
 /// For how many seconds an answer is fresh (RFC 9111, 4.2), and whether the server wants to be
 /// asked each time after that.
-fn freshness(headers: &reqwest::header::HeaderMap) -> (u64, bool) {
+fn freshness(headers: &reqwest::header::HeaderMap) -> (u64, bool, u64) {
     let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or_default();
     let date = |name: &str| httpdate::parse_http_date(text(name)).ok();
     let control = text("cache-control").to_ascii_lowercase();
     let has = |directive: &str| control.split(',').any(|part| part.trim() == directive);
     if has("no-cache") || has("no-store") {
-        return (0, true);
+        return (0, true, 0);
     }
     let ask = has("must-revalidate");
-    if let Some(age) = control.split(',').find_map(|part| part.trim().strip_prefix("max-age=")?.trim_matches('"').parse().ok()) {
+    let number = |name: &str| {
+        control.split(',').find_map(|part| part.trim().strip_prefix(name)?.trim_matches('"').parse::<u64>().ok())
+    };
+    let stale_ok = number("stale-while-revalidate=").unwrap_or(0);
+    if let Some(age) = number("max-age=") {
         // "max-age=0" alone asks for it too.
-        return (age, ask || age == 0);
+        return (age, ask || age == 0, stale_ok);
     }
     let now = date("date").unwrap_or_else(SystemTime::now);
     if headers.contains_key("expires") {
         let left = date("expires").and_then(|at| at.duration_since(now).ok()).map_or(0, |left| left.as_secs());
-        return (left, ask || left == 0);
+        return (left, ask || left == 0, stale_ok);
     }
     // Nothing said: a tenth of the file's age, as browsers do (4.2.2), a week at most.
     let age = date("last-modified").and_then(|at| now.duration_since(at).ok()).map_or(0, |age| age.as_secs());
-    ((age / 10).min(7 * DAY), ask)
+    ((age / 10).min(7 * DAY), ask, stale_ok)
 }
 
 pub fn client() -> &'static reqwest::Client {
@@ -650,16 +918,17 @@ mod tests {
             }
             freshness(&headers)
         };
-        assert_eq!(of(&[("cache-control", "public, max-age=300")]), (300, false));
-        assert_eq!(of(&[("cache-control", "max-age=300, must-revalidate")]), (300, true));
-        assert_eq!(of(&[("cache-control", "no-cache")]), (0, true));
-        assert_eq!(of(&[("cache-control", "max-age=0")]), (0, true));
+        assert_eq!(of(&[("cache-control", "public, max-age=300")]), (300, false, 0));
+        assert_eq!(of(&[("cache-control", "max-age=300, stale-while-revalidate=60")]), (300, false, 60));
+        assert_eq!(of(&[("cache-control", "max-age=300, must-revalidate")]), (300, true, 0));
+        assert_eq!(of(&[("cache-control", "no-cache")]), (0, true, 0));
+        assert_eq!(of(&[("cache-control", "max-age=0")]), (0, true, 0));
         let date = ("date", "Fri, 11 Dec 2026 12:00:00 GMT");
-        assert_eq!(of(&[date, ("expires", "Fri, 11 Dec 2026 13:00:00 GMT")]), (3600, false));
-        assert_eq!(of(&[date, ("expires", "0")]), (0, true));
-        assert_eq!(of(&[date, ("last-modified", "Fri, 11 Dec 2026 02:00:00 GMT")]), (3600, false));
-        assert_eq!(of(&[date, ("last-modified", "Sat, 11 Dec 2010 12:00:00 GMT")]), (7 * DAY, false));
-        assert_eq!(of(&[]), (0, false));
+        assert_eq!(of(&[date, ("expires", "Fri, 11 Dec 2026 13:00:00 GMT")]), (3600, false, 0));
+        assert_eq!(of(&[date, ("expires", "0")]), (0, true, 0));
+        assert_eq!(of(&[date, ("last-modified", "Fri, 11 Dec 2026 02:00:00 GMT")]), (3600, false, 0));
+        assert_eq!(of(&[date, ("last-modified", "Sat, 11 Dec 2010 12:00:00 GMT")]), (7 * DAY, false, 0));
+        assert_eq!(of(&[]), (0, false, 0));
     }
 
     #[test]
@@ -670,18 +939,21 @@ mod tests {
             last_modified: None,
             max_age,
             ask,
+            stale_ok: 0,
             checked: 1000,
             len: 0,
             hash: 0,
         };
-        let plain = Url::parse("http://a/room.swf").unwrap();
-        let versioned = Url::parse("http://a/room.swf?contentVersion=84421").unwrap();
-        assert_eq!(meta(300, false).usable(&plain, 1299), Use::AsIs);
-        assert_eq!(meta(300, false).usable(&plain, 1300), Use::AskLater);
-        assert_eq!(meta(300, true).usable(&plain, 1300), Use::AskFirst);
-        assert_eq!(meta(300, false).usable(&plain, 1300 + DAY), Use::AskFirst);
-        assert_eq!(meta(300, false).usable(&versioned, 1300 + DAY), Use::AskLater);
-        assert_eq!(meta(0, true).usable(&versioned, 1000), Use::AskFirst);
+        assert_eq!(meta(300, false).usable(1299), Use::AsIs);
+        // Past its freshness: asked first, even with a version in its address (the server may
+        // update a file without changing it, as Club Penguin Zero does).
+        assert_eq!(meta(300, false).usable(1300), Use::AskFirst);
+        assert_eq!(meta(300, false).usable(1300), Use::AskFirst);
+        assert_eq!(meta(300, true).usable(1300), Use::AskFirst);
+        let lenient = Meta { stale_ok: 60, ..meta(300, false) };
+        assert_eq!(lenient.usable(1359), Use::AskLater);
+        assert_eq!(lenient.usable(1360), Use::AskFirst);
+        assert_eq!(meta(0, true).usable(1000), Use::AskFirst);
     }
 
     /// A server answering one request each: first the file with an ETag, then 304 to a

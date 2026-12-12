@@ -170,6 +170,8 @@ impl App {
             },
             #[cfg(feature = "devtools")]
             ("joined", _) => format!("ok {}", if crate::quick_join::joined() { "yes" } else { "no" }),
+            // What the media cache did this run (requests, 304s, checks ahead).
+            ("cache", _) => format!("ok {}", crate::media_cache::counts()),
             // Where the heap goes: glibc's view (bytes in use, free bytes it still holds,
             // mmapped chunks, arena size). All in KiB.
             #[cfg(feature = "devtools")]

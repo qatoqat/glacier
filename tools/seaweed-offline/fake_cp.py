@@ -13,7 +13,11 @@
   FAKE_CP_BASE=N moves all of it to N+80, N+1, N+2, N+11 and N+12 (default 39000), so that
   two can run at once. FAKE_CP_HTTP_SLOW=SECONDS answers one HTTP request at a time, each after that long (a
   single-threaded media server such as the local CPPS's). FAKE_CP_HTTP_RTT=SECONDS answers all
-  at once but each after that long (a server far away).
+  at once but each after that long (a server far away). FAKE_CP_CACHE=1 answers media files as
+  Club Penguin Zero does: Cache-Control max-age=300, an ETag and Last-Modified, 304 to a request
+  whose If-None-Match (or If-Modified-Since) still holds, over kept-alive HTTP/1.1.
+  FAKE_CP_CHANGE=PATH=OTHER serves the file at OTHER (a path in MEDIA_DIR) for requests of PATH,
+  as if the server had updated PATH (another ETag, another body).
 
 Usage: python3 -I fake_cp.py MEDIA_DIR LOG_FILE
 """
@@ -52,11 +56,16 @@ SERVERS_XML = f"""<?xml version="1.0" encoding="UTF-8"?>
 EMPTY = ()
 HTTP_SLOW = float(os.environ.get("FAKE_CP_HTTP_SLOW", "0"))
 HTTP_RTT = float(os.environ.get("FAKE_CP_HTTP_RTT", "0"))
+CACHE = os.environ.get("FAKE_CP_CACHE") == "1"
+CHANGE = dict(pair.split("=", 1) for pair in os.environ.get("FAKE_CP_CHANGE", "").split(",") if "=" in pair)
 # The play page's own files (Friends configuration, the services list), next to the media.
 PLAY = os.path.join(os.path.dirname(MEDIA), "play")
 
 
 class Media(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1" if CACHE else "HTTP/1.0"
+    extra = ()
+
     def __init__(self, *a, **k):
         super().__init__(*a, directory=MEDIA, **k)
 
@@ -64,6 +73,9 @@ class Media(http.server.SimpleHTTPRequestHandler):
         log("http", self.command, self.path, fmt % args)
 
     def end_headers(self):
+        for name, value in self.extra:
+            self.send_header(name, value)
+        self.extra = ()
         # Every answer may be read by other sites' pages (glacier's web page on its own port).
         self.send_header("Access-Control-Allow-Origin", "*")
         super().end_headers()
@@ -95,6 +107,22 @@ class Media(http.server.SimpleHTTPRequestHandler):
                     kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
                 with open(target, "rb") as f:
                     return self.answer(f.read(), kind)
+        if CACHE:
+            for old, new in CHANGE.items():
+                if path.endswith("/" + old.strip("/")):
+                    self.path = path[: -len(old.strip("/"))] + new.strip("/")
+            target = self.translate_path(self.path)
+            if os.path.isfile(target):
+                st = os.stat(target)
+                etag = '"%x-%x"' % (st.st_mtime_ns, st.st_size)
+                if self.headers.get("If-None-Match") == etag:
+                    self.send_response(304)
+                    self.send_header("ETag", etag)
+                    self.send_header("Cache-Control", "max-age=300")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                self.extra = (("ETag", etag), ("Cache-Control", "max-age=300"))
         return super().do_GET()
 
     def do_POST(self):
