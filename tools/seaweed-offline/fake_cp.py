@@ -12,8 +12,9 @@
   joined, each walking somewhere new every few seconds (for measuring a busy room).
   FAKE_CP_SNOWBALLS=N makes N of that crowd snowball spammers: they stand still (the client
   ignores throws from a walking penguin) and each throws FAKE_CP_SPAM_RATE snowballs a second
-  (default 12, as a player holding T and clicking) at random points of the room (a stress
-  test; needs FAKE_CP_CROWD).
+  (default 3) at random points of the room (a stress test; needs FAKE_CP_CROWD). A penguin has
+  one snowball (the client removes the one in flight on its next throw; a throw takes
+  distance / 15 frames, 0.5-1.3 s in Town), so faster rates show fewer snowballs, not more.
   FAKE_CP_BASE=N moves all of it to N+80, N+1, N+2, N+11 and N+12 (default 39000), so that
   two can run at once. FAKE_CP_HTTP_SLOW=SECONDS answers one HTTP request at a time, each after that long (a
   single-threaded media server such as the local CPPS's). FAKE_CP_HTTP_RTT=SECONDS answers all
@@ -147,7 +148,7 @@ ACCEPT = os.environ.get("FAKE_CP_ACCEPT") == "1"
 PLAYER_ID = 101
 CROWD = int(os.environ.get("FAKE_CP_CROWD", "0"))
 SPAMMERS = int(os.environ.get("FAKE_CP_SNOWBALLS", "0"))
-SPAM_RATE = float(os.environ.get("FAKE_CP_SPAM_RATE", "12"))
+SPAM_RATE = float(os.environ.get("FAKE_CP_SPAM_RATE", "3"))
 
 
 def crowd_items():
