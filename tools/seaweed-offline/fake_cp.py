@@ -10,8 +10,10 @@
   answered with an error packet (no accounts here), or with FAKE_CP_ACCEPT=1 with a guess at
   Houdini's answers up to joining Town. FAKE_CP_CROWD=N puts N other penguins in every room
   joined, each walking somewhere new every few seconds (for measuring a busy room).
-  FAKE_CP_SNOWBALLS=N has that crowd throw N snowballs a second in all, at random points of the
-  room (a stress test; needs FAKE_CP_CROWD).
+  FAKE_CP_SNOWBALLS=N makes N of that crowd snowball spammers: they stand still (the client
+  ignores throws from a walking penguin) and each throws FAKE_CP_SPAM_RATE snowballs a second
+  (default 12, as a player holding T and clicking) at random points of the room (a stress
+  test; needs FAKE_CP_CROWD).
   FAKE_CP_BASE=N moves all of it to N+80, N+1, N+2, N+11 and N+12 (default 39000), so that
   two can run at once. FAKE_CP_HTTP_SLOW=SECONDS answers one HTTP request at a time, each after that long (a
   single-threaded media server such as the local CPPS's). FAKE_CP_HTTP_RTT=SECONDS answers all
@@ -144,7 +146,8 @@ class Media(http.server.SimpleHTTPRequestHandler):
 ACCEPT = os.environ.get("FAKE_CP_ACCEPT") == "1"
 PLAYER_ID = 101
 CROWD = int(os.environ.get("FAKE_CP_CROWD", "0"))
-SNOWBALLS = float(os.environ.get("FAKE_CP_SNOWBALLS", "0"))
+SPAMMERS = int(os.environ.get("FAKE_CP_SNOWBALLS", "0"))
+SPAM_RATE = float(os.environ.get("FAKE_CP_SPAM_RATE", "12"))
 
 
 def crowd_items():
@@ -215,7 +218,9 @@ class Game(socketserver.BaseRequestHandler):
         """The crowd walks: each penguin somewhere new every 2.5-6 s on average."""
         while True:
             time.sleep(4.25 / CROWD)
-            i = random.randint(1, CROWD)
+            i = random.randint(min(SPAMMERS, CROWD - 1) + 1, CROWD) if SPAMMERS < CROWD else 0
+            if not i:
+                continue
             move = f"%xt%sp%-1%{1000 + i}%{random.randint(150, 610)}%{random.randint(250, 430)}%"
             try:
                 self.send(move.encode() + b"\x00")
@@ -223,10 +228,12 @@ class Game(socketserver.BaseRequestHandler):
                 return
 
     def throw(self):
-        """The crowd throws SNOWBALLS snowballs a second, as Houdini sends them (`sb`)."""
+        """Spammers 1..SPAMMERS each throw SPAM_RATE snowballs a second, as Houdini sends them
+        (`sb`)."""
+        spammers = min(SPAMMERS, CROWD)
         while True:
-            time.sleep(1 / SNOWBALLS)
-            i = random.randint(1, CROWD)
+            time.sleep(1 / (SPAM_RATE * spammers))
+            i = random.randint(1, spammers)
             ball = f"%xt%sb%-1%{1000 + i}%{random.randint(60, 700)}%{random.randint(120, 460)}%"
             try:
                 self.send(ball.encode() + b"\x00")
@@ -258,7 +265,7 @@ class Game(socketserver.BaseRequestHandler):
             if CROWD and not getattr(self, "walking", False):
                 self.walking = True
                 threading.Thread(target=self.walk, daemon=True).start()
-                if SNOWBALLS > 0:
+                if SPAMMERS > 0:
                     threading.Thread(target=self.throw, daemon=True).start()
             return [
                 "%xt%js%-1%0%0%0%0%",
