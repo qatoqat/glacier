@@ -10,6 +10,8 @@
   answered with an error packet (no accounts here), or with FAKE_CP_ACCEPT=1 with a guess at
   Houdini's answers up to joining Town. FAKE_CP_CROWD=N puts N other penguins in every room
   joined, each walking somewhere new every few seconds (for measuring a busy room).
+  FAKE_CP_SNOWBALLS=N has that crowd throw N snowballs a second in all, at random points of the
+  room (a stress test; needs FAKE_CP_CROWD).
   FAKE_CP_BASE=N moves all of it to N+80, N+1, N+2, N+11 and N+12 (default 39000), so that
   two can run at once. FAKE_CP_HTTP_SLOW=SECONDS answers one HTTP request at a time, each after that long (a
   single-threaded media server such as the local CPPS's). FAKE_CP_HTTP_RTT=SECONDS answers all
@@ -142,6 +144,7 @@ class Media(http.server.SimpleHTTPRequestHandler):
 ACCEPT = os.environ.get("FAKE_CP_ACCEPT") == "1"
 PLAYER_ID = 101
 CROWD = int(os.environ.get("FAKE_CP_CROWD", "0"))
+SNOWBALLS = float(os.environ.get("FAKE_CP_SNOWBALLS", "0"))
 
 
 def crowd_items():
@@ -219,6 +222,17 @@ class Game(socketserver.BaseRequestHandler):
             except OSError:
                 return
 
+    def throw(self):
+        """The crowd throws SNOWBALLS snowballs a second, as Houdini sends them (`sb`)."""
+        while True:
+            time.sleep(1 / SNOWBALLS)
+            i = random.randint(1, CROWD)
+            ball = f"%xt%sb%-1%{1000 + i}%{random.randint(60, 700)}%{random.randint(120, 460)}%"
+            try:
+                self.send(ball.encode() + b"\x00")
+            except OSError:
+                return
+
     def reply(self, text):
         if text.startswith("<policy-file-request/>"):
             self.send(POLICY)
@@ -244,6 +258,8 @@ class Game(socketserver.BaseRequestHandler):
             if CROWD and not getattr(self, "walking", False):
                 self.walking = True
                 threading.Thread(target=self.walk, daemon=True).start()
+                if SNOWBALLS > 0:
+                    threading.Thread(target=self.throw, daemon=True).start()
             return [
                 "%xt%js%-1%0%0%0%0%",
                 f"%xt%lp%-1%{player}%500%0%1440%{int(time.time())}%30%0%60%30%0%1%1%0%",
