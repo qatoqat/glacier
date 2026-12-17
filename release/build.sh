@@ -28,9 +28,10 @@ for system in "${@:-linux}"; do case $system in
 linux)
   run "$notices"'
     cargo build --release --locked
-    root=/tmp/deb; lib=$root/usr/lib/glacier; doc=$root/usr/share/doc/glacier
-    install -D -m 755 -t $lib /target/release/glacier /target/release/glacier-captcha
-    mkdir -p $root/usr/bin $doc; ln -s ../lib/glacier/glacier $root/usr/bin/glacier
+    root=/tmp/deb; doc=$root/usr/share/doc/glacier
+    # The program and its captcha helper side by side in /usr/bin (glacier finds the helper next to itself).
+    install -D -m 755 -t $root/usr/bin /target/release/glacier /target/release/glacier-captcha
+    mkdir -p $doc
     install -D -m 644 release/glacier.desktop $root/usr/share/applications/glacier.desktop
     install -D -m 644 assets/default-server-icon.png $root/usr/share/icons/hicolor/64x64/apps/glacier.png
     notices linux $doc/copyright
