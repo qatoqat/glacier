@@ -11,7 +11,7 @@ ruffle_render_wgpu = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac
 ruffle_video_software = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf" }
 ruffle_frontend_utils = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf", features = ["cpal", "navigator"] }
 winit = "0.30.13"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "net", "time"] }
 async-task = "4.7.1"
 url = "2"
 serde = { version = "1", features = ["derive"] }

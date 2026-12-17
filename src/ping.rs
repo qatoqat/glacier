@@ -68,23 +68,11 @@ async fn login_server(server: &Server) -> Option<(String, u16)> {
     Some((attribute("address")?, attribute("port")?.parse().ok()?))
 }
 
-/// Tries every address of the host at once (a dead IPv6 route mustn't hide a working IPv4 one).
+/// Races the host's addresses (`crate::net`: a dead IPv6 route mustn't hide a working IPv4 one).
 /// The name lookup isn't timed: only the connection.
 async fn connect_time(target: (String, u16)) -> Option<u32> {
-    let addresses = tokio::time::timeout(TIMEOUT, tokio::net::lookup_host(target)).await.ok()?.ok()?;
+    let addresses = tokio::time::timeout(TIMEOUT, tokio::net::lookup_host(target)).await.ok()?.ok()?.collect();
     let start = Instant::now();
-    let race = async {
-        let mut attempts = tokio::task::JoinSet::new();
-        for address in addresses {
-            attempts.spawn(tokio::net::TcpStream::connect(address));
-        }
-        while let Some(done) = attempts.join_next().await {
-            if matches!(done, Ok(Ok(_))) {
-                return Some(());
-            }
-        }
-        None
-    };
-    tokio::time::timeout(TIMEOUT, race).await.ok()??;
+    tokio::time::timeout(TIMEOUT, crate::net::race(addresses)).await.ok()?.ok()?;
     Some(start.elapsed().as_millis() as u32)
 }
