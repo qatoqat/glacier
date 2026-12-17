@@ -10,7 +10,8 @@ description = "Minimal native Club Penguin private-server client built on seawee
 # plumbing). Path dependencies on a seaweed checkout next to glacier (its main branch).
 seaweed-core = { path = "../seaweed-merged/crates/core" }
 seaweed-alloc = { path = "../seaweed-merged/crates/alloc" }
-seaweed-embed = { path = "../seaweed-merged/crates/embed", features = ["audio"] }
+# Stage3D and JPEG-XR for Card-Jitsu Snow's MP client (its 3D view and textures).
+seaweed-embed = { path = "../seaweed-merged/crates/embed", features = ["audio", "stage3d", "jpegxr"] }
 swf = "0.4"
 winit = "0.30.13"
 # Dates in HTTP headers (media_cache.rs).

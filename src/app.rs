@@ -18,6 +18,7 @@ use winit::window::{Fullscreen, Window, WindowId};
 
 mod buddies;
 mod control;
+mod game;
 mod menu;
 mod settings;
 
@@ -87,6 +88,12 @@ pub enum UserEvent {
     Socket(String, u16),
     /// Where the padlock is on the stage: x, y, width, height in stage pixels.
     LockArea([f64; 4]),
+    /// The client starts a multiplayer game (`launchMPGame`) with these details.
+    LaunchMp(Value),
+    /// Multiplayer game launch N got its session and movie, or couldn't.
+    MpReady(u64, Result<Box<game::Ready>, String>),
+    /// The multiplayer game ended (`returnToClubPenguin`), with a command for the client.
+    ReturnToCp(Option<String>),
 }
 
 /// A page to open in the browser.
@@ -142,6 +149,9 @@ pub struct App {
     background_frame: std::time::Instant,
     /// A frame waits to be drawn at the background rate.
     redraw_waiting: bool,
+    /// The multiplayer game asked for, until its movie plays (see `game.rs`).
+    game: Option<game::Launch>,
+    game_launches: u64,
 }
 
 impl App {
@@ -177,6 +187,8 @@ impl App {
             suspended: false,
             background_frame: std::time::Instant::now(),
             redraw_waiting: false,
+            game: None,
+            game_launches: 0,
         }
     }
 
@@ -190,6 +202,7 @@ impl App {
             return;
         };
         main.set(None);
+        self.game = None;
         // The text field it was for is gone.
         #[cfg(target_os = "android")]
         crate::android::want_keyboard(false);
@@ -386,6 +399,7 @@ impl App {
                 sockets: server.sockets.clone(),
                 prefetched,
                 ui: true,
+                game: false,
             })
         });
         let captcha = server.captcha.as_deref().and_then(|c| Url::parse(c).ok());
@@ -505,7 +519,11 @@ impl ApplicationHandler<UserEvent> for App {
         if let Some(main) = &mut self.main {
             if self.suspended {
                 self.suspended = false;
-                if let Some(session) = main.session() {
+                // A client hidden under a game stays hidden.
+                if let Some(session) = main.client() {
+                    session.resume();
+                }
+                if let Some(session) = main.game() {
                     session.resume();
                 }
                 main.window.request_redraw();
@@ -533,7 +551,11 @@ impl ApplicationHandler<UserEvent> for App {
     /// Android: the app went to the background, and its window's surface goes with it.
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.suspended = true;
-        if let Some(session) = self.main.as_mut().and_then(|main| main.session()) {
+        let Some(main) = self.main.as_mut() else { return };
+        if let Some(session) = main.client() {
+            session.suspend();
+        }
+        if let Some(session) = main.game() {
             session.suspend();
         }
     }
@@ -541,10 +563,8 @@ impl ApplicationHandler<UserEvent> for App {
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, event: UserEvent) {
         match event {
             UserEvent::Wake(generation) => {
-                if let Some(main) = self.main.as_mut().filter(|p| p.owns(generation))
-                    && let Some(session) = main.session()
-                {
-                    session.wake();
+                if let Some(main) = self.main.as_mut() {
+                    main.wake(generation);
                 }
             }
             UserEvent::ConnectIndex(i) => match self.servers.get(i).cloned() {
@@ -679,6 +699,12 @@ impl ApplicationHandler<UserEvent> for App {
                 self.game_call("glacier_icon", vec![Value::Number(index as f64), Value::String(url.into())]);
             }
             UserEvent::Icon(..) => {}
+            UserEvent::LaunchMp(details) => {
+                let server = self.current.clone();
+                self.launch_game(&details, server.as_ref(), None);
+            }
+            UserEvent::MpReady(launch, ready) => self.game_ready(launch, ready),
+            UserEvent::ReturnToCp(command) => self.return_to_client(command),
         }
     }
 

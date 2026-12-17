@@ -46,6 +46,9 @@ pub struct Routes {
     /// Whether the client has loaded its start screen (`server::is_start_screen`).
     started: std::sync::atomic::AtomicBool,
     proxy: Mutex<EventLoopProxy<UserEvent>>,
+    /// The movie is a multiplayer game over the client's (see `crate::mp`): its sockets are no
+    /// game worlds of the client's.
+    game: bool,
 }
 
 impl Routes {
@@ -56,6 +59,7 @@ impl Routes {
         preloaded: HashMap<String, SwfBytes>,
         proxy: EventLoopProxy<UserEvent>,
         skip: Vec<String>,
+        game: bool,
     ) -> Arc<Self> {
         Arc::new(Self {
             page,
@@ -65,6 +69,7 @@ impl Routes {
             preloaded: Mutex::new(preloaded),
             started: Default::default(),
             proxy: Mutex::new(proxy),
+            game,
         })
     }
 
@@ -190,11 +195,14 @@ impl Routes {
     }
 
     fn connect(&self, host: &str, port: u16, timeout_ms: u32, link: Link) -> Writer {
-        self.send(UserEvent::Socket(host.to_owned(), port));
+        if !self.game {
+            self.send(UserEvent::Socket(host.to_owned(), port));
+        }
         let (tx, rx) = async_channel::unbounded::<Outgoing>();
-        // Test builds: the control socket's `send` writes to the latest game socket too.
+        // Test builds: the control socket's `send` writes to the latest game socket too (the
+        // client's, not a multiplayer game's).
         #[cfg(feature = "devtools")]
-        {
+        if !self.game {
             *INJECT.lock().expect("inject lock") = Some(tx.clone());
         }
         let timeout = Duration::from_millis(u64::from(timeout_ms.max(1)));

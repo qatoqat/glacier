@@ -34,6 +34,32 @@ pub struct Server {
     /// The client gets `flashvars` alone, not Disney's play page's too: an older one, or another.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub only_flashvars: bool,
+    /// The multiplayer games its client starts (Card-Jitsu Snow), as the server's page plays them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mp: Option<Mp>,
+}
+
+/// How a server's page plays the multiplayer games its client asks for (`launchMPGame`): the
+/// page's `mp_game_settings`. Its own movie plays in the client's place, which keeps its connection.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Mp {
+    /// The game's movie (Disney's MP client).
+    pub client: String,
+    /// The product, which starts the world name too: `cjsnow`.
+    pub product: String,
+    /// Where its assets are (`base_asset_url`, `assetServer` and `assetSeed`).
+    pub assets: String,
+    /// Its asset manifest; `<base_asset_url>` stands for `assets`.
+    pub manifest: String,
+    /// The site of its world name service.
+    pub wns: String,
+    pub lang: String,
+    /// Its error and loading screens.
+    pub errors: String,
+    pub loader: String,
+    pub place: String,
+    /// Where the page asks for the game's session (POST of the client's game details).
+    pub session: String,
 }
 
 impl Server {
@@ -71,6 +97,13 @@ impl Server {
             Some(page) => Ok(Url::parse(page)?),
             None => Ok(self.media_url()?.join("/play/")?),
         }
+    }
+
+    /// How its multiplayer games are played. A saved Club Penguin Zero from before these settings
+    /// gets them from `cpzero()`.
+    pub fn mp(&self) -> Option<Mp> {
+        let known = cpzero();
+        self.mp.clone().or_else(|| if self.is(&known) { known.mp } else { None })
     }
 
     /// The flashvars Disney's play page (`CP.FlashClient.render`) gave the client.
@@ -141,7 +174,26 @@ pub fn cpzero() -> Server {
         captcha: Some("https://play.cpzero.net/".into()),
         sockets: sockets.map(|(port, path)| (format!("server.cpzero.net:{port}"), format!("wss://server.cpzero.net/{path}"))).into(),
         fonts: vec!["https://media.cpzero.net/play/v2/client/fonts/en/FontLibrary.swf".into()],
+        mp: Some(cpzero_mp()),
         ..Default::default()
+    }
+}
+
+/// Card-Jitsu Snow as play.cpzero.net plays it (its `mp_game_settings`, December 2026).
+fn cpzero_mp() -> Mp {
+    let assets = "https://media.cpzero.net/game/mpassets/";
+    let ui = format!("{assets}/minigames/cjsnow/en_US/deploy/swf/ui/assets/");
+    Mp {
+        client: format!("{assets}/playclients/r3662/flash_client_base_fp11.swf"),
+        product: "cjsnow".into(),
+        assets: assets.into(),
+        manifest: "<base_asset_url>/publishdata/r5309/manifest/manifest_tokenized.json".into(),
+        wns: "https://play.cpzero.net".into(),
+        lang: "en_US".into(),
+        errors: format!("{ui}ErrorMessages.swf"),
+        loader: format!("{ui}cardjitsu_snowbetapreloader.swf"),
+        place: "snow_lobby".into(),
+        session: "https://play.cpzero.net/en/web-service/snfgenerator/session".into(),
     }
 }
 
@@ -494,6 +546,21 @@ mod tests {
         assert_eq!(pages("https://example.net/"), ["https://example.net/", "https://play.example.net/"]);
         assert_eq!(pages("http://play.example.net/"), ["https://play.example.net/", "http://play.example.net/"]);
         assert_eq!(pages("http://127.0.0.1:8888/"), ["http://127.0.0.1:8888/"]);
+    }
+
+    #[test]
+    fn cpzero_plays_card_jitsu_snow() {
+        let mp = cpzero().mp().unwrap();
+        assert_eq!(mp.client, "https://media.cpzero.net/game/mpassets//playclients/r3662/flash_client_base_fp11.swf");
+        // A Club Penguin Zero saved before these settings has them too; other servers don't.
+        let saved = Server { mp: None, ..cpzero() };
+        assert_eq!(saved.mp(), Some(mp.clone()));
+        assert_eq!(local_wand().mp(), None);
+        let own = Mp { place: "elsewhere".into(), ..mp };
+        assert_eq!(Server { mp: Some(own.clone()), ..local_wand() }.mp(), Some(own));
+        // Kept and read back.
+        let text = serde_json::to_string(&cpzero()).unwrap();
+        assert_eq!(serde_json::from_str::<Server>(&text).unwrap().mp, cpzero().mp);
     }
 
     #[test]

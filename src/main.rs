@@ -5,6 +5,7 @@
 mod android;
 mod app;
 mod modules;
+mod mp;
 mod browser;
 mod captcha;
 #[cfg(any(unix, feature = "devtools"))]

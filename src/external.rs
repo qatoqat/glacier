@@ -32,10 +32,6 @@ impl Bridge {
         Self { proxy, own_root: page_url.is_none(), page_url, captcha, token, settings, routes: None }
     }
 
-    pub fn with_routes(self, routes: Arc<crate::navigator::Routes>) -> Self {
-        Self { routes: Some(routes), ..self }
-    }
-
     fn send(&self, event: UserEvent) -> Value {
         let _ = self.proxy.send_event(event);
         Value::Undefined
@@ -53,7 +49,13 @@ impl Bridge {
     }
 }
 
-fn is_location(code: &str) -> bool {
+impl crate::player::Host for Bridge {
+    fn with_routes(self, routes: Arc<crate::navigator::Routes>) -> Self {
+        Self { routes: Some(routes), ..self }
+    }
+}
+
+pub fn is_location(code: &str) -> bool {
     let code = code.strip_suffix(".toString").unwrap_or(code);
     matches!(code, "window.location.href" | "document.location.href" | "top.location.href")
 }
@@ -116,6 +118,11 @@ impl Embedder for Bridge {
                 None => Value::Null,
             },
             ("isRuffle", _) => Value::Bool(true),
+            // A multiplayer game (Card-Jitsu Snow): the page sends the client back without details.
+            ("launchMPGame", Some(details)) if !matches!(details, Value::Undefined | Value::Null) && !matches!(details, Value::String(s) if s.trim().is_empty()) => {
+                self.send(UserEvent::LaunchMp(details.clone()))
+            }
+            ("launchMPGame", _) => self.send(UserEvent::ReturnToCp(None)),
             // A module's reach into the game's AVM1 display objects (seaweed's avm1_view).
             ("glacier_avm1", Some(Value::String(op))) => {
                 static FIRST: std::sync::Once = std::sync::Once::new();

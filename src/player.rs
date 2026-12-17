@@ -1,8 +1,7 @@
 use crate::app::UserEvent;
-use crate::external::Bridge;
 use crate::navigator::Routes;
 use crate::prefetch::Prefetched;
-use seaweed_embed::{MemoryStorage, Rgba, Session, SessionOptions};
+use seaweed_embed::{Embedder, MemoryStorage, Rgba, Session, SessionOptions};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -22,13 +21,22 @@ pub struct Movie {
     pub prefetched: Prefetched,
     /// Whether glacier's in-game UI goes on the stage once the client's root movie is up.
     pub ui: bool,
+    /// A multiplayer game the client started (see `crate::mp`), played in the client's place.
+    pub game: bool,
+}
+
+/// What answers a movie's ExternalInterface calls and page links, once it knows where the
+/// movie's requests go: the server's page (`crate::external::Bridge`) or a multiplayer game's
+/// (`crate::mp::Bridge`).
+pub trait Host: Embedder + Sized + 'static {
+    fn with_routes(self, routes: Arc<Routes>) -> Self;
 }
 
 impl Movie {
     /// One of glacier's own SWFs (launcher, buddy panel), with cached server fonts.
     pub fn local(url: Url, flashvars: Vec<(String, String)>) -> Self {
         let prefetched = Prefetched { fonts: crate::prefetch::cached_fonts(), ..Default::default() };
-        Self { url, flashvars, media_root: None, page_url: None, sockets: BTreeMap::new(), prefetched, ui: false }
+        Self { url, flashvars, media_root: None, page_url: None, sockets: BTreeMap::new(), prefetched, ui: false, game: false }
     }
 }
 
@@ -101,7 +109,7 @@ fn root_bytes(movie: &mut Movie) -> anyhow::Result<crate::engine::SwfBytes> {
 
 pub fn start(
     mut movie: Movie,
-    bridge: Bridge,
+    bridge: impl Host,
     window: &Arc<Window>,
     proxy: &EventLoopProxy<UserEvent>,
     skip: Vec<String>,
@@ -113,12 +121,15 @@ pub fn start(
         mode: settings.renderer.mode(),
         letterbox: Some(letterbox(settings.side_color())),
         audio: true,
+        // A server's client may be hidden under a multiplayer game, and must come back with its
+        // pictures in the GPU-only modes too.
+        keep_definitions: movie.page_url.is_some() && !movie.game,
         ..SessionOptions::default()
     };
     let mut session = Session::new(Arc::clone(window), swf, options).map_err(|e| anyhow::anyhow!(e))?;
     let page = movie.page_url.clone().unwrap_or_else(|| movie.url.clone());
     let preloaded = std::mem::take(&mut movie.prefetched.files);
-    let routes = Routes::new(page, movie.media_root.clone(), movie.sockets.clone(), preloaded, proxy.clone(), skip);
+    let routes = Routes::new(page, movie.media_root.clone(), movie.sockets.clone(), preloaded, proxy.clone(), skip, movie.game);
     let wake: seaweed_embed::net::Waker = {
         let proxy = Mutex::new(proxy.clone());
         Arc::new(move || {

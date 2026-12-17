@@ -1,4 +1,5 @@
-//! One window and the seaweed session shown in it: input, ticking and drawing.
+//! One window and the seaweed session shown in it: input, ticking and drawing. A multiplayer game
+//! the client starts plays in its place (`overlay`): both tick, the game is shown.
 
 use crate::engine::Value;
 use crate::player::Active;
@@ -28,6 +29,11 @@ pub enum Hotkey {
 pub struct Pane {
     pub window: Arc<Window>,
     pub active: Option<Active>,
+    /// A multiplayer game's movie (see `crate::mp`), shown in the place of `active`, which keeps
+    /// running hidden with its connection. Only the movie shown is drawn, sized and gets input.
+    pub overlay: Option<Active>,
+    /// How often each movie (`active`, `overlay`) was advanced (the control socket's `mp-state`).
+    pub ticks: (u64, u64),
     mouse: PhysicalPosition<f64>,
     mouse_moved: bool,
     /// Mouse buttons held down in the movie: moves then go at the drag rate.
@@ -61,6 +67,8 @@ impl Pane {
         Self {
             window,
             active: None,
+            overlay: None,
+            ticks: (0, 0),
             mouse: PhysicalPosition::default(),
             mouse_moved: false,
             held: 0,
@@ -80,7 +88,11 @@ impl Pane {
         self.hover_interval = Duration::from_secs_f64(1.0 / f64::from(hz.max(1)));
     }
 
+    /// A new movie in the window, in the place of the one there and any game over it.
     pub fn set(&mut self, active: Option<Active>) {
+        if self.overlay.is_some() {
+            self.set_overlay(None);
+        }
         // The old movie's saves are written before it goes.
         let replaced = if let Some(old) = &mut self.active {
             old.session.player.flush_shared_objects();
@@ -103,15 +115,69 @@ impl Pane {
         self.active = active;
     }
 
-    /// The movie's session, with the ticks a still movie slept through counted.
+    /// Shows a multiplayer game's movie in the client's place, or the client's again (dropping
+    /// the game). The client must be hidden (`Session::hide`) before the game's session opens,
+    /// as only one session can hold the window's surface. The movie leaving view loses the focus
+    /// and any button or finger held on it.
+    pub fn set_overlay(&mut self, overlay: Option<Active>) {
+        let client_hidden = self.active.as_ref().is_some_and(|a| a.session.hidden());
+        if overlay.is_none() && self.overlay.is_none() && !client_hidden {
+            return;
+        }
+        self.send(InputEvent::FocusLost);
+        (self.finger, self.pinching) = (None, false);
+        self.fingers.clear();
+        if let Some(mut game) = self.overlay.take() {
+            game.session.player.flush_shared_objects();
+            // Its surface (and Stage3D device) go before the client takes the window back.
+            drop(game);
+        }
+        match overlay {
+            Some(game) => {
+                if let Some(client) = self.active.as_mut() {
+                    client.session.hide();
+                }
+                self.overlay = Some(game);
+                self.ticks.1 = 0;
+            }
+            None => {
+                if let Some(client) = self.active.as_mut() {
+                    client.session.show();
+                }
+            }
+        }
+        self.window.request_redraw();
+    }
+
+    /// The session of the movie on the screen (a multiplayer game's over the client's), with the
+    /// ticks a still movie slept through counted.
     pub fn session(&mut self) -> Option<&mut Session> {
+        let session = &mut self.overlay.as_mut().or(self.active.as_mut())?.session;
+        session.catch_up();
+        Some(session)
+    }
+
+    /// The client's session (glacier's launcher, or a server's client), shown or not.
+    pub fn client(&mut self) -> Option<&mut Session> {
         let session = &mut self.active.as_mut()?.session;
         session.catch_up();
         Some(session)
     }
 
-    pub fn owns(&self, generation: u64) -> bool {
-        self.active.as_ref().is_some_and(|a| a.generation == generation)
+    /// The multiplayer game's session, if one plays.
+    pub fn game(&mut self) -> Option<&mut Session> {
+        let session = &mut self.overlay.as_mut()?.session;
+        session.catch_up();
+        Some(session)
+    }
+
+    /// Data for movie `generation` arrived: it ticks soon even if still (the hidden client's
+    /// too: its connection's data comes in through its wake-ups).
+    pub fn wake(&mut self, generation: u64) {
+        let movie = [&mut self.active, &mut self.overlay].into_iter().flatten().find(|a| a.generation == generation);
+        if let Some(movie) = movie {
+            movie.session.wake();
+        }
     }
 
     pub fn resize(&mut self, _size: PhysicalSize<u32>) {
@@ -132,9 +198,9 @@ impl Pane {
         }
     }
 
-    /// Calls a function the movie (or a module) exposed; None if there is none.
+    /// Calls a function the client's movie (or a module) exposed; None if there is none.
     pub fn call(&mut self, name: &str, args: &[Value]) -> Option<Value> {
-        let session = self.session()?;
+        let session = self.client()?;
         // What the call starts is ticked even if the movie was still.
         session.wake();
         session.player.call_callback(name, args)
@@ -229,7 +295,7 @@ impl Pane {
         }
     }
 
-    /// Advances the movie; returns when it next wants to be called.
+    /// Advances the movies; returns when the next wants to be called.
     pub fn tick(&mut self) -> Option<Instant> {
         self.update_modules();
         // A pending move waits out its interval (the wake-up below comes back for it).
@@ -237,18 +303,32 @@ impl Pane {
         if self.last_move.elapsed() >= move_interval {
             self.flush_mouse();
         }
-        let session = self.session()?;
-        let next = session.advance();
+        let client = self.client()?;
+        let mut next = client.advance();
+        for line in client.player.take_traces() {
+            tracing::debug!(target: "glacier::movie", "{line}");
+        }
+        self.ticks.0 += 1;
+        // The client hidden under a game keeps going: its connection's data is read in its ticks.
+        if let Some(game) = self.game() {
+            let at = game.advance();
+            for line in game.player.take_traces() {
+                tracing::debug!(target: "glacier::game", "{line}");
+            }
+            self.ticks.1 += 1;
+            next = match (next, at) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            };
+        }
         // The keyboard follows the text field with the focus.
         #[cfg(target_os = "android")]
-        crate::android::text_focus(session);
-        for line in session.player.take_traces() {
-            tracing::debug!(target: "glacier::movie", "{line}");
+        if let Some(session) = self.session() {
+            crate::android::text_focus(session);
         }
         self.place_ui();
         let now = Instant::now();
         self.next_frame = next.unwrap_or(now + Duration::from_secs(1));
-        let mut next = next;
         if self.mouse_moved {
             let at = self.last_move + move_interval;
             next = Some(next.map_or(at, |n| n.min(at)));
@@ -433,13 +513,16 @@ impl Pane {
     }
 
     /// The left button goes up at window pixel (x, y): modules hear of it (stage pixels) before the
-    /// game does and after (the side bar's buttons toggle).
+    /// game does and after (the side bar's buttons toggle). Not under a multiplayer game.
     fn release(&mut self, x: f64, y: f64, button: MouseButton) {
-        if let Some((px, py)) = self.to_stage(x, y) {
+        let modules = self.overlay.is_none();
+        if modules && let Some((px, py)) = self.to_stage(x, y) {
             self.call("glacier_pointer_up", &[Value::Number(f64::from(px)), Value::Number(f64::from(py))]);
         }
         self.button(x, y, button, false);
-        self.call("glacier_pointer_done", &[]);
+        if modules {
+            self.call("glacier_pointer_done", &[]);
+        }
     }
 
     /// What the on-screen keyboard typed, after taking back `back` characters.

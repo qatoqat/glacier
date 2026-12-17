@@ -112,7 +112,7 @@ impl App {
         }
     }
 
-    /// The drawing quality and smooth motion settings, on the movie playing now.
+    /// The drawing quality and smooth motion settings, on the movies playing now.
     pub(super) fn apply_drawing(&mut self) {
         let settings = self.settings.lock().expect("settings lock").clone();
         let Some(main) = &mut self.main else {
@@ -120,7 +120,16 @@ impl App {
         };
         main.set_hover_hz(settings.hover_hz);
         main.side_bar = settings.side_bar;
-        if let Some(session) = main.session() {
+        // A multiplayer game gets the quality and the colour around it; cropping and smooth
+        // motion are made for the client's movie.
+        if let Some(game) = main.game() {
+            game.set_quality(settings.stage_quality());
+            game.set_letterbox(Some(crate::player::letterbox(settings.side_color())));
+            if game.flash_redraws() != crate::settings::redraws() {
+                game.set_flash_redraws(crate::settings::redraws());
+            }
+        }
+        if let Some(session) = main.client() {
             settings.apply_to(session);
             let fps = match settings.motion_fps {
                 // winit does not know a phone's rate.
@@ -136,12 +145,18 @@ impl App {
         }
     }
 
-    /// Volume levels and mutes, silent in the background if so set.
+    /// Volume levels and mutes, silent in the background if so set. The client is silent under a
+    /// multiplayer game, which plays at the master volume.
     pub(super) fn apply_sound(&mut self) {
         let (master, rules, effects) = self.settings.lock().expect("settings lock").sound(self.focused);
-        if let Some(session) = self.main.as_mut().and_then(|m| m.session()) {
-            session.set_volume(master);
+        let Some(main) = self.main.as_mut() else { return };
+        let under_game = main.overlay.is_some();
+        if let Some(session) = main.client() {
+            session.set_volume(if under_game { 0.0 } else { master });
             session.player.set_sound_levels(rules, effects);
+        }
+        if let Some(session) = main.game() {
+            session.set_volume(master);
         }
     }
 

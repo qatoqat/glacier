@@ -55,8 +55,12 @@ impl App {
         self.show_lock();
     }
 
+    /// Whether the pointer is on the padlock, which a multiplayer game covers.
     fn over_lock(&mut self) -> bool {
         let Some([x, y, w, h]) = self.lock_area else { return false };
+        if self.main.as_ref().is_some_and(|main| main.overlay.is_some()) {
+            return false;
+        }
         let pointer = self.pointer;
         let Some(session) = self.main.as_mut().and_then(|m| m.session()) else { return false };
         let (px, py) = session.window_to_stage(pointer.0, pointer.1);
@@ -366,6 +370,51 @@ impl App {
                     Some(sender) if sender.try_send(seaweed_embed::net::Outgoing::Data(data)).is_ok() => ok(),
                     _ => "error: no game socket".into(),
                 }
+            }
+            // mp-launch SESSION [SERVER] JSON: the client's launchMPGame with the JSON details,
+            // played with the saved SERVER's settings (else the current one's). SESSION is where
+            // the session is asked for ("-": the server's own site), or token:TEXT for that one.
+            #[cfg(feature = "devtools")]
+            ("mp-launch", _) => {
+                let (session, rest) = rest.trim().split_once(' ').unwrap_or((rest.trim(), ""));
+                let (name, json) = rest.split_at(rest.find('{').unwrap_or(rest.len()));
+                let server = match name.trim() {
+                    "" => self.current.clone(),
+                    name => self.servers.iter().find(|s| s.name == name).cloned(),
+                };
+                match (serde_json::from_str::<serde_json::Value>(json), server) {
+                    (Ok(json), Some(server)) => {
+                        let session = (session != "-").then_some(session);
+                        self.launch_game(&crate::mp::from_json(&json), Some(&server), session);
+                        ok()
+                    }
+                    (Err(e), _) => format!("error: details: {e}"),
+                    (_, None) => format!("error: no server {:?}", name.trim()),
+                }
+            }
+            // mp-return [COMMAND]: the game's returnToClubPenguin.
+            #[cfg(feature = "devtools")]
+            ("mp-return", _) => {
+                let command = Some(rest.trim().to_owned()).filter(|c| !c.is_empty());
+                let _ = self.proxy.send_event(super::UserEvent::ReturnToCp(command));
+                ok()
+            }
+            // Which movie shows, whether a launch waits for its session, whether the client is
+            // hidden, and how often each movie has been advanced (and run its frames).
+            #[cfg(feature = "devtools")]
+            ("mp-state", _) => {
+                let launching = self.game.is_some();
+                let Some(main) = &mut self.main else { return };
+                let (shown, ticks) = (if main.overlay.is_some() { "game" } else { "client" }, main.ticks);
+                let client = main.active.as_ref().map(|a| (a.session.hidden(), a.session.player.ticks()));
+                let game_frames = main.overlay.as_ref().map_or(0, |a| a.session.player.ticks());
+                let (hidden, client_frames) = client.unwrap_or_default();
+                format!(
+                    "ok shown={shown} launching={} client_hidden={hidden} client_ticks={} game_ticks={} client_frames={client_frames} game_frames={game_frames}",
+                    if launching { "yes" } else { "no" },
+                    ticks.0,
+                    ticks.1,
+                )
             }
             ("maximize", _) => {
                 main.window.set_maximized(true);
