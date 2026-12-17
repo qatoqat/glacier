@@ -392,11 +392,11 @@ impl App {
                     (_, None) => format!("error: no server {:?}", name.trim()),
                 }
             }
-            // mp-return [COMMAND]: the game's returnToClubPenguin.
+            // mp-return [COMMAND]: the game's returnToClubPenguin (nothing without a game).
             #[cfg(feature = "devtools")]
             ("mp-return", _) => {
                 let command = Some(rest.trim().to_owned()).filter(|c| !c.is_empty());
-                let _ = self.proxy.send_event(super::UserEvent::ReturnToCp(command));
+                let _ = self.proxy.send_event(super::UserEvent::GameOver(self.playing.unwrap_or(0), command));
                 ok()
             }
             // Which movie shows, whether a launch waits for its session, whether the client is

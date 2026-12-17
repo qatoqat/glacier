@@ -17,6 +17,10 @@ use winit::event_loop::EventLoopProxy;
 /// Below this height (CSS pixels) the page gives the game its small layout.
 const SMALL_BELOW: f64 = 720.0;
 
+/// How long the site may take to answer the session request before the client is brought
+/// back (it waits on a blank screen meanwhile).
+const SESSION_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// What the game's scripts get for `navigator.userAgent`: not Firefox, whose scroll wheel it
 /// handles another way.
 const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
@@ -137,9 +141,14 @@ pub fn session_of(answer: &[u8]) -> Result<String, String> {
 
 /// Asks the site for a game session: the page's POST of the game details.
 pub async fn request_session(url: Url, page: Option<Url>, form: Vec<(String, String)>) -> Result<String, String> {
+    session_within(url, page, form, SESSION_WAIT).await
+}
+
+async fn session_within(url: Url, page: Option<Url>, form: Vec<(String, String)>, wait: std::time::Duration) -> Result<String, String> {
     use reqwest::header;
     let mut request = crate::media_cache::client()
         .post(url.clone())
+        .timeout(wait)
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded; charset=UTF-8")
         .header(header::ACCEPT, "application/json, text/javascript, */*; q=0.01")
         .header("X-Requested-With", "XMLHttpRequest")
@@ -280,15 +289,17 @@ pub struct Bridge {
     proxy: EventLoopProxy<UserEvent>,
     page_url: Option<Url>,
     routes: Option<Arc<Routes>>,
+    /// The launch this game is (its end is heard once, and only while it shows).
+    launch: u64,
 }
 
 impl Bridge {
-    pub fn new(proxy: EventLoopProxy<UserEvent>, page_url: Option<Url>) -> Self {
-        Self { proxy, page_url, routes: None }
+    pub fn new(proxy: EventLoopProxy<UserEvent>, page_url: Option<Url>, launch: u64) -> Self {
+        Self { proxy, page_url, routes: None, launch }
     }
 
     fn back(&self, command: Option<String>) {
-        let _ = self.proxy.send_event(UserEvent::ReturnToCp(command));
+        let _ = self.proxy.send_event(UserEvent::GameOver(self.launch, command));
     }
 }
 
@@ -471,6 +482,24 @@ mod tests {
         assert_eq!(return_link("javascript:returnToClubPenguin(3)"), Some(Some("3".into())));
         assert_eq!(return_link("javascript:alert(1)"), None);
         assert_eq!(return_link("https://example.net/"), None);
+    }
+
+    /// A site that takes the request and never answers: the client comes back all the same.
+    #[tokio::test]
+    async fn a_silent_site_gives_no_session() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let held = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            drop(socket);
+        });
+        let url = Url::parse(&format!("http://{address}/session")).unwrap();
+        let started = std::time::Instant::now();
+        let answer = session_within(url, None, vec![("pid".into(), "1".into())], std::time::Duration::from_millis(300)).await;
+        assert!(answer.is_err(), "{answer:?}");
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
+        held.abort();
     }
 
     #[test]

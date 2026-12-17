@@ -92,8 +92,10 @@ pub enum UserEvent {
     LaunchMp(Value),
     /// Multiplayer game launch N got its session and movie, or couldn't.
     MpReady(u64, Result<Box<game::Ready>, String>),
-    /// The multiplayer game ended (`returnToClubPenguin`), with a command for the client.
+    /// No multiplayer game for the client (`launchMPGame` without details), as the page answers.
     ReturnToCp(Option<String>),
+    /// Multiplayer game N ended (its `returnToClubPenguin`), with a command for the client.
+    GameOver(u64, Option<String>),
 }
 
 /// A page to open in the browser.
@@ -152,6 +154,8 @@ pub struct App {
     /// The multiplayer game asked for, until its movie plays (see `game.rs`).
     game: Option<game::Launch>,
     game_launches: u64,
+    /// The launch whose game shows now: only its end brings the client back.
+    playing: Option<u64>,
 }
 
 impl App {
@@ -189,6 +193,7 @@ impl App {
             redraw_waiting: false,
             game: None,
             game_launches: 0,
+            playing: None,
         }
     }
 
@@ -203,6 +208,7 @@ impl App {
         };
         main.set(None);
         self.game = None;
+        self.playing = None;
         // The text field it was for is gone.
         #[cfg(target_os = "android")]
         crate::android::want_keyboard(false);
@@ -705,6 +711,10 @@ impl ApplicationHandler<UserEvent> for App {
             }
             UserEvent::MpReady(launch, ready) => self.game_ready(launch, ready),
             UserEvent::ReturnToCp(command) => self.return_to_client(command),
+            // A game ends once: a second click on its button, or a game already gone, is not
+            // heard by the client again.
+            UserEvent::GameOver(launch, command) if self.playing == Some(launch) => self.return_to_client(command),
+            UserEvent::GameOver(launch, command) => tracing::debug!("Multiplayer game {launch} is gone: {command:?} ignored"),
         }
     }
 

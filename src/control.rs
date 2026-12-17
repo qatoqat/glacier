@@ -23,7 +23,7 @@
 //! - `joined`: "ok yes" once a quick join (`crate::quick_join`) is in a room, else "ok no"
 //! - `mp-launch SESSION [SERVER] JSON`: a multiplayer game as the client's `launchMPGame` would
 //!   start it (see `crate::mp`), its session from SESSION (an address, `-` for the server's own,
-//!   or `token:TEXT`); `mp-return [COMMAND]`: the game's `returnToClubPenguin`; `mp-state`: which
+//!   or `token:TEXT`); `mp-return [COMMAND]`: the game's `returnToClubPenguin` (heard once); `mp-state`: which
 //!   movie shows, whether the client is hidden, and how often each movie has ticked
 //!
 //! Input goes straight to the movie, so the desktop's pointer and focus are left alone.

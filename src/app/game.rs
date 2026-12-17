@@ -102,7 +102,7 @@ impl App {
         // Only one session can hold the window's surface: the client lets go of it first.
         let Some(client) = main.client() else { return };
         client.hide();
-        let bridge = crate::mp::Bridge::new(self.proxy.clone(), page_url);
+        let bridge = crate::mp::Bridge::new(self.proxy.clone(), page_url, launch.id);
         let started = movie
             .map_err(anyhow::Error::from)
             .and_then(|movie| player::start(movie, bridge, &main.window, &self.proxy, Vec::new(), &settings));
@@ -110,6 +110,7 @@ impl App {
             Ok(game) => {
                 tracing::info!("Multiplayer game started: {}", launch.mp.client);
                 main.set_overlay(Some(game));
+                self.playing = Some(launch.id);
                 self.apply_sound();
                 self.apply_drawing();
             }
@@ -124,6 +125,7 @@ impl App {
     /// command (`handleMPInstanceClose`), as the page's `returnToClient` does.
     pub(super) fn return_to_client(&mut self, command: Option<String>) {
         self.game = None;
+        self.playing = None;
         let Some(main) = &mut self.main else { return };
         if main.overlay.is_some() {
             tracing::info!("Multiplayer game over ({command:?})");
