@@ -38,6 +38,15 @@ pub fn world_name(product: &str, pid: &str) -> String {
     format!("{product}_{inner}")
 }
 
+/// The names of the fields of game details, not their values (the login token is one of them).
+pub fn field_names(details: Option<&Value>) -> String {
+    match details {
+        Some(Value::Object(map)) => format!("{{{}}}", map.keys().cloned().collect::<Vec<_>>().join(", ")),
+        Some(Value::String(_)) => "a string".into(),
+        other => format!("{other:?}"),
+    }
+}
+
 /// A value as JavaScript writes it into a string.
 pub fn js_string(value: &Value) -> String {
     match value {
@@ -134,11 +143,16 @@ pub fn session_of(answer: &[u8]) -> Result<String, String> {
     }
 }
 
-/// Asks the site for a game session: the page's POST of the game details.
-pub async fn request_session(url: Url, page: Option<Url>, form: Vec<(String, String)>) -> Result<String, String> {
+/// How long the site may take to give a game session: the client waits on a blank screen meanwhile.
+pub const SESSION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Asks the site for a game session: the page's POST of the game details. A site that doesn't
+/// answer `within` that time gives none.
+pub async fn request_session(url: Url, page: Option<Url>, form: Vec<(String, String)>, within: std::time::Duration) -> Result<String, String> {
     use reqwest::header;
     let mut request = crate::media_cache::client()
         .post(url.clone())
+        .timeout(within)
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded; charset=UTF-8")
         .header(header::ACCEPT, "application/json, text/javascript, */*; q=0.01")
         .header("X-Requested-With", "XMLHttpRequest")
@@ -279,7 +293,7 @@ impl ExternalInterfaceProvider for Bridge {
                     None | Some(Value::Undefined | Value::Null) => None,
                     Some(command) => Some(js_string(command)),
                 };
-                let _ = self.proxy.send_event(UserEvent::ReturnToCp(command));
+                let _ = self.proxy.send_event(UserEvent::GameOver(command));
                 Value::Undefined
             }
             "mpWorldLoaded" => {
@@ -405,6 +419,48 @@ mod tests {
         assert_eq!(return_link("javascript:returnToClubPenguin(3)"), Some(Some("3".into())));
         assert_eq!(return_link("javascript:alert(1)"), None);
         assert_eq!(return_link("https://example.net/"), None);
+    }
+
+    #[tokio::test]
+    async fn gives_up_on_a_silent_site() {
+        // A site that takes the request and never answers: the client isn't left waiting.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = Url::parse(&format!("http://{}/session", listener.local_addr().unwrap())).unwrap();
+        let held = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+            drop(socket);
+        });
+        let started = std::time::Instant::now();
+        let session = request_session(url, None, vec![("pid".into(), "1".into())], std::time::Duration::from_millis(300)).await;
+        assert!(session.is_err());
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        held.abort();
+    }
+
+    #[test]
+    fn names_the_world_of_a_plain_penguin_id() {
+        // The client's real details (December 2026): pid is the penguin's number, and the page still
+        // cuts its first and last characters.
+        let given = Value::Object(BTreeMap::from([
+            ("data".to_owned(), Value::Number(0.0)),
+            ("isMuted".to_owned(), Value::Bool(false)),
+            ("mpProduct".to_owned(), string("cjsnow")),
+            ("pid".to_owned(), string("43816")),
+            ("snfSession".to_owned(), string("")),
+            ("token".to_owned(), string("t")),
+            ("worldName".to_owned(), string("cjsnow_4")),
+        ]));
+        let details = details(&given, "cjsnow", 600.0).unwrap();
+        assert_eq!(details["worldName"], string("cjsnow_381"));
+        let form = body(&form(&details));
+        assert_eq!(form, "data=0&gameHeight=600&isMuted=false&mpProduct=cjsnow&pid=43816&snfSession=&token=t&worldName=cjsnow_381");
+        let mp = crate::server::cpzero().mp().unwrap();
+        let vars: BTreeMap<String, String> = flashvars(&mp, &details, "s").into_iter().collect();
+        assert_eq!(vars["queryString"], "battleMode=0&base_asset_url=https://media.cpzero.net/game/mpassets/");
+        // Logged without the token.
+        assert_eq!(field_names(Some(&given)), "{data, isMuted, mpProduct, pid, snfSession, token, worldName}");
+        assert_eq!(field_names(None), "None");
     }
 
     #[test]

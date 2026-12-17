@@ -161,13 +161,21 @@ pub fn start(
         Interface(proxy.clone()),
     );
 
+    let mut ui = crate::fonts::FontUi::new(movie.prefetched.fonts);
+    if movie.game {
+        // A game that can't load goes back to the client.
+        let proxy = proxy.clone();
+        ui = ui.on_failure(move || {
+            let _ = proxy.send_event(UserEvent::GameOver(None));
+        });
+    }
     let navigator = Rewriting::new(navigator, movie.media_root, movie.sockets, movie.prefetched.files, proxy.clone(), skip);
     let navigator = if movie.game { navigator.for_game() } else { navigator };
     let mut builder = PlayerBuilder::new()
         .with_navigator(navigator)
         .with_renderer(renderer)
         .with_storage(saves)
-        .with_ui(crate::fonts::FontUi::new(movie.prefetched.fonts))
+        .with_ui(ui)
         .with_video(ruffle_video_software::backend::SoftwareVideoBackend::new())
         .with_external_interface(bridge)
         .with_autoplay(true)

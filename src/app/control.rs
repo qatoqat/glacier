@@ -379,7 +379,7 @@ impl App {
             #[cfg(feature = "devtools")]
             ("mp-return", _) => {
                 let command = Some(rest.trim().to_owned()).filter(|c| !c.is_empty());
-                let _ = self.proxy.send_event(super::UserEvent::ReturnToCp(command));
+                let _ = self.proxy.send_event(super::UserEvent::GameOver(command));
                 ok()
             }
             // Which movie shows, whether a launch waits for its session, and how often each movie

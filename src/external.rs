@@ -57,7 +57,10 @@ pub fn is_location(code: &str) -> bool {
 impl ExternalInterfaceProvider for Bridge {
     fn call_method(&self, context: &mut UpdateContext<'_>, name: &str, args: &[Value]) -> Value {
         // The console window polls these every second; logging that would fill it.
-        if name != "glacier_logs" && name != "glacier_log_counts" {
+        // launchMPGame's details hold the player's login token: only their names are logged.
+        if name == "launchMPGame" {
+            tracing::debug!("ExternalInterface.call({name}, {})", crate::mp::field_names(args.first()));
+        } else if name != "glacier_logs" && name != "glacier_log_counts" {
             tracing::debug!("ExternalInterface.call({name}, {args:?})");
         }
         let asks_location = is_location(name)

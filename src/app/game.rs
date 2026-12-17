@@ -51,7 +51,7 @@ impl App {
         }
         tokio::spawn(async move {
             let session = match Url::parse(&address) {
-                Ok(url) => crate::mp::request_session(url, page, form).await,
+                Ok(url) => crate::mp::request_session(url, page, form, crate::mp::SESSION_TIMEOUT).await,
                 Err(e) => Err(format!("{address}: {e}")),
             };
             let _ = proxy.send_event(UserEvent::MpSession(id, session));

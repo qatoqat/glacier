@@ -111,7 +111,7 @@ impl<N: NavigatorBackend> NavigatorBackend for Rewriting<N> {
         if self.game {
             let back = crate::mp::return_link(url).or(leaves_page.then_some(None));
             if let Some(command) = back {
-                let _ = self.proxy.send_event(UserEvent::ReturnToCp(command));
+                let _ = self.proxy.send_event(UserEvent::GameOver(command));
                 return;
             }
         } else if leaves_page && self.media_root.is_some() {

@@ -53,11 +53,19 @@ pub struct FontUi {
     index: std::sync::OnceLock<Vec<(usize, u16, String, std::ops::Range<usize>)>>,
     /// Opened on first use.
     clipboard: Option<Clipboard>,
+    /// Told when the root movie couldn't load (see `on_failure`).
+    failed: Option<Box<dyn Fn()>>,
 }
 
 impl FontUi {
     pub fn new(libraries: Vec<Vec<u8>>) -> Self {
-        Self { inner: NullUiBackend::new(), libraries, index: Default::default(), clipboard: None }
+        Self { inner: NullUiBackend::new(), libraries, index: Default::default(), clipboard: None, failed: None }
+    }
+
+    /// Runs `failed` when the root movie can't be loaded (a multiplayer game's, whose blank screen
+    /// would have no way out).
+    pub fn on_failure(self, failed: impl Fn() + 'static) -> Self {
+        Self { failed: Some(Box::new(failed)), ..self }
     }
 
     fn index(&self) -> &[(usize, u16, String, std::ops::Range<usize>)] {
@@ -185,6 +193,9 @@ impl UiBackend for FontUi {
 
     fn display_root_movie_download_failed_message(&self, invalid_swf: bool, fetch_error: String) {
         tracing::error!("Couldn't load the movie (invalid SWF: {invalid_swf}): {fetch_error}");
+        if let Some(failed) = &self.failed {
+            failed();
+        }
     }
 
     fn message(&self, message: &str) {

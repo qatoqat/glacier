@@ -316,7 +316,11 @@ impl Pane {
 
     #[cfg_attr(not(target_os = "android"), expect(dead_code, reason = "Back is a phone's"))]
     /// The Back button: a module may take it (the side bar closes its chat box); returns whether one did.
+    /// Not under a multiplayer game.
     pub fn back(&mut self) -> bool {
+        if self.overlay.is_some() {
+            return false;
+        }
         let answer = self.player().and_then(|mut p| p.call_if_exposed("glacier_back", []));
         matches!(answer, Some(ruffle_core::external::Value::Bool(true)))
     }

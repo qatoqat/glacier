@@ -92,8 +92,11 @@ pub enum UserEvent {
     LaunchMp(Value),
     /// Multiplayer game launch N got its session, or couldn't.
     MpSession(u64, Result<String, String>),
-    /// The multiplayer game ended (`returnToClubPenguin`), with a command for the client.
+    /// Back to the client from a multiplayer game not started, with a command for it.
     ReturnToCp(Option<String>),
+    /// The multiplayer game's movie ended the game (`returnToClubPenguin`), with a command for the
+    /// client. Once the game is gone this comes too late and does nothing.
+    GameOver(Option<String>),
 }
 
 /// A page to open in the browser.
@@ -513,6 +516,10 @@ impl App {
                     }
                 }
             }
+            // The client's menus would open unseen under a multiplayer game; the menu key (and a
+            // phone's Back) leaves the game instead, a way out of one that is stuck.
+            Hotkey::Settings if main.overlay.is_some() => {}
+            Hotkey::Menu if main.overlay.is_some() => self.return_to_client(None),
             Hotkey::Settings => self.game_call("glacier_toggle_settings", Vec::new()),
             Hotkey::Menu => self.game_call("glacier_toggle_menu", Vec::new()),
             Hotkey::Launcher => self.launcher(None),
@@ -690,7 +697,7 @@ impl ApplicationHandler<UserEvent> for App {
             #[cfg(target_os = "android")]
             UserEvent::Back => {
                 // All of the movie shows again: the menu is in its middle.
-                if let Some(mut player) = self.main.as_ref().and_then(|main| main.player()) {
+                if let Some(mut player) = self.main.as_ref().and_then(|main| main.shown()) {
                     player.pinch_stage(0.0, (0.0, 0.0), (0.0, 0.0));
                 }
                 self.hotkey(Hotkey::Menu);
@@ -719,6 +726,10 @@ impl ApplicationHandler<UserEvent> for App {
             }
             UserEvent::MpSession(launch, session) => self.game_session(launch, session),
             UserEvent::ReturnToCp(command) => self.return_to_client(command),
+            UserEvent::GameOver(command) if self.main.as_ref().is_none_or(|main| main.overlay.is_none()) => {
+                tracing::debug!("A game gone already ended ({command:?}): ignored");
+            }
+            UserEvent::GameOver(command) => self.return_to_client(command),
         }
     }
 
