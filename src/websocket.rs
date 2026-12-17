@@ -2,13 +2,29 @@ use futures::{SinkExt, StreamExt};
 use seaweed_core::socket::{ConnectError, SocketEvent};
 use seaweed_embed::net::{Link, Outgoing};
 use std::time::Duration;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::Message;
+
+type Stream = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+/// Opens the WebSocket over a connection that races the host's addresses (`crate::net`), so a
+/// dead IPv6 address can't stall it the way `connect_async`'s one-by-one tries do.
+async fn open(url: &str) -> Result<Stream, String> {
+    let request = url.into_client_request().map_err(|e| e.to_string())?;
+    let uri = request.uri();
+    let host = uri.host().ok_or("no host in the address")?.to_owned();
+    let port = uri.port_u16().unwrap_or(if uri.scheme_str() == Some("wss") { 443 } else { 80 });
+    let tcp = crate::net::connect(&host, port).await.map_err(|e| e.to_string())?;
+    let _ = tcp.set_nodelay(true);
+    let (stream, _) = tokio_tungstenite::client_async_tls(request, tcp).await.map_err(|e| e.to_string())?;
+    Ok(stream)
+}
 
 /// Carries a movie's TCP socket over a WebSocket proxy, the way Ruffle's web `socketProxy` does.
 pub async fn bridge(url: String, timeout: Duration, link: Link, outgoing: async_channel::Receiver<Outgoing>) {
-    let connect = tokio::time::timeout(timeout, tokio_tungstenite::connect_async(url.as_str())).await;
+    let connect = tokio::time::timeout(timeout, open(&url)).await;
     let stream = match connect {
-        Ok(Ok((stream, _))) => stream,
+        Ok(Ok(stream)) => stream,
         Ok(Err(e)) => {
             tracing::warn!("WebSocket {url}: {e}");
             return link.report(SocketEvent::Error(ConnectError::Failed));

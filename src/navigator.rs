@@ -215,7 +215,7 @@ impl Routes {
 /// A plain TCP connection for the movie.
 async fn tcp(host: String, port: u16, timeout: Duration, link: Link, outgoing: async_channel::Receiver<Outgoing>) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let stream = match tokio::time::timeout(timeout, tokio::net::TcpStream::connect((host.as_str(), port))).await {
+    let stream = match tokio::time::timeout(timeout, crate::net::connect(&host, port)).await {
         Ok(Ok(s)) => s,
         Ok(Err(e)) => {
             tracing::warn!("Socket {host}:{port}: {e}");

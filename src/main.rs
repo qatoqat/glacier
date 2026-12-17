@@ -24,6 +24,7 @@ mod media_cache;
 mod memprof;
 mod logs;
 mod navigator;
+mod net;
 mod pane;
 mod paths;
 mod ping;
