@@ -6,7 +6,7 @@ license = "MIT OR Apache-2.0"
 description = "Minimal native Club Penguin private-server client built on Ruffle"
 
 [dependencies]
-ruffle_core = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf", features = ["audio", "mp3", "aac", "nellymoser", "lzma", "default_font", "default_compatibility_rules"] }
+ruffle_core = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf", features = ["audio", "mp3", "aac", "nellymoser", "lzma", "default_font", "default_compatibility_rules", "jpegxr"] }
 ruffle_render_wgpu = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf" }
 ruffle_video_software = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf" }
 ruffle_frontend_utils = { git = "https://github.com/ruffle-rs/ruffle", rev = "6f0ac73ffb9e24428ece321fa2f47ba29d22c5cf", features = ["cpal", "navigator"] }
