@@ -157,9 +157,11 @@ impl ExternalInterfaceProvider for Bridge {
                 let mut settings = self.settings.lock().expect("settings lock").to_value();
                 if let Value::Object(map) = &mut settings {
                     map.insert("release".to_owned(), Value::Bool(crate::update::is_release()));
+                    map.insert("cache_size".to_owned(), Value::Number(crate::media_cache::size() as f64));
                 }
                 settings
             }
+            ("glacier_clear_cache", _) => Value::Number(crate::media_cache::clear() as f64),
             ("glacier_set", Some(Value::String(key))) => {
                 let value = args.get(1).unwrap_or(&Value::Undefined);
                 if self.settings.lock().expect("settings lock").set(key, value) {
