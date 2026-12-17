@@ -57,12 +57,13 @@ package {
                 row(rows, 0, "Memory vs CPU", segments([[0, "Less CPU"], [1, "Balanced"], [2, "Less RAM"]], s.gc_mode, 92, "gc_mode"));
                 row(rows, 1, "Pointer update rate", segments([[25, "25 / s"], [60, "60 / s"]], s.hover_hz, 74, "hover_hz"));
                 note(rows, 2, "Less RAM costs a little more CPU. 60 updates a second turns your penguin to the pointer sooner; 25 spares CPU.");
-                heading(rows, 3, "Advanced optimizations");
-                note(rows, 4, "These may differ from Flash Player; switch one off if it misbehaves.");
+                var p:int = 3;
+                heading(rows, p++, "Advanced optimizations");
+                note(rows, p++, "These may differ from Flash Player; switch one off if it misbehaves.");
                 // Builds with the inexact feature: each switched on or off alone.
                 var opts:Array = s.optimizations || [];
                 for (var i:int = 0; i < opts.length; i++) {
-                    row(rows, 5 + i, opts[i].label, segments(ON_OFF, opts[i].on, 74, "opt:" + opts[i].key));
+                    row(rows, p + i, opts[i].label, segments(ON_OFF, opts[i].on, 74, "opt:" + opts[i].key));
                 }
             } else {
                 row(rows, 0, s.phone ? "Show stats" : "Show stats (F3)", segments([[0, "Off"], [1, "Basic"], [2, "Detailed"]], s.stats_level, 74, "stats_level"));
@@ -86,6 +87,11 @@ package {
                 if (s.release) row(rows, g++, "Look for updates at start", segments(ON_OFF, s.check_updates, 74, "check_updates"));
                 if (!s.phone) note(rows, g++, "Small is 712 x 450 (0.75x), Normal 950 x 600, Large 1425 x 900 (1.5x). "
                     + (web ? "Fill is the browser's window, Full the whole screen (F11, Esc goes back)." : "Full is the whole screen (also F11)."));
+                // The browser keeps the web version's files itself.
+                if (!web) {
+                    row(rows, g++, "Downloaded game files", cache(s.cache_size));
+                    note(rows, g++, "Clear them if a server's update shows wrong or old pictures; the game downloads what it needs again.");
+                }
                 heading(rows, g++, "Skip parts of the game (applies on next server load)");
                 row(rows, g++, "Skip new-player intro", segments(ON_OFF, s.skip_intro, 74, "skip_intro"));
                 row(rows, g++, "Skip puffle & mine HUDs", segments(ON_OFF, s.skip_huds, 74, "skip_huds"));
@@ -107,6 +113,20 @@ package {
             mute.x = 186;
             c.addChild(mute);
             row(rows, index, label, c);
+        }
+
+        // The saved files' size and a Clear pill (glacier_clear_cache), then the size again.
+        private function cache(bytes:Number):Sprite {
+            var c:Sprite = new Sprite();
+            var mb:Number = Math.round((bytes || 0) / 1048576);
+            c.addChild(Pieces.text(mb + " MB", 0, 8, 110, 15, 0xBFE6FF, "right"));
+            var clear:Sprite = Pieces.pill("Clear", 78, 34, mb > 0 ? "button" : "selected", function ():void {
+                ExternalInterface.call("glacier_clear_cache");
+                redraw();
+            });
+            clear.x = 118;
+            c.addChild(clear);
+            return c;
         }
 
         // A label on the left and its control right-aligned.

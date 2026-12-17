@@ -800,8 +800,33 @@ fn stored(old: u64, new: u64) {
 }
 
 /// Drops the least recently checked entries while the cache is over `LIMIT`.
+/// Bytes the saved game files take on disk now.
+pub fn size() -> u64 {
+    let Ok(entries) = std::fs::read_dir(dir()) else { return 0 };
+    entries.flatten().filter_map(|e| e.metadata().ok()).filter(|m| m.is_file()).map(|m| m.len()).sum()
+}
+
+/// Removes every saved game file (the settings window's Clear); the game downloads what it needs
+/// again. A file the game has open stays readable until it lets go of it. Returns the bytes freed.
+pub fn clear() -> u64 {
+    let _trimming = TRIMMING.lock().expect("trim lock");
+    let Ok(entries) = std::fs::read_dir(dir()) else { return 0 };
+    let mut freed = 0;
+    for entry in entries.flatten() {
+        let Ok(meta) = entry.metadata() else { continue };
+        if meta.is_file() && std::fs::remove_file(entry.path()).is_ok() {
+            freed += meta.len();
+        }
+    }
+    TOTAL.store(0, Ordering::Relaxed);
+    tracing::info!("cache: cleared {freed} bytes");
+    freed
+}
+
+/// Held while files are removed: by `trim` (which skips its turn if taken) and `clear`.
+static TRIMMING: Mutex<()> = Mutex::new(());
+
 fn trim() {
-    static TRIMMING: Mutex<()> = Mutex::new(());
     let Ok(_trimming) = TRIMMING.try_lock() else { return };
     let Ok(entries) = std::fs::read_dir(dir()) else { return };
     let mut files: Vec<(SystemTime, u64, PathBuf)> = entries
