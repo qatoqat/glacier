@@ -49,7 +49,7 @@ fn is_own_call(context: &UpdateContext<'_>) -> bool {
         || std::env::var_os("GLACIER_MODULES").is_some()
 }
 
-fn is_location(code: &str) -> bool {
+pub fn is_location(code: &str) -> bool {
     let code = code.strip_suffix(".toString").unwrap_or(code);
     matches!(code, "window.location.href" | "document.location.href" | "top.location.href")
 }
@@ -114,6 +114,11 @@ impl ExternalInterfaceProvider for Bridge {
                 None => Value::Null,
             },
             ("isRuffle", _) => Value::Bool(true),
+            // A multiplayer game (Card-Jitsu Snow): the page sends the client back without details.
+            ("launchMPGame", Some(details)) if !matches!(details, Value::Undefined | Value::Null) && !matches!(details, Value::String(s) if s.trim().is_empty()) => {
+                self.send(UserEvent::LaunchMp(details.clone()))
+            }
+            ("launchMPGame", _) => self.send(UserEvent::ReturnToCp(None)),
             // A module's reach into the game's AVM1 objects.
             ("glacier_avm1", Some(Value::String(op))) => {
                 static FIRST: std::sync::Once = std::sync::Once::new();

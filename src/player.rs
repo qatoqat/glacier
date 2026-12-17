@@ -1,10 +1,10 @@
 use crate::app::UserEvent;
-use crate::external::Bridge;
 use crate::navigator::{Interface, Rewriting};
 use crate::prefetch::Prefetched;
 use ruffle_core::backend::storage::{MemoryStorageBackend, StorageBackend};
 use ruffle_core::backend::navigator::{OwnedFuture, SocketMode};
 use ruffle_core::config::Letterbox;
+use ruffle_core::external::ExternalInterfaceProvider;
 use ruffle_core::{LoadBehavior, Player, PlayerBuilder};
 use ruffle_frontend_utils::backends::audio::CpalAudioBackend;
 use ruffle_frontend_utils::backends::navigator::{ExternalNavigatorBackend, FutureSpawner};
@@ -34,13 +34,15 @@ pub struct Movie {
     pub prefetched: Prefetched,
     /// Whether glacier's in-game UI goes on the stage once the client's root movie is up.
     pub ui: bool,
+    /// A multiplayer game the client started (see `crate::mp`), embedded as its page does.
+    pub game: bool,
 }
 
 impl Movie {
     /// One of glacier's own SWFs (launcher, buddy panel), with cached server fonts.
     pub fn local(url: Url, flashvars: Vec<(String, String)>) -> Self {
         let prefetched = Prefetched { fonts: crate::prefetch::cached_fonts(), ..Default::default() };
-        Self { url, flashvars, media_root: None, page_url: None, sockets: BTreeMap::new(), prefetched, ui: false }
+        Self { url, flashvars, media_root: None, page_url: None, sockets: BTreeMap::new(), prefetched, ui: false, game: false }
     }
 }
 
@@ -127,7 +129,7 @@ static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 pub fn start(
     movie: Movie,
-    bridge: Bridge,
+    bridge: Box<dyn ExternalInterfaceProvider>,
     window: &Arc<Window>,
     surface: &WindowSurface,
     descriptors: &Arc<Descriptors>,
@@ -159,17 +161,23 @@ pub fn start(
         Interface(proxy.clone()),
     );
 
+    let navigator = Rewriting::new(navigator, movie.media_root, movie.sockets, movie.prefetched.files, proxy.clone(), skip);
+    let navigator = if movie.game { navigator.for_game() } else { navigator };
     let mut builder = PlayerBuilder::new()
-        .with_navigator(Rewriting::new(navigator, movie.media_root, movie.sockets, movie.prefetched.files, proxy.clone(), skip))
+        .with_navigator(navigator)
         .with_renderer(renderer)
         .with_storage(saves)
         .with_ui(crate::fonts::FontUi::new(movie.prefetched.fonts))
         .with_video(ruffle_video_software::backend::SoftwareVideoBackend::new())
-        .with_external_interface(Box::new(bridge))
+        .with_external_interface(bridge)
         .with_autoplay(true)
         .with_letterbox(Letterbox::On)
         .with_quality(StageQuality::High)
         .with_load_behavior(LoadBehavior::Streaming);
+    if movie.game {
+        // As long as the server's page lets scripts run (its Ruffle's `maxExecutionDuration`).
+        builder = builder.with_max_execution_duration(std::time::Duration::from_secs(120));
+    }
     match CpalAudioBackend::new(None) {
         Ok(audio) => builder = builder.with_audio(audio),
         Err(e) => tracing::error!("No audio: {e}"),
@@ -178,8 +186,13 @@ pub fn start(
     {
         let mut lock = player.lock().expect("fresh player lock");
         // Like an HTML embed's bgcolor: the client's stage is white, which flashed for a frame
-        // between the launcher's loader and the client's identical one.
-        lock.set_background_color(Some(Color::from_rgb(0x00529B, 255)));
+        // between the launcher's loader and the client's identical one. A game's page embeds
+        // it on light blue, in direct mode (Stage3D).
+        let background = if movie.game { 0x22A4F3 } else { 0x00529B };
+        lock.set_background_color(Some(Color::from_rgb(background, 255)));
+        if movie.game {
+            lock.set_window_mode("direct");
+        }
         // The light blue of the client's own outer border, not black bars.
         lock.set_letterbox_color(Color::from_rgb(0x22A4F3, 255));
         lock.set_viewport_dimensions(ruffle_render::backend::ViewportDimensions {

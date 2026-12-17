@@ -117,12 +117,17 @@ impl App {
         }
     }
 
-    /// Volume levels and mutes, silent in the background if so set.
+    /// Volume levels and mutes, silent in the background if so set. The client is silent under a
+    /// multiplayer game, which plays at the master volume.
     pub(super) fn apply_sound(&self) {
         let (master, rules, effects) = self.settings.lock().expect("settings lock").sound(self.focused);
-        if let Some(mut player) = self.main.as_ref().and_then(|m| m.player()) {
-            player.set_volume(master);
+        let Some(main) = &self.main else { return };
+        if let Some(mut player) = main.player() {
+            player.set_volume(if main.overlay.is_some() { 0.0 } else { master });
             player.set_sound_levels(rules, effects);
+        }
+        if let Some(mut game) = main.game() {
+            game.set_volume(master);
         }
     }
 

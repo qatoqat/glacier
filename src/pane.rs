@@ -1,4 +1,5 @@
-//! One window and the Ruffle player shown in it: input, ticking and rendering.
+//! One window and the Ruffle player shown in it: input, ticking and rendering. A multiplayer game
+//! the client starts plays over it (`overlay`): both tick, the game is shown.
 
 use crate::keys::{winit_input_to_ruffle_key_descriptor, winit_to_ruffle_text_control};
 use crate::player::Active;
@@ -32,6 +33,11 @@ pub struct Pane {
     pub window: Arc<Window>,
     pub surface: WindowSurface,
     pub active: Option<Active>,
+    /// A multiplayer game's movie (see `crate::mp`), shown in the place of `active`, which keeps
+    /// running hidden with its connection. Only the movie shown is drawn, sized and gets input.
+    pub overlay: Option<Active>,
+    /// How often each movie (`active`, `overlay`) was advanced (the control socket's `mp-state`).
+    pub ticks: (u64, u64),
     mouse: PhysicalPosition<f64>,
     mouse_moved: bool,
     /// Mouse buttons held down in the movie: moves then go at the drag rate.
@@ -88,6 +94,8 @@ impl Pane {
             surface: WindowSurface::new(descriptors, &window)?,
             window,
             active: None,
+            overlay: None,
+            ticks: (0, 0),
             mouse: PhysicalPosition::default(),
             mouse_moved: false,
             held: 0,
@@ -125,21 +133,53 @@ impl Pane {
         };
     }
 
+    /// A new movie in the window, in the place of the one there and any game over it.
     pub fn set(&mut self, active: Option<Active>) {
+        if self.overlay.is_some() {
+            self.set_overlay(None);
+        }
         self.active = active;
         self.last_tick = Instant::now();
     }
 
+    /// Shows a multiplayer game's movie over the client's, or the client's again (dropping the
+    /// game). The movie leaving view loses the focus and any button or finger held on it.
+    pub fn set_overlay(&mut self, overlay: Option<Active>) {
+        self.send(PlayerEvent::FocusLost);
+        (self.finger, self.pinching, self.pinched, self.pinch_unseen) = (None, false, None, false);
+        self.fingers.clear();
+        self.overlay = overlay;
+        if self.window.has_focus() {
+            self.send(PlayerEvent::FocusGained);
+        }
+        // The window's surface takes the size and frames of the movie shown, all of it drawn anew.
+        self.resize(self.window.inner_size());
+        self.surface.show_next();
+    }
+
+    /// The client's movie (glacier's launcher, or a server's client), shown or not.
     pub fn player(&self) -> Option<MutexGuard<'_, Player>> {
         self.active.as_ref().map(|a| a.player.lock().expect("player lock"))
     }
 
+    /// The movie on the screen: a multiplayer game's over the client's, else the client's.
+    pub fn shown(&self) -> Option<MutexGuard<'_, Player>> {
+        self.overlay.as_ref().or(self.active.as_ref()).map(|a| a.player.lock().expect("player lock"))
+    }
+
+    /// The multiplayer game's movie, if one plays.
+    pub fn game(&self) -> Option<MutexGuard<'_, Player>> {
+        self.overlay.as_ref().map(|a| a.player.lock().expect("player lock"))
+    }
+
+    /// Whether the task of player `generation` is for a movie in this window (the hidden client's
+    /// too: its connection lives in tasks).
     pub fn owns(&self, generation: u64) -> bool {
-        self.active.as_ref().is_some_and(|a| a.generation == generation)
+        [&self.active, &self.overlay].into_iter().flatten().any(|a| a.generation == generation)
     }
 
     pub fn resize(&self, size: PhysicalSize<u32>) {
-        if let Some(mut player) = self.player() {
+        if let Some(mut player) = self.shown() {
             let ss = self.surface.supersample();
             let (width, height) = ss.frame_size(size.width.max(1), size.height.max(1));
             player.set_viewport_dimensions(ViewportDimensions {
@@ -157,11 +197,11 @@ impl Pane {
         if self.pinched.is_some() {
             self.drawn_at = self.stage_at();
         }
-        self.player().map(|mut p| p.render()).is_some()
+        self.shown().map(|mut p| p.render()).is_some()
     }
 
     fn stage_at(&self) -> (f64, f64, f64) {
-        let Some(mut player) = self.player() else { return (1.0, 0.0, 0.0) };
+        let Some(mut player) = self.shown() else { return (1.0, 0.0, 0.0) };
         let ((x, y), (far, _)) = (player.stage_to_viewport(0.0, 0.0), player.stage_to_viewport(1000.0, 0.0));
         ((far - x) / 1000.0, x, y)
     }
@@ -209,7 +249,7 @@ impl Pane {
         if pinched {
             self.drawn_at = self.stage_at();
         }
-        let Some(mut player) = self.player() else {
+        let Some(mut player) = self.shown() else {
             return false;
         };
         let needed = pinched || (player.needs_render() && since >= RENDER_INTERVAL) || player.in_motion();
@@ -226,7 +266,7 @@ impl Pane {
 
     /// Where the stage is in the viewport: its scale, and the viewport point of its corner.
     fn stage_place(&self) -> Option<(f64, f64, f64, f64)> {
-        let mut player = self.player()?;
+        let mut player = self.shown()?;
         let width = f64::from(player.movie_width());
         let ((x, y), (far, _)) = (player.stage_to_viewport(0.0, 0.0), player.stage_to_viewport(width, 0.0));
         Some(((far - x) / width, x, y, width))
@@ -281,7 +321,7 @@ impl Pane {
         matches!(answer, Some(ruffle_core::external::Value::Bool(true)))
     }
 
-    /// Advances the movie; returns when it next wants a frame.
+    /// Advances the movies; returns when the next wants a frame.
     pub fn tick(&mut self) -> Option<Instant> {
         self.update_modules();
         // A pending move waits out its interval (the wake-up below comes back for it).
@@ -291,11 +331,15 @@ impl Pane {
         }
         let now = Instant::now();
         let dt = FloatDuration::from_std(now.duration_since(self.last_tick));
+        let advance = dt.as_millis() > 0.0;
+        if advance {
+            self.last_tick = now;
+        }
         let active = self.active.as_mut()?;
         let mut player = active.player.lock().expect("player lock");
-        if dt.as_millis() > 0.0 {
-            self.last_tick = now;
+        if advance {
             player.tick(dt);
+            self.ticks.0 += 1;
         }
         if let Some(ui) = &active.ui
             && player.load_stage_overlay(ui.to_vec())
@@ -303,7 +347,18 @@ impl Pane {
             active.ui = None;
         }
         let mut next = now + player.time_til_next_frame();
+        drop(player);
+        // The client hidden under a game keeps going: its connection's data is read in its ticks.
+        if let Some(overlay) = &self.overlay {
+            let mut game = overlay.player.lock().expect("player lock");
+            if advance {
+                game.tick(dt);
+                self.ticks.1 += 1;
+            }
+            next = next.min(now + game.time_til_next_frame());
+        }
         self.next_frame = next;
+        let player = self.shown()?;
         if self.mouse_moved {
             next = next.min(self.last_move + move_interval);
         }
@@ -320,7 +375,7 @@ impl Pane {
     pub fn point(&mut self, x: f64, y: f64) {
         self.mouse = PhysicalPosition::new(x, y);
         self.mouse_moved = true;
-        if let Some(mut player) = self.player() {
+        if let Some(mut player) = self.shown() {
             player.set_mouse_in_stage(true);
         }
     }
@@ -364,7 +419,7 @@ impl Pane {
             PlayerEvent::FocusLost => self.held = 0,
             _ => {}
         }
-        if let Some(mut player) = self.player() {
+        if let Some(mut player) = self.shown() {
             player.handle_event(event);
         }
     }
@@ -378,7 +433,7 @@ impl Pane {
             self.last_move = Instant::now();
         }
         if std::mem::take(&mut self.mouse_moved)
-            && let Some(mut player) = self.player()
+            && let Some(mut player) = self.shown()
         {
             let (x, y) = self.to_viewport(self.mouse.x, self.mouse.y);
             player.handle_event(PlayerEvent::MouseMove { x, y });
@@ -397,7 +452,7 @@ impl Pane {
             WindowEvent::CursorEntered { .. } | WindowEvent::CursorLeft { .. } => {
                 let inside = matches!(event, WindowEvent::CursorEntered { .. });
                 self.flush_mouse();
-                if let Some(mut player) = self.player() {
+                if let Some(mut player) = self.shown() {
                     player.set_mouse_in_stage(inside);
                 }
                 if !inside {
@@ -474,7 +529,7 @@ impl Pane {
             if self.pinched.is_none() {
                 self.drawn_at = self.stage_at();
             }
-            if let Some(mut player) = self.player() {
+            if let Some(mut player) = self.shown() {
                 player.pinch_stage(factor, from, to);
             }
             self.pinched = Some(Instant::now());
@@ -510,10 +565,11 @@ impl Pane {
     }
 
     /// The left button goes up at window pixel (x, y): modules hear of it (stage pixels) before the
-    /// game does and after (the side bar's buttons toggle).
+    /// game does and after (the side bar's buttons toggle). Not under a multiplayer game.
     fn release(&mut self, x: f64, y: f64, button: RuffleButton) {
         use ruffle_core::external::Value;
-        let at = self.stage_place().map(|(scale, sx, sy, _)| {
+        let modules = self.overlay.is_none();
+        let at = self.stage_place().filter(|_| modules).map(|(scale, sx, sy, _)| {
             let (vx, vy) = self.to_viewport(x, y);
             ((vx - sx) / scale, (vy - sy) / scale)
         });
@@ -521,7 +577,7 @@ impl Pane {
             player.call_if_exposed("glacier_pointer_up", [Value::Number(px), Value::Number(py)]);
         }
         self.send(PlayerEvent::MouseUp { x, y, button });
-        if let Some(mut player) = self.player() {
+        if let Some(mut player) = self.player().filter(|_| modules) {
             player.call_if_exposed("glacier_pointer_done", []);
         }
     }

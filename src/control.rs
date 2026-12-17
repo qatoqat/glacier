@@ -3,7 +3,7 @@
 //! (made owner-only). One command per line, one reply line each ("ok …" or "error: …"):
 //!
 //! - `move X Y`, `click X Y [right]`, `down X Y`, `up X Y` (window pixels), `wheel LINES`
-//! - `key NAME`: F2 F3 F4 F11 F12 (glacier's hotkeys), Enter Tab Escape Backspace Delete Space
+//! - `key NAME`: F2 F3 F4 F11 F12 ctrl+l (glacier's hotkeys), Enter Tab Escape Backspace Delete Space
 //!   Left Right Up Down, ctrl+a ctrl+c ctrl+v ctrl+x
 //! - `type TEXT`: the text as typed characters
 //! - `shot FILE.png`: the next frame drawn, from glacier's own renderer
@@ -22,6 +22,10 @@
 //! - `hovered`: the path of the object under the pointer, the one a click goes to
 //! - `connect NAME`: plays the saved server of that name, as the server list would
 //! - `joined`: "ok yes" once a quick join (`crate::quick_join`) is in a room, else "ok no"
+//! - `mp-launch SESSION [SERVER] JSON`: a multiplayer game as the client's `launchMPGame` would
+//!   start it (see `crate::mp`), its session from SESSION (an address, `-` for the server's own,
+//!   or `token:TEXT`); `mp-return [COMMAND]`: the game's `returnToClubPenguin`; `mp-state`: which
+//!   movie shows and how often each has ticked
 //!
 //! Input goes straight to the movie, so the desktop's pointer and focus are left alone.
 

@@ -39,6 +39,7 @@ impl NavigatorInterface for Interface {
 /// When a server's client navigates its page away (a reload, or "Learn More" after a
 /// disconnect), the app reloads that client instead, back at its start screen. Media whose
 /// path contains a `skip` text fails to load (optional client modules turned off in settings).
+/// A multiplayer game's movie (`for_game`) goes back to the client instead.
 pub struct Rewriting<N> {
     inner: N,
     skip: Vec<String>,
@@ -50,6 +51,8 @@ pub struct Rewriting<N> {
     /// client SWF (several MB) isn't kept on the heap for the whole session.
     preloaded: std::cell::RefCell<HashMap<String, SwfBytes>>,
     proxy: EventLoopProxy<UserEvent>,
+    /// The movie is a multiplayer game over the client's (see `crate::mp`).
+    game: bool,
 }
 
 impl<N> Rewriting<N> {
@@ -61,7 +64,13 @@ impl<N> Rewriting<N> {
         proxy: EventLoopProxy<UserEvent>,
         skip: Vec<String>,
     ) -> Self {
-        Self { inner, skip, started: Default::default(), media_root, sockets, preloaded: preloaded.into(), proxy }
+        Self { inner, skip, started: Default::default(), media_root, sockets, preloaded: preloaded.into(), proxy, game: false }
+    }
+
+    /// For a multiplayer game's movie: its `javascript:returnToClubPenguin(…)` links, and leaving
+    /// its page, go back to the client; its sockets are no game worlds of the client's.
+    pub fn for_game(self) -> Self {
+        Self { game: true, ..self }
     }
 
     fn rewrite(&self, url: Url) -> Url {
@@ -99,7 +108,13 @@ impl<N: NavigatorBackend> NavigatorBackend for Rewriting<N> {
     ) {
         tracing::info!("navigate to {url} ({target})");
         let leaves_page = matches!(target, "" | "_self" | "_top" | "_parent") && !url.starts_with("javascript:");
-        if leaves_page && self.media_root.is_some() {
+        if self.game {
+            let back = crate::mp::return_link(url).or(leaves_page.then_some(None));
+            if let Some(command) = back {
+                let _ = self.proxy.send_event(UserEvent::ReturnToCp(command));
+                return;
+            }
+        } else if leaves_page && self.media_root.is_some() {
             let _ = self.proxy.send_event(UserEvent::Reload);
             return;
         }
@@ -177,10 +192,13 @@ impl<N: NavigatorBackend> NavigatorBackend for Rewriting<N> {
         receiver: Receiver<Vec<u8>>,
         sender: Sender<SocketAction>,
     ) {
-        let _ = self.proxy.send_event(UserEvent::Socket(host.clone(), port));
-        // Test builds: the control socket's `send` writes to the latest game socket too.
+        if !self.game {
+            let _ = self.proxy.send_event(UserEvent::Socket(host.clone(), port));
+        }
+        // Test builds: the control socket's `send` writes to the latest game socket too (the
+        // client's, not a multiplayer game's).
         #[cfg(feature = "devtools")]
-        let receiver = {
+        let receiver = if self.game { receiver } else {
             let (inject, injected) = async_channel::unbounded::<Vec<u8>>();
             *INJECT.lock().expect("inject lock") = Some(inject);
             let (merged_tx, merged) = async_channel::unbounded::<Vec<u8>>();

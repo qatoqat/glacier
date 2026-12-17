@@ -19,6 +19,7 @@ use winit::window::{Fullscreen, Window, WindowId};
 
 mod buddies;
 mod control;
+mod game;
 mod menu;
 mod settings;
 
@@ -87,6 +88,12 @@ pub enum UserEvent {
     Socket(String, u16),
     /// Where the padlock is on the stage: x, y, width, height in stage pixels.
     LockArea([f64; 4]),
+    /// The client starts a multiplayer game (`launchMPGame`) with these details.
+    LaunchMp(Value),
+    /// Multiplayer game launch N got its session, or couldn't.
+    MpSession(u64, Result<String, String>),
+    /// The multiplayer game ended (`returnToClubPenguin`), with a command for the client.
+    ReturnToCp(Option<String>),
 }
 
 /// A page to open in the browser.
@@ -138,6 +145,9 @@ pub struct App {
     suspended: bool,
     /// When a frame was last drawn while in the background.
     background_frame: std::time::Instant,
+    /// The multiplayer game asked for, until its movie plays (see `game.rs`).
+    game: Option<game::Launch>,
+    game_launches: u64,
 }
 
 impl App {
@@ -172,6 +182,8 @@ impl App {
             pointer: (0.0, 0.0),
             suspended: false,
             background_frame: std::time::Instant::now(),
+            game: None,
+            game_launches: 0,
         }
     }
 
@@ -185,6 +197,7 @@ impl App {
             return;
         };
         main.set(None);
+        self.game = None;
         // The text field it was for is gone.
         #[cfg(target_os = "android")]
         crate::android::want_keyboard(false);
@@ -204,7 +217,7 @@ impl App {
         }
         let lazy = self.settings.lock().expect("settings lock").optimization_mask() & ruffle_core::inexact::LAZY_PIPELINES != 0;
         ruffle_render_wgpu::LAZY_PIPELINES.store(lazy, std::sync::atomic::Ordering::Relaxed);
-        match player::start(movie, bridge, &main.window, &main.surface, descriptors, &self.proxy, skip) {
+        match player::start(movie, Box::new(bridge), &main.window, &main.surface, descriptors, &self.proxy, skip) {
             Ok(active) => main.set(Some(active)),
             Err(e) => tracing::error!("Couldn't start player: {e}"),
         }
@@ -371,6 +384,7 @@ impl App {
                 sockets: server.sockets.clone(),
                 prefetched,
                 ui: true,
+                game: false,
             })
         });
         let captcha = server.captcha.as_deref().and_then(|c| Url::parse(c).ok());
@@ -518,6 +532,9 @@ impl ApplicationHandler<UserEvent> for App {
                 if let Some(mut player) = main.player() {
                     player.set_is_playing(true);
                 }
+                if let Some(mut game) = main.game() {
+                    game.set_is_playing(true);
+                }
             }
             return;
         }
@@ -551,6 +568,9 @@ impl ApplicationHandler<UserEvent> for App {
         if let Some(main) = &self.main {
             if let Some(mut player) = main.player() {
                 player.set_is_playing(false);
+            }
+            if let Some(mut game) = main.game() {
+                game.set_is_playing(false);
             }
             main.surface.suspend();
         }
@@ -693,6 +713,12 @@ impl ApplicationHandler<UserEvent> for App {
                 self.game_call("glacier_icon", vec![Value::Number(index as f64), Value::String(url.into())]);
             }
             UserEvent::Icon(..) => {}
+            UserEvent::LaunchMp(details) => {
+                let server = self.current.clone();
+                self.launch_game(&details, server.as_ref(), None);
+            }
+            UserEvent::MpSession(launch, session) => self.game_session(launch, session),
+            UserEvent::ReturnToCp(command) => self.return_to_client(command),
         }
     }
 

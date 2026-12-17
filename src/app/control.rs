@@ -57,8 +57,12 @@ impl App {
         self.show_lock();
     }
 
+    /// Whether the pointer is on the padlock, which a multiplayer game covers.
     fn over_lock(&self) -> bool {
         let (Some([x, y, w, h]), Some(main)) = (self.lock_area, &self.main) else { return false };
+        if main.overlay.is_some() {
+            return false;
+        }
         let Some(mut player) = main.player() else { return false };
         let (left, top) = player.stage_to_viewport(x, y);
         let (right, bottom) = player.stage_to_viewport(x + w, y + h);
@@ -285,7 +289,7 @@ impl App {
                 None => "error: no movie".into(),
             },
             #[cfg(feature = "devtools")]
-            ("find", _) if !rest.trim().is_empty() => match main.player() {
+            ("find", _) if !rest.trim().is_empty() => match main.shown() {
                 Some(mut player) => match ruffle_core::inspect::search(&mut player, rest.trim()) {
                     Some((path, children)) => format!("ok {path} children={children}"),
                     None => "ok none".into(),
@@ -293,12 +297,12 @@ impl App {
                 None => "error: no movie".into(),
             },
             #[cfg(feature = "devtools")]
-            ("hovered", _) => match main.player() {
+            ("hovered", _) => match main.shown() {
                 Some(mut player) => format!("ok {}", ruffle_core::inspect::hovered(&mut player).as_deref().unwrap_or("none")),
                 None => "error: no movie".into(),
             },
             #[cfg(feature = "devtools")]
-            ("walk", _) => match main.player() {
+            ("walk", _) => match main.shown() {
                 Some(mut player) => {
                     let mut args = rest.split_whitespace();
                     let file = args.next().unwrap_or("/dev/null").to_owned();
@@ -315,7 +319,7 @@ impl App {
                 let file = args.next().unwrap_or_default().to_owned();
                 let path = args.next().unwrap_or_default();
                 let extra = args.next().unwrap_or_default();
-                let Some(mut player) = main.player() else {
+                let Some(mut player) = main.shown() else {
                     let _ = reply.send("error: no movie".into());
                     return;
                 };
@@ -340,7 +344,7 @@ impl App {
                 }
             }
             #[cfg(feature = "devtools")]
-            ("movies", _) if !rest.trim().is_empty() => match main.player() {
+            ("movies", _) if !rest.trim().is_empty() => match main.shown() {
                 Some(mut player) => {
                     let text = ruffle_core::inspect::movies(&mut player);
                     match std::fs::write(rest.trim(), &text) {
@@ -350,6 +354,44 @@ impl App {
                 }
                 None => "error: no movie".into(),
             },
+            // mp-launch SESSION [SERVER] JSON: the client's launchMPGame with the JSON details,
+            // played with the saved SERVER's settings (else the current one's). SESSION is where
+            // the session is asked for ("-": the server's own site), or token:TEXT for that one.
+            #[cfg(feature = "devtools")]
+            ("mp-launch", _) => {
+                let (session, rest) = rest.trim().split_once(' ').unwrap_or((rest.trim(), ""));
+                let (name, json) = rest.split_at(rest.find('{').unwrap_or(rest.len()));
+                let server = match name.trim() {
+                    "" => self.current.clone(),
+                    name => self.servers.iter().find(|s| s.name == name).cloned(),
+                };
+                match (serde_json::from_str::<serde_json::Value>(json), server) {
+                    (Ok(json), Some(server)) => {
+                        let session = (session != "-").then_some(session);
+                        self.launch_game(&crate::mp::from_json(&json), Some(&server), session);
+                        ok()
+                    }
+                    (Err(e), _) => format!("error: details: {e}"),
+                    (_, None) => format!("error: no server {:?}", name.trim()),
+                }
+            }
+            // mp-return [COMMAND]: the game's returnToClubPenguin.
+            #[cfg(feature = "devtools")]
+            ("mp-return", _) => {
+                let command = Some(rest.trim().to_owned()).filter(|c| !c.is_empty());
+                let _ = self.proxy.send_event(super::UserEvent::ReturnToCp(command));
+                ok()
+            }
+            // Which movie shows, whether a launch waits for its session, and how often each movie
+            // has been advanced.
+            #[cfg(feature = "devtools")]
+            ("mp-state", _) => format!(
+                "ok shown={} launching={} client_ticks={} game_ticks={}",
+                if main.overlay.is_some() { "game" } else { "client" },
+                if self.game.is_some() { "yes" } else { "no" },
+                main.ticks.0,
+                main.ticks.1,
+            ),
             ("maximize", _) => {
                 main.window.set_maximized(true);
                 ok()
@@ -358,7 +400,10 @@ impl App {
             ("resize", _) => match rest.trim().split_once('x').and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?))) {
                 Some((w, h)) => {
                     main.window.set_maximized(false);
-                    let _ = main.window.request_inner_size(winit::dpi::PhysicalSize::new(w, h));
+                    // Some desktops take the size at once, with no Resized event.
+                    if let Some(size) = main.window.request_inner_size(winit::dpi::PhysicalSize::new(w, h)) {
+                        main.resize(size);
+                    }
                     ok()
                 }
                 None => "error: resize WIDTHxHEIGHT".into(),
@@ -393,6 +438,7 @@ impl App {
             "F9" => Some(Hotkey::Marks),
             "F11" => Some(Hotkey::Fullscreen),
             "F12" => Some(Hotkey::Settings),
+            "ctrl+l" => Some(Hotkey::Launcher),
             _ => None,
         };
         if let Some(hotkey) = hotkey {
