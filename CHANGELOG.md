@@ -2,6 +2,14 @@
 
 Downloads for each version are on its [release page](https://github.com/qatoqat/glacier/releases).
 
+## 0.1.6 (2026-12-19)
+
+- **Glacier Seaweed**, Glacier on the seaweed SWF engine, is on each release too (the glacier-seaweed files) and installs beside Glacier: Linux package and program glacier-seaweed, Android app "Glacier Seaweed", Windows folder "Glacier Seaweed". It updates itself from its own files.
+- **Web: Switch player.** The button right of Settings (F12) moves between the Ruffle and seaweed pages, and the page remembers the choice. Servers and settings are shared.
+- **Connect over** Auto, IPv4 or IPv6 in Settings > General, for networks where one of them is broken.
+- **Detailed stats** (F3 twice) show the game server's round trip and how much the game sends and receives each second.
+- A game connection that breaks while sending now shows as lost instead of staying "connected".
+
 ## 0.1.5 (2026-12-18)
 
 - **Club Penguin Zero logins work again.** The server gained an internet address (IPv6) that never answers, and Glacier waited on it until it timed out. It now tries the addresses side by side and uses the first that answers.
