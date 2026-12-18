@@ -58,6 +58,10 @@ const PLACES: [&str; 3] = ["top", "gap", "centre"];
 const SAVED_GAP: &str = "glacier.gap";
 /// How far below its bar the game is.
 const GAPS: [&str; 3] = ["none", "near", "far"];
+/// The player chosen last with the top bar's switch, in the browser's storage: Ruffle's page, one
+/// folder up, goes on to this one when it is "seaweed". The two pages share the site's storage:
+/// the same settings, servers and saves.
+const SAVED_PLAYER: &str = "glacier.player";
 
 /// What waits for the player, which is busy when the page hears of it.
 enum Todo {
@@ -221,6 +225,7 @@ async fn start() {
     button(&page, "home", Glacier::go_home);
     button(&page, "stats", Glacier::toggle_stats);
     button(&page, "settings", |page| page.call_ui("glacier_toggle_settings"));
+    button(&page, "switch", |_| switch_player());
     button(&page, "full", |_| _ = set_fullscreen(true));
     // Opens the page's own popover.
     button(&page, "get", |_| {});
@@ -441,6 +446,17 @@ fn close_message_on_click() {
     let close = Closure::<dyn FnMut()>::new(|| show(""));
     let _ = window.add_event_listener_with_callback_and_bool("pointerdown", close.as_ref().unchecked_ref(), true);
     close.forget();
+}
+
+/// To the other player's page, with the same address options (`server=...`), remembered for the
+/// next visit.
+fn switch_player() {
+    if let Some(storage) = storage() {
+        let _ = storage.set_item(SAVED_PLAYER, "ruffle");
+    }
+    let Some(location) = web_sys::window().map(|w| w.location()) else { return };
+    let rest = format!("{}{}", location.search().unwrap_or_default(), location.hash().unwrap_or_default());
+    let _ = location.assign(&format!("../{rest}"));
 }
 
 /// A button of the page around the game. The game keeps the keyboard.

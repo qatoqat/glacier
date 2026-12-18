@@ -50,6 +50,7 @@
     #top #full:hover, #top #full:focus-visible { background: #007ad2; }
     @container (max-width: 780px) { #top kbd { display: none; } }
     @container (max-width: 640px) { #top .box span { display: none; } #top #full { padding-left: 0; } }
+    @container (max-width: 540px) { #top #switch span { display: none; } }
     @container (max-width: 440px) { #top #stats, #top #then { display: none; } }
     #top kbd { font: inherit; }
     /* Below its button. */
@@ -85,6 +86,7 @@
     <button id="open-menu">Menu <kbd>(F2)</kbd></button>
     <button id="stats">Status <kbd>(F3)</kbd></button>
     <button id="settings">Settings <kbd>(F12)</kbd></button>
+    <button id="switch" title="Switch player (ruffle)">Switch <span>player</span> <kbd>(ruffle)</kbd></button>
     <button id="full" class="box" title="Full screen (F11)"><span>Go Full Screen</span><i><svg viewBox="0 0 24 24"><path d="M2 2h8v4H6v4H2zM14 2h8v8h-4V6h-4zM2 14h4v4h4v4H2zM18 14h4v8h-8v-4h4z"/></svg></i></button>
     <button id="get" class="box" title="Download" popovertarget="downloads"><svg viewBox="0 0 24 24"><path d="M2.5 8v9.5a4 4 0 0 0 4 4h11a4 4 0 0 0 4-4V8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M10.2 5h3.6v5H18l-6 7-6-7h4.2z"/></svg><span>Download</span></button>
   </header>
@@ -96,9 +98,9 @@
     <div id="about">Unofficial: not affiliated with any organizations. <a href="licenses.txt" target="_blank" rel="noopener">Licenses</a></div>
   </footer>
   <div id="downloads" popover>
-    <a href="https://github.com/qatoqat/glacier/releases/latest/download/glacier-android.apk">Android app <small>12 or newer</small></a>
+    <a href="https://github.com/qatoqat/glacier/releases/latest/download/glacier-seaweed-android.apk">Android app <small>12 or newer</small></a>
     <a href="https://github.com/qatoqat/glacier#play" target="_blank" rel="noopener">Linux <small>Debian, Ubuntu, Arch</small></a>
-    <a href="https://github.com/qatoqat/glacier/releases/download/v0.1.5-windows/glacier-windows.zip">Windows <small>10 or newer</small></a>
+    <a href="https://github.com/qatoqat/glacier/releases/latest/download/glacier-seaweed-windows.zip">Windows <small>10 or newer</small></a>
     <a href="https://github.com/qatoqat/glacier" target="_blank" rel="noopener"><span>Source on GitHub<br><small>qatoqat/glacier</small></span></a>
   </div>
   <div id="message"><span class="loading">Loading Glacier&hellip;</span></div>
