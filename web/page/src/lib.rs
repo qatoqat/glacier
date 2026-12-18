@@ -71,7 +71,22 @@ enum Todo {
     Settings,
     Menu(String),
     UiReady,
+    /// The client started a multiplayer game (`NO_MULTIPLAYER`).
+    Multiplayer,
 }
+
+/// What the page says when the client starts a multiplayer game (Card-Jitsu Snow): the apps play
+/// it over the client, but its session comes from the server's own site, which lets no other site
+/// read its answer. The client then goes on as if the game had ended.
+const NO_MULTIPLAYER: &str = "Card-Jitsu Snow plays in the Glacier app (Windows, Linux, Android), not on the web.";
+
+/// Shows `text` in the page's `#message`, until the next click.
+fn say(text: &str) {
+    if let Some(message) = element("message") {
+        message.set_text_content(Some(text));
+    }
+}
+
 
 struct Glacier {
     settings: RefCell<Settings>,
@@ -772,6 +787,13 @@ impl Glacier {
             Todo::Buddy(action, id) => self.friends.borrow_mut().buddy(&action, id),
             Todo::Settings => return self.apply(session),
             Todo::UiReady => self.friends.borrow().panel_ready(),
+            Todo::Multiplayer => {
+                say(NO_MULTIPLAYER);
+                if session.player.call_callback("handleMPInstanceClose", &[Value::Undefined]).is_none() {
+                    tracing::debug!("The movie has no handleMPInstanceClose");
+                }
+                return;
+            }
             Todo::Menu(choice) => {
                 let here = web_sys::window().and_then(|w| Url::parse(&w.location().href().ok()?).ok());
                 let Some(mut here) = here else { return };
@@ -834,6 +856,9 @@ impl host::Page for Glacier {
         }
         if name.starts_with("Disney.") {
             return self.later(Todo::Disney(name.to_owned(), args.to_vec()));
+        }
+        if name == "launchMPGame" {
+            return self.later(Todo::Multiplayer);
         }
         // The server's own page would run its captcha here. This one can't, and has no token.
         match name {
