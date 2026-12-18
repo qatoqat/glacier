@@ -220,7 +220,7 @@ impl Routes {
     }
 }
 
-/// A plain TCP connection for the movie.
+/// A plain TCP connection for the movie, counted for the stats (`crate::traffic`).
 async fn tcp(host: String, port: u16, timeout: Duration, link: Link, outgoing: async_channel::Receiver<Outgoing>) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let stream = match tokio::time::timeout(timeout, crate::net::connect(&host, port)).await {
@@ -235,6 +235,7 @@ async fn tcp(host: String, port: u16, timeout: Duration, link: Link, outgoing: a
         }
     };
     let _ = stream.set_nodelay(true);
+    let _watch = crate::traffic::watch(&stream);
     link.report(SocketEvent::Connected);
     let (mut read, mut write) = stream.into_split();
     let incoming = async {
@@ -244,6 +245,7 @@ async fn tcp(host: String, port: u16, timeout: Duration, link: Link, outgoing: a
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
                     tracing::trace!("{host}:{port} <- {}", String::from_utf8_lossy(&buf[..n]));
+                    crate::traffic::received(n);
                     link.report(SocketEvent::Data(buf[..n].to_vec()));
                 }
             }
@@ -255,6 +257,7 @@ async fn tcp(host: String, port: u16, timeout: Duration, link: Link, outgoing: a
             match o {
                 Outgoing::Data(data) => {
                     tracing::trace!("{host}:{port} -> {}", String::from_utf8_lossy(&data));
+                    crate::traffic::sent(data.len());
                     if write.write_all(&data).await.is_err() {
                         break;
                     }

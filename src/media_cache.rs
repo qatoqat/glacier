@@ -880,14 +880,14 @@ fn freshness(headers: &reqwest::header::HeaderMap) -> (u64, bool, u64) {
     ((age / 10).min(7 * DAY), ask, stale_ok)
 }
 
+/// Its name lookups keep the address family chosen in the settings (`crate::net::Resolver`).
 pub fn client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    #[cfg(not(target_os = "android"))]
-    return CLIENT.get_or_init(reqwest::Client::new);
-    #[cfg(target_os = "android")]
     CLIENT.get_or_init(|| {
+        let builder = reqwest::Client::builder().dns_resolver(crate::net::Resolver);
         // The phone's certificate authorities: rustls has none of its own here.
-        let builder = reqwest::Client::builder().tls_certs_only(crate::android::certificates());
+        #[cfg(target_os = "android")]
+        let builder = builder.tls_certs_only(crate::android::certificates());
         builder.build().expect("HTTP client")
     })
 }

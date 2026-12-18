@@ -9,12 +9,80 @@
 
 use std::io;
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
 use tokio::net::TcpStream;
 use tokio::task::JoinSet;
 
 /// How long an attempt runs alone before the next address joins the race (RFC 8305 suggests 250 ms).
 const STAGGER: Duration = Duration::from_millis(250);
+
+/// Which addresses to use: both families (racing them), or only IPv4 or IPv6 (Settings > General).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Family {
+    Any,
+    V4,
+    V6,
+}
+
+static FAMILY: AtomicU8 = AtomicU8::new(0);
+
+impl Family {
+    /// From the setting's value; anything else is `Any`.
+    pub fn named(name: &str) -> Self {
+        match name {
+            "ipv4" => Self::V4,
+            "ipv6" => Self::V6,
+            _ => Self::Any,
+        }
+    }
+
+    pub fn now() -> Self {
+        match FAMILY.load(Ordering::Relaxed) {
+            1 => Self::V4,
+            2 => Self::V6,
+            _ => Self::Any,
+        }
+    }
+
+    /// Takes effect for every connection made after.
+    pub fn choose(self) {
+        FAMILY.store(self as u8, Ordering::Relaxed);
+    }
+
+    pub fn allows(self, address: &SocketAddr) -> bool {
+        match self {
+            Self::Any => true,
+            Self::V4 => address.is_ipv4(),
+            Self::V6 => address.is_ipv6(),
+        }
+    }
+
+    /// The addresses of the family chosen; an error if none is left.
+    pub fn filter(self, addresses: Vec<SocketAddr>) -> io::Result<Vec<SocketAddr>> {
+        let had_any = !addresses.is_empty();
+        let kept: Vec<_> = addresses.into_iter().filter(|a| self.allows(a)).collect();
+        if kept.is_empty() && had_any {
+            let family = if self == Self::V4 { "IPv4" } else { "IPv6" };
+            return Err(io::Error::new(io::ErrorKind::NotFound, format!("the host has no {family} address")));
+        }
+        Ok(kept)
+    }
+}
+
+/// Name lookups for HTTP (reqwest's clients, ours and Ruffle's) that keep the family chosen.
+pub struct Resolver;
+
+impl reqwest::dns::Resolve for Resolver {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_owned();
+        Box::pin(async move {
+            let addresses = tokio::net::lookup_host((host.as_str(), 0)).await?.collect();
+            let kept = Family::now().filter(addresses)?;
+            Ok(Box::new(kept.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
+}
 
 /// Connects to `host:port`, racing its addresses. `host` may be a name or an IP (IPv6 with or
 /// without brackets). The caller bounds the whole thing with its own timeout.
@@ -40,9 +108,10 @@ fn interleave(addresses: Vec<SocketAddr>) -> Vec<SocketAddr> {
     out
 }
 
-/// Races the addresses (families interleaved) and returns the first connection made.
+/// Races the addresses of the family chosen (`Family::now`; both interleaved) and returns the
+/// first connection made.
 pub async fn race(addresses: Vec<SocketAddr>) -> io::Result<TcpStream> {
-    let mut pending = interleave(addresses).into_iter();
+    let mut pending = interleave(Family::now().filter(addresses)?).into_iter();
     let mut attempts = JoinSet::new();
     let mut last_error = io::Error::new(io::ErrorKind::NotFound, "the host has no addresses");
     loop {
@@ -99,6 +168,21 @@ mod tests {
 
     /// The CPZero case: the first address never answers (a blackholed IPv6), the second works.
     /// 192.0.2.1 (TEST-NET-1, never routed) stands in for the dead address.
+    #[test]
+    fn a_family_keeps_its_own_addresses() {
+        let v6 = SocketAddr::from(([0, 0, 0, 0, 0, 0, 0, 1], 1));
+        let v4 = SocketAddr::from(([10, 0, 0, 1], 1));
+        assert_eq!(Family::Any.filter(vec![v6, v4]).unwrap(), vec![v6, v4]);
+        assert_eq!(Family::V4.filter(vec![v6, v4]).unwrap(), vec![v4]);
+        assert_eq!(Family::V6.filter(vec![v6, v4]).unwrap(), vec![v6]);
+        let error = Family::V6.filter(vec![v4]).unwrap_err();
+        assert_eq!(error.to_string(), "the host has no IPv6 address");
+        assert_eq!(Family::named("ipv4"), Family::V4);
+        assert_eq!(Family::named("ipv6"), Family::V6);
+        assert_eq!(Family::named("auto"), Family::Any);
+        assert_eq!(Family::named("nonsense"), Family::Any);
+    }
+
     #[tokio::test]
     async fn dead_first_address_does_not_block_a_live_one() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

@@ -39,6 +39,7 @@ mod servers;
 mod settings;
 mod stats;
 mod update;
+mod traffic;
 mod websocket;
 
 use tracing_subscriber::EnvFilter;
@@ -180,6 +181,8 @@ fn start() -> anyhow::Result<()> {
     #[cfg(not(feature = "mimalloc"))]
     seaweed_alloc::enable();
     let settings = settings::Settings::load();
+    // Connections keep the address family chosen.
+    net::Family::named(&settings.network).choose();
     // Two workers: the runtime only waits on sockets, files and timers (the player and renderer run
     // on the main thread), and the default of one per CPU core starts a dozen idle threads, each
     // with its own stack and allocator cache, on a desktop.
