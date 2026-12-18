@@ -1,8 +1,9 @@
 //! `cargo run` (in glacier/web): builds the page (`page`, with the engine of ../../ruffle) to
 //! WebAssembly, makes its JavaScript glue with wasm-bindgen (as a library: no Node, npm or installed
 //! tools) and writes all of it into `dist/`, plain files for any web server and folder, then serves
-//! that on 127.0.0.1:8890 (`PORT` for another), at / and at /app/glacier/. `cargo run -- build` only
-//! builds, `cargo run -- serve` only serves.
+//! that on 127.0.0.1:8890 (`PORT` for another), at / and at /app/glacier/, with seaweed's page
+//! (../../glacier-seaweed/web/dist, where it was built) under seaweed/ as on the site. `cargo run --
+//! build` only builds, `cargo run -- serve` only serves.
 
 mod licenses;
 
@@ -21,6 +22,10 @@ const MANIFEST: &str = include_str!("../../Cargo.toml");
 const ICON: &str = include_str!("../icon.svg");
 /// Where the page will be on its site; served there too, to try it.
 const FOLDER: &str = "/app/glacier/";
+/// seaweed's page, in the folder of this page the top bar's switch goes to, and where the
+/// glacier-seaweed worktree builds it next to this one.
+const SEAWEED: &str = "seaweed/";
+const SEAWEED_DIST: &str = "../../glacier-seaweed/web/dist";
 /// As upstream's `web/packages/core/tools/build_wasm.ts` builds its main module, with the stack
 /// `ruffle_web`'s build script asks for.
 const RUSTFLAGS: &str = "--cfg=web_sys_unstable_apis --cfg=getrandom_backend=\"wasm_js\" \
@@ -94,9 +99,16 @@ fn build(here: &Path, dist: &Path) -> anyhow::Result<()> {
         .remove_name_section(true)
         .remove_producers_section(true)
         .generate(dist)?;
-    // The page's own policy lets no script in it run, so a file starts the module.
+    // The page's own policy lets no script in it run, so a file starts the module. Who chose
+    // seaweed's page last (the top bar's switch, page/src/lib.rs) goes on to it, `seaweed/` next
+    // to this one, before this one's engine loads.
     let start = format!("start-{:016x}.js", hasher.finish());
-    std::fs::write(dist.join(&start), format!("import start from \"./{name}.js\";\nstart();\n"))?;
+    let script = format!(
+        "let player;\ntry {{ player = localStorage.getItem(\"glacier.player\"); }} catch {{}}\n\
+         if (player === \"seaweed\") location.replace(\"seaweed/\" + location.search + location.hash);\n\
+         else import(\"./{name}.js\").then((page) => page.default());\n"
+    );
+    std::fs::write(dist.join(&start), script)?;
     // For the menu, in ms as scripts count time.
     let built = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_millis();
     let version = MANIFEST.lines().find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"')).unwrap_or_default();
@@ -158,9 +170,18 @@ fn answer(request: Request, dist: &Path) {
     let url = request.url().to_owned();
     let path = url.split('?').next().unwrap_or_default();
     let name = path.strip_prefix(FOLDER).or(path.strip_prefix('/')).unwrap_or_default();
+    // dist is in web/, as the folder seaweed's is in.
+    let seaweed = dist.join("..").join(SEAWEED_DIST);
+    let (dist, name) = match name.strip_prefix(SEAWEED) {
+        Some(name) => match name.strip_prefix("fonts/") {
+            Some(font) => (seaweed.join("fonts"), font),
+            None => (seaweed, name),
+        },
+        None => (dist.to_owned(), name),
+    };
     let name = if name.is_empty() { "index.html" } else { name };
     // Only names found in the folder, so no path from a request reaches the disk.
-    let file = std::fs::read_dir(dist).ok().and_then(|mut files| files.find_map(|f| f.ok().filter(|f| f.file_name() == name)));
+    let file = std::fs::read_dir(&dist).ok().and_then(|mut files| files.find_map(|f| f.ok().filter(|f| f.file_name() == name)));
     let Some(file) = file else {
         let _ = request.respond(Response::from_string("Not found").with_status_code(404));
         return;
@@ -169,6 +190,7 @@ fn answer(request: Request, dist: &Path) {
         Some("html") => "text/html; charset=utf-8",
         Some("js") => "text/javascript",
         Some("wasm") => "application/wasm",
+        Some("ttf") => "font/ttf",
         _ => "text/plain; charset=utf-8",
     };
     // The browser may be gone by now: nothing to do about a failed answer.

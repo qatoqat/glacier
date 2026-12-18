@@ -64,6 +64,10 @@ const PLACES: [&str; 3] = ["top", "gap", "centre"];
 const SAVED_GAP: &str = "glacier.gap";
 /// How far below its bar the game is.
 const GAPS: [&str; 3] = ["none", "near", "far"];
+/// The player chosen last with the top bar's switch, in the browser's storage: the page's start
+/// script (`web/src/main.rs`) goes on to seaweed's page, `seaweed/` next to this one, when it is
+/// "seaweed". The two pages share the site's storage: the same settings, servers and saves.
+const SAVED_PLAYER: &str = "glacier.player";
 
 /// Frames are drawn at most this often (ms), unless things move smoothly; also how often pointer
 /// moves go to the movie while a button is held.
@@ -221,6 +225,7 @@ async fn start() {
     button(&page, "home", Glacier::go_home);
     button(&page, "stats", Glacier::toggle_stats);
     button(&page, "settings", |page| page.call_ui("glacier_toggle_settings"));
+    button(&page, "switch", |_| switch_player());
     button(&page, "full", |_| _ = set_fullscreen(true));
     // Opens the page's own popover.
     button(&page, "get", |_| {});
@@ -417,6 +422,17 @@ fn watch_fullscreen(page: &Rc<Glacier>) {
     let changed = Closure::<dyn FnMut()>::new(move || page.call_ui("glacier_refresh"));
     let _ = document.add_event_listener_with_callback("fullscreenchange", changed.as_ref().unchecked_ref());
     changed.forget();
+}
+
+/// To the other player's page, with the same address options (`server=...`), remembered for the
+/// next visit.
+fn switch_player() {
+    if let Some(storage) = storage() {
+        let _ = storage.set_item(SAVED_PLAYER, "seaweed");
+    }
+    let Some(location) = web_sys::window().map(|w| w.location()) else { return };
+    let rest = format!("{}{}", location.search().unwrap_or_default(), location.hash().unwrap_or_default());
+    let _ = location.assign(&format!("seaweed/{rest}"));
 }
 
 /// A button of the page around the game. The game keeps the keyboard.
