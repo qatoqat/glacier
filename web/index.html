@@ -50,8 +50,12 @@
     #top #full:hover, #top #full:focus-visible { background: #007ad2; }
     @container (max-width: 780px) { #top kbd { display: none; } }
     @container (max-width: 640px) { #top .box span { display: none; } #top #full { padding-left: 0; } }
-    @container (max-width: 540px) { #top #switch span { display: none; } }
+    /* The switch is the widest: its hints go first, or Go Full Screen is cut off. */
+    @container (max-width: 860px) { #top #switch kbd { display: none; } }
+    @container (max-width: 680px) { #top #switch span { display: none; } }
     @container (max-width: 440px) { #top #stats, #top #then { display: none; } }
+    /* A 320px phone: the words, not the gaps, give way. */
+    @container (max-width: 320px) { #top button { font-size: 0.87em; } }
     #top kbd { font: inherit; }
     /* Below its button. */
     #downloads { box-sizing: border-box; width: 16rem; margin: 0; padding: 0.4em; inset: calc(var(--above) + var(--bar)) calc((100vw - var(--width)) / 2 + 12px) auto auto; border: 0; border-radius: 0.5em;
