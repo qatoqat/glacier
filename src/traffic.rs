@@ -99,13 +99,15 @@ fn rtt_us(_: &Probe) -> Option<u32> {
     None
 }
 
-/// The stats line: the round trip, and bytes per second each way since the last time it was made.
+/// The stats line: the round trip, and bytes per second each way since it was last made (about a
+/// second ago while the stats show; after a longer gap, the counts start again).
 pub fn line() -> String {
     static LAST: Mutex<Option<Instant>> = Mutex::new(None);
     let now = Instant::now();
     let seconds = LAST.lock().expect("traffic lock").replace(now).map_or(0.0, |last| (now - last).as_secs_f64());
     let (up, down) = (SENT.swap(0, Ordering::Relaxed), RECEIVED.swap(0, Ordering::Relaxed));
-    let rate = |bytes: u64| if seconds > 0.0 { rate(bytes as f64 / seconds) } else { "…".to_owned() };
+    let fresh = seconds > 0.0 && seconds < 3.0;
+    let rate = |bytes: u64| if fresh { rate(bytes as f64 / seconds) } else { "…".to_owned() };
     let trip = match round_trip() {
         Err(()) => return "server: not connected".to_owned(),
         Ok(Some(ms)) => format!("{ms:.0} ms"),

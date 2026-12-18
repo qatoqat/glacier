@@ -259,7 +259,8 @@ async fn tcp(host: String, port: u16, timeout: Duration, link: Link, outgoing: a
                     tracing::trace!("{host}:{port} -> {}", String::from_utf8_lossy(&data));
                     crate::traffic::sent(data.len());
                     if write.write_all(&data).await.is_err() {
-                        break;
+                        // The movie hears of it: the reading side, dropped with this, may not.
+                        return link.report(SocketEvent::Closed);
                     }
                 }
                 Outgoing::Close => break,

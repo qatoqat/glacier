@@ -59,7 +59,8 @@ pub async fn bridge(url: String, timeout: Duration, link: Link, outgoing: async_
             let Outgoing::Data(data) = o else { break };
             crate::traffic::sent(data.len());
             if write.send(Message::Binary(data.into())).await.is_err() {
-                break;
+                // The movie hears of it: the reading side, dropped with this, may not.
+                return link.report(SocketEvent::Closed);
             }
         }
         let _ = write.close().await;
