@@ -11,13 +11,15 @@ out=$here/release/out
 mkdir -p "$out"
 podman build -q -t glacier-build - <<'END' >/dev/null
 FROM docker.io/library/ubuntu:22.04
-RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ make cmake perl pkg-config libasound2-dev libssl-dev ca-certificates git python3 zip g++-mingw-w64-x86-64
+RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ make cmake perl pkg-config libasound2-dev libssl-dev ca-certificates git python3 zip g++-mingw-w64-x86-64 libclang-dev
 END
+# The crate caches are lent to the container unchanged (an overlay), where this system can.
+cache=O; grep -qw overlay /proc/filesystems || modprobe -n overlay 2>/dev/null || cache=rw
 run() {
   podman run --rm --security-opt label=disable --cpus="${CORES:-3}" \
-    -v "$(rustc --print sysroot)":/rust:ro -v "${CARGO_HOME:-$HOME/.cargo}/registry":/cargo/registry:O -v "${CARGO_HOME:-$HOME/.cargo}/git":/cargo/git:O \
+    -v "$(rustc --print sysroot)":/rust:ro -v "${CARGO_HOME:-$HOME/.cargo}/registry":/cargo/registry:$cache -v "${CARGO_HOME:-$HOME/.cargo}/git":/cargo/git:$cache \
     -v "$here":/src/glacier:ro -v "$ruffle":/src/ruffle:ro -v "$tools":/android:ro -v "$out":/out -v glacier-target:/target \
-    -e HOME=/tmp -e CARGO_HOME=/cargo -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_JOBS="${CORES:-3}" -e VERSION="$version" -e GLACIER_RELEASE=1 \
+    -e HOME=/tmp -e CARGO_HOME=/cargo -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_JOBS="${CORES:-3}" -e VERSION="$version" -e GLACIER_RELEASE=1 -e GLACIER_BUILT="$(date +%s)" \
     -e CARGO_PROFILE_RELEASE_DEBUG=0 -e CARGO_PROFILE_RELEASE_STRIP=symbols \
     -e PATH=/rust/bin:/usr/bin:/bin -w /src/glacier glacier-build nice sh -euc "$1"
 }

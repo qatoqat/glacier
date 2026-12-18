@@ -10,7 +10,7 @@ permissions:
   contents: read
 env:
   # The commit of qatoqat/ruffle to build with.
-  RUFFLE: 7cc25befb6dcab7998529d405a88027941bc0b95
+  RUFFLE: 694d12d83473a4f4ee597918cd609bd6622bc155
   # It looks for updates (src/update.rs).
   GLACIER_RELEASE: "1"
   # Microsoft's runtime built in: no other files to install.
@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile default --no-self-update && rustup default stable
       - name: Build
-        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+        run: GLACIER_BUILT=$(date +%s) cargo build --release --locked --target x86_64-pc-windows-msvc
       - name: Test
         run: cargo test --release --locked --target x86_64-pc-windows-msvc
       - name: Pack
