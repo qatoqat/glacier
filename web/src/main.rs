@@ -46,7 +46,9 @@ fn main() -> anyhow::Result<()> {
                 "android" => ("../android", "glacier-android", "aarch64-linux-android"),
                 other => anyhow::bail!("licenses for {other}?"),
             };
-            Ok(std::fs::write(file, licenses::text(&here.join(folder), &here.join("../../seaweed"), package, target, "")?)?)
+            // The seaweed the program is built with (Cargo.toml's ../seaweed-merged): the only one
+            // release/build.sh's container has.
+            Ok(std::fs::write(file, licenses::text(&here.join(folder), &here.join("../../seaweed-merged"), package, target, "")?)?)
         }
         Some(other) => anyhow::bail!("unknown command {other} (build, serve, licenses SYSTEM FILE, or none for the first two)"),
     }
