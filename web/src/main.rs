@@ -101,10 +101,13 @@ fn build(here: &Path, dist: &Path) -> anyhow::Result<()> {
         .generate(dist)?;
     // The page's own policy lets no script in it run, so a file starts the module. Who chose
     // seaweed's page last (the top bar's switch, page/src/lib.rs) goes on to it, `seaweed/` next
-    // to this one, before this one's engine loads.
+    // to this one, before this one's engine loads. `player=ruffle` in the address stays here and
+    // forgets that choice: the way back when seaweed's page can't start (its own switch is in its
+    // wasm), which that page's loading message links to.
     let start = format!("start-{:016x}.js", hasher.finish());
     let script = format!(
         "let player;\ntry {{ player = localStorage.getItem(\"glacier.player\"); }} catch {{}}\n\
+         if (/[?&]player=ruffle(&|$)/.test(location.search)) {{ player = \"ruffle\"; try {{ localStorage.setItem(\"glacier.player\", player); }} catch {{}} }}\n\
          if (player === \"seaweed\") location.replace(\"seaweed/\" + location.search + location.hash);\n\
          else import(\"./{name}.js\").then((page) => page.default());\n"
     );

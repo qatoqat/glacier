@@ -21,6 +21,14 @@ forked and optimized Ruffle 0.8.0
 | **Arch Linux** | [**Download the package**](https://github.com/qatoqat/glacier/releases/latest/download/glacier-arch.pkg.tar.zst), then `sudo pacman -U glacier-arch.pkg.tar.zst` |
 | **Windows** 10 or newer | [**Download the zip**](https://github.com/qatoqat/glacier/releases/download/v0.1.5-windows/glacier-windows.zip), unpack it and start `glacier.exe`. [Built by GitHub](https://github.com/qatoqat/glacier/actions/workflows/windows.yml) from this code |
 
+**Glacier Seaweed** is the same client on the seaweed SWF engine in
+place of Ruffle. It installs beside Glacier (its own app, program `glacier-seaweed` and Linux package)
+and its files are on the same release: [Android](https://github.com/qatoqat/glacier/releases/latest/download/glacier-seaweed-android.apk),
+[.deb](https://github.com/qatoqat/glacier/releases/latest/download/glacier-seaweed-debian-ubuntu.deb),
+[Arch](https://github.com/qatoqat/glacier/releases/latest/download/glacier-seaweed-arch.pkg.tar.zst),
+[Windows](https://github.com/qatoqat/glacier/releases/latest/download/glacier-seaweed-windows.zip)
+(unpack it and start `glacier.exe` in `Glacier Seaweed`).
+
 Pick a server, or choose **Add new server** and type the address you play at. You need an account on
 that server.
 
