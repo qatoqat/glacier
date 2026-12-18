@@ -4,7 +4,7 @@
 use std::path::Path;
 
 pub fn file() -> Option<&'static str> {
-    Some("glacier-android.apk")
+    Some("glacier-seaweed-android.apk")
 }
 
 pub fn install(_: &Path) -> anyhow::Result<()> {

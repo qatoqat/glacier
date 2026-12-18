@@ -15,7 +15,7 @@ public class Update extends ContentProvider {
     static final String TYPE = "application/vnd.android.package-archive";
 
     private File file() {
-        return new File(getContext().getFilesDir(), "cache/update/glacier-android.apk");
+        return new File(getContext().getFilesDir(), "cache/update/glacier-seaweed-android.apk");
     }
 
     @Override

@@ -18,10 +18,7 @@ pub fn request(url: String, _proxy: EventLoopProxy<UserEvent>) {
 #[cfg(not(target_os = "android"))]
 pub fn request(url: String, proxy: EventLoopProxy<UserEvent>) {
     std::thread::spawn(move || {
-        // The helper program sits next to this one.
-        let output = std::env::current_exe().and_then(|exe| {
-            crate::command(exe.with_file_name("glacier-captcha")).arg(&url).stderr(Stdio::inherit()).output()
-        });
+        let output = std::env::current_exe().and_then(|exe| crate::command(helper(&exe)).arg(&url).stderr(Stdio::inherit()).output());
         let result = match output {
             Ok(output) => {
                 let text = String::from_utf8_lossy(&output.stdout);
@@ -38,4 +35,29 @@ pub fn request(url: String, proxy: EventLoopProxy<UserEvent>) {
         };
         let _ = proxy.send_event(UserEvent::Captcha(result));
     });
+}
+
+/// The helper sits next to this program, named after it: glacier-seaweed's is glacier-seaweed-captcha
+/// (installed beside Glacier on Ruffle's glacier and glacier-captcha), glacier.exe's glacier-captcha.exe.
+#[cfg(not(target_os = "android"))]
+fn helper(exe: &std::path::Path) -> std::path::PathBuf {
+    let stem = exe.file_stem().map_or("glacier".into(), |stem| stem.to_string_lossy());
+    let mut name = std::ffi::OsString::from(format!("{stem}-captcha"));
+    if let Some(extension) = exe.extension() {
+        name.push(".");
+        name.push(extension);
+    }
+    exe.with_file_name(name)
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+mod tests {
+    use std::path::Path;
+
+    #[test]
+    fn helper_is_named_after_the_program() {
+        assert_eq!(super::helper(Path::new("/usr/bin/glacier-seaweed")), Path::new("/usr/bin/glacier-seaweed-captcha"));
+        assert_eq!(super::helper(Path::new("/usr/bin/glacier")), Path::new("/usr/bin/glacier-captcha"));
+        assert_eq!(super::helper(Path::new("C:/Glacier Seaweed/glacier.exe")), Path::new("C:/Glacier Seaweed/glacier-captcha.exe"));
+    }
 }

@@ -1,10 +1,8 @@
-# Builds the Windows version on GitHub's machines, starts it there, and on a tag vX.Y.Z-windows
-# releases it with a signed record of what it was built from:
-#   gh attestation verify glacier-windows.zip -R qatoqat/glacier
+# Builds Glacier Seaweed for Windows on GitHub's machines and starts it there, by hand only: its
+# release zip (glacier-seaweed-windows.zip) is built by release/build.sh windows. Tags vX.Y.Z-windows
+# release Glacier on Ruffle's Windows zip from main's copy of this workflow.
 name: Windows
 on:
-  push:
-    tags: ["v*-windows"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,10 +21,6 @@ env:
 jobs:
   build:
     runs-on: windows-2022
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
     defaults:
       run:
         shell: bash
@@ -62,16 +56,16 @@ jobs:
         run: cargo test --release --locked --target x86_64-pc-windows-msvc
       - name: Pack
         run: |
-          mkdir -p out/Glacier
-          cp target/x86_64-pc-windows-msvc/release/{glacier,glacier-captcha}.exe out/Glacier/
-          cp ../angle-out/libEGL.dll ../angle-out/libGLESv2.dll ../angle-out/LICENSE-ANGLE.txt out/Glacier/
+          mkdir -p "out/Glacier Seaweed"
+          cp target/x86_64-pc-windows-msvc/release/{glacier,glacier-captcha}.exe "out/Glacier Seaweed/"
+          cp ../angle-out/libEGL.dll ../angle-out/libGLESv2.dll ../angle-out/LICENSE-ANGLE.txt "out/Glacier Seaweed/"
           (cd ../angle-out && sha256sum libEGL.dll libGLESv2.dll)
-          (cd web && cargo run -q --locked -- licenses windows ../out/Glacier/licenses.txt)
-          (cd out && 7z a -bso0 glacier-windows.zip Glacier && sha256sum glacier-windows.zip)
+          (cd web && cargo run -q --locked -- licenses windows "../out/Glacier Seaweed/licenses.txt")
+          (cd out && 7z a -bso0 glacier-seaweed-windows.zip "Glacier Seaweed" && sha256sum glacier-seaweed-windows.zip)
       - name: Start it
         shell: pwsh
         run: |
-          $p = Start-Process out/Glacier/glacier.exe -PassThru
+          $p = Start-Process "out/Glacier Seaweed/glacier.exe" -PassThru
           Start-Sleep 20
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -84,26 +78,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: glacier-windows
+          name: glacier-seaweed-windows
           path: |
-            glacier/out/glacier-windows.zip
+            glacier/out/glacier-seaweed-windows.zip
             glacier/out/screen.png
-      - uses: actions/attest-build-provenance@v4
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          subject-path: glacier/out/glacier-windows.zip
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          version=${GITHUB_REF_NAME#v}
-          # Not "latest": the links to the other systems' files go there.
-          gh release create "$GITHUB_REF_NAME" out/glacier-windows.zip --verify-tag --latest=false --title "Glacier ${version%-windows} for Windows" --notes "Windows 10 or newer, 64-bit. Unpack the zip and start \`glacier.exe\`.
-
-          Built by GitHub from this repository: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
-          To check the file: \`gh attestation verify glacier-windows.zip -R $GITHUB_REPOSITORY\`
-
-          Windows may warn about an unknown publisher: the program has no paid code-signing certificate.
-
-          Unofficial: not affiliated with any organizations. Contains no game files."
-        env:
-          GH_TOKEN: ${{ github.token }}

@@ -539,9 +539,11 @@ impl ApplicationHandler<UserEvent> for App {
         let attrs = Window::default_attributes()
             .with_title("Glacier")
             .with_inner_size(test_window_size().unwrap_or(LogicalSize::new(950.0, 600.0)));
-        // Wayland names the window's desktop entry (and so its icon) by this app ID.
+        // Wayland (app ID) and X11 (class) name the window's desktop entry, and so its icon, by this.
         #[cfg(target_os = "linux")]
-        let attrs = winit::platform::wayland::WindowAttributesExtWayland::with_name(attrs, "glacier", "glacier");
+        let attrs = winit::platform::wayland::WindowAttributesExtWayland::with_name(attrs, crate::APP, crate::APP);
+        #[cfg(target_os = "linux")]
+        let attrs = winit::platform::x11::WindowAttributesExtX11::with_name(attrs, crate::APP, crate::APP);
         let window = Arc::new(event_loop.create_window(attrs).expect("create window"));
         self.note_adapter();
         self.main = Some(Pane::new(window));

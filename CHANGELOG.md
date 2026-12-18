@@ -2,6 +2,10 @@
 
 Downloads for each version are on its [release page](https://github.com/qatoqat/glacier/releases).
 
+## Unreleased
+
+- **Glacier Seaweed**, Glacier on the seaweed SWF engine, is on each release too (the glacier-seaweed files), and installs beside Glacier: Linux package and program glacier-seaweed, Android app "Glacier Seaweed", Windows folder "Glacier Seaweed". It updates itself from its own files.
+
 ## 0.1.5 (2026-12-18)
 
 - **Club Penguin Zero logins work again.** The server gained an internet address (IPv6) that never answers, and Glacier waited on it until it timed out. It now tries the addresses side by side and uses the first that answers.

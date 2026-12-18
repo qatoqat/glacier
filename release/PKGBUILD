@@ -1,17 +1,17 @@
-# Packs the files release/build.sh built.
-pkgname=glacier-client
+# Packs the files release/build.sh built: Glacier on seaweed, beside Glacier on Ruffle (glacier-client).
+pkgname=glacier-seaweed
 pkgver=$VERSION
 pkgrel=1
-pkgdesc='Club Penguin private-server client (unofficial)'
+pkgdesc='Club Penguin private-server client on seaweed (unofficial)'
 arch=(x86_64)
 url='https://github.com/qatoqat/glacier'
 license=('MIT OR Apache-2.0')
 depends=(glibc gcc-libs openssl alsa-lib)
-optdepends=('vulkan-driver: drawing' 'libsecret: encrypted saved logins')
+optdepends=('vulkan-driver: drawing' 'libglvnd: drawing with OpenGL ES' 'libsecret: encrypted saved logins')
 options=(!strip !debug)
-source=("glacier-$pkgver-linux-files.tar.gz")
+source=("glacier-seaweed-$pkgver-linux-files.tar.gz")
 
 package() {
   cp -a "$srcdir/usr" "$pkgdir/"
-  install -D -m 644 "$pkgdir/usr/share/doc/glacier/copyright" "$pkgdir/usr/share/licenses/$pkgname/LICENSES"
+  install -D -m 644 "$pkgdir/usr/share/doc/glacier-seaweed/copyright" "$pkgdir/usr/share/licenses/$pkgname/LICENSES"
 }

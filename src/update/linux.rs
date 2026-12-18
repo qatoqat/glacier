@@ -1,29 +1,35 @@
 //! The system's package manager installs the update, as root: the desktop asks for the password.
+//! This is the glacier-seaweed package, installed beside Glacier on Ruffle's (glacier, glacier-client).
 
 use anyhow::Context;
 use std::path::Path;
 
-const PROGRAM: &str = "/usr/bin/glacier";
+const PROGRAM: &str = "/usr/bin/glacier-seaweed";
 
 struct Package {
     file: &'static str,
     command: &'static [&'static str],
 }
 
-const DEB: Package = Package { file: "glacier-debian-ubuntu.deb", command: &["/usr/bin/apt-get", "install", "-y"] };
-const ARCH: Package = Package { file: "glacier-arch.pkg.tar.zst", command: &["/usr/bin/pacman", "-U", "--noconfirm"] };
+const DEB: Package = Package { file: "glacier-seaweed-debian-ubuntu.deb", command: &["/usr/bin/apt-get", "install", "-y"] };
+const ARCH: Package = Package { file: "glacier-seaweed-arch.pkg.tar.zst", command: &["/usr/bin/pacman", "-U", "--noconfirm"] };
 
 /// The package glacier was installed with.
 fn package() -> Option<&'static Package> {
-    if Path::new("/var/lib/dpkg/info/glacier.list").exists() {
+    if Path::new("/var/lib/dpkg/info/glacier-seaweed.list").exists() {
         return Some(&DEB);
     }
     let mut installed = std::fs::read_dir("/var/lib/pacman/local").into_iter().flatten().flatten();
-    if installed.any(|entry| entry.file_name().to_string_lossy().starts_with("glacier-client-")) {
+    if installed.any(|entry| is_ours(&entry.file_name().to_string_lossy())) {
         return Some(&ARCH);
     }
     // Tests put a pkexec of their own in PATH.
     super::test_server().map(|_| &DEB)
+}
+
+/// Whether pacman's database entry (`NAME-VERSION-RELEASE`) is glacier-seaweed's.
+fn is_ours(entry: &str) -> bool {
+    entry.strip_prefix("glacier-seaweed-").is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
 }
 
 pub fn file() -> Option<&'static str> {
@@ -52,3 +58,13 @@ pub fn restart() -> bool {
 }
 
 pub fn clean_up() {}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn pacman_entry_is_ours() {
+        assert!(super::is_ours("glacier-seaweed-0.1.5-1"));
+        assert!(!super::is_ours("glacier-client-0.1.5-1"));
+        assert!(!super::is_ours("glacier-seaweed-debug-0.1.5-1"));
+    }
+}

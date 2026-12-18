@@ -167,4 +167,12 @@ mod tests {
         assert_eq!(pick("0.2.10"), None);
         assert_eq!(pick("1.0.0"), None);
     }
+
+    #[test]
+    fn seaweed_takes_its_own_file_from_a_shared_release() {
+        let mut both = release("v0.2.0", "glacier-debian-ubuntu.deb");
+        both.assets.extend(release("v0.2.0", "glacier-seaweed-debian-ubuntu.deb").assets);
+        let update = super::pick(vec![both], "glacier-seaweed-debian-ubuntu.deb", "0.1.0", DOWNLOADS).unwrap();
+        assert!(update.url.ends_with("/v0.2.0/glacier-seaweed-debian-ubuntu.deb"));
+    }
 }

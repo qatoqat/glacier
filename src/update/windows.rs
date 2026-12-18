@@ -5,11 +5,16 @@ use anyhow::Context;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-const FILES: [&str; 3] = ["glacier.exe", "glacier-captcha.exe", "licenses.txt"];
+/// The zip's folder: "Glacier" is Glacier on Ruffle's.
+const FOLDER: &str = "Glacier Seaweed";
+/// Its files, the program first. ANGLE's (OpenGL ES over Direct3D 11) come along when the zip has them:
+/// without them glacier still runs, drawing on the CPU.
+const FILES: [&str; 6] = ["glacier.exe", "glacier-captcha.exe", "licenses.txt", "libEGL.dll", "libGLESv2.dll", "LICENSE-ANGLE.txt"];
+const NEEDED: usize = 3;
 const MAX_BYTES: u64 = 200 << 20;
 
 pub fn file() -> Option<&'static str> {
-    Some("glacier-windows.zip")
+    Some("glacier-seaweed-windows.zip")
 }
 
 fn folder() -> anyhow::Result<PathBuf> {
@@ -25,13 +30,19 @@ pub fn install(file: &Path) -> anyhow::Result<()> {
 fn replace(zip: &Path, folder: &Path) -> anyhow::Result<()> {
     let mut zip = zip::ZipArchive::new(std::fs::File::open(zip)?)?;
     // All are there before the first is put in place.
-    for name in FILES {
+    let mut found = Vec::new();
+    for (i, name) in FILES.into_iter().enumerate() {
         let mut bytes = Vec::new();
-        zip.by_name(&format!("Glacier/{name}"))?.take(MAX_BYTES).read_to_end(&mut bytes)?;
+        match zip.by_name(&format!("{FOLDER}/{name}")) {
+            Ok(file) => file.take(MAX_BYTES).read_to_end(&mut bytes)?,
+            Err(zip::result::ZipError::FileNotFound) if i >= NEEDED => continue,
+            Err(e) => return Err(e).with_context(|| format!("the update has no {name}")),
+        };
         std::fs::write(folder.join(format!("{name}.new")), bytes).context("can't write to glacier's folder")?;
+        found.push(name);
     }
     let mut moved = Vec::new();
-    for name in FILES {
+    for name in found {
         let (now, new, old) = (folder.join(name), folder.join(format!("{name}.new")), folder.join(format!("{name}.{}.old", std::process::id())));
         let had = now.exists();
         let done = if had { std::fs::rename(&now, &old) } else { Ok(()) };
@@ -85,7 +96,7 @@ mod tests {
         let make = |files: &[&str]| {
             let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
             for name in files {
-                zip.start_file(format!("Glacier/{name}"), zip::write::SimpleFileOptions::default()).unwrap();
+                zip.start_file(format!("{FOLDER}/{name}"), zip::write::SimpleFileOptions::default()).unwrap();
                 zip.write_all(b"new").unwrap();
             }
             zip.finish().unwrap();
@@ -94,6 +105,10 @@ mod tests {
         make(&FILES[..2]);
         assert!(replace(&path, &folder).is_err());
         assert_eq!(std::fs::read(folder.join(FILES[0])).unwrap(), b"old");
+        make(&FILES[..NEEDED]);
+        replace(&path, &folder).unwrap();
+        assert!(FILES[..NEEDED].iter().all(|name| std::fs::read(folder.join(name)).unwrap() == b"new"));
+        assert!(!folder.join(FILES[NEEDED]).exists());
         make(&FILES);
         replace(&path, &folder).unwrap();
         assert!(FILES.iter().all(|name| std::fs::read(folder.join(name)).unwrap() == b"new"));
@@ -101,7 +116,7 @@ mod tests {
         clean(&folder);
         let mut left: Vec<_> = std::fs::read_dir(&folder).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         left.sort();
-        assert_eq!(left, ["glacier-captcha.exe", "glacier.exe", "licenses.txt", "mine.old", "update.zip"]);
+        assert_eq!(left, ["LICENSE-ANGLE.txt", "glacier-captcha.exe", "glacier.exe", "libEGL.dll", "libGLESv2.dll", "licenses.txt", "mine.old", "update.zip"]);
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

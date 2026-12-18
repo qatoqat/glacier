@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Glacier
+Name=Glacier Seaweed
 Comment=Club Penguin private-server client
-Exec=/usr/bin/glacier
-Icon=glacier
+Exec=/usr/bin/glacier-seaweed
+Icon=glacier-seaweed
 Terminal=false
 Categories=Game;
-StartupWMClass=glacier
+StartupWMClass=glacier-seaweed

@@ -65,6 +65,10 @@ use winit::event_loop::EventLoop;
 const LAUNCHER: &[u8] = include_bytes!("../launcher/launcher.swf");
 /// glacier's in-game UI (settings window), put on the client's stage.
 const UI: &[u8] = include_bytes!("../launcher/ui.swf");
+/// This build's name on Linux, where it installs beside Glacier on Ruffle ("glacier"): its program,
+/// desktop entry and icon, and its window's app ID, which the desktop matches to that entry.
+#[cfg(target_os = "linux")]
+const APP: &str = "glacier-seaweed";
 
 /// glacier's in-game UI: in test builds `GLACIER_UI=<file>` tries out another build of it, swapped in
 /// as the file changes (see `App::swap_own_swfs`).
