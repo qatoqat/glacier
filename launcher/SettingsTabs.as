@@ -89,6 +89,9 @@ package {
                     + (web ? "Fill is the browser's window, Full the whole screen (F11, Esc goes back)." : "Full is the whole screen (also F11)."));
                 // The browser keeps the web version's files itself.
                 if (!web) {
+                    // The browser chooses the web version's addresses itself.
+                    row(rows, g++, "Connect over", segments([["auto", "Auto"], ["ipv4", "IPv4"], ["ipv6", "IPv6"]], s.network, 74, "network"));
+                    note(rows, g++, "Auto uses whichever answers first. Pick IPv4 if connections time out on a network whose IPv6 is broken.");
                     row(rows, g++, "Downloaded game files", cache(s.cache_size));
                     note(rows, g++, "Clear them if a server's update shows wrong or old pictures; the game downloads what it needs again.");
                 }

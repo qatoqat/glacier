@@ -42,6 +42,7 @@ mod settings;
 mod small_alloc;
 mod stats;
 mod surface;
+mod traffic;
 mod update;
 mod websocket;
 
@@ -186,6 +187,9 @@ fn start() -> anyhow::Result<()> {
     crash::install();
     let settings = settings::Settings::load();
     settings.renderer.apply_env();
+    // Connections keep the address family chosen; Ruffle's own HTTP clients look names up as ours do.
+    net::Family::named(&settings.network).choose();
+    ruffle_frontend_utils::backends::navigator::set_dns_resolver(std::sync::Arc::new(net::Resolver));
     // Two workers: the runtime only waits on sockets, files and timers (the player and renderer run
     // on the main thread), and the default of one per CPU core starts a dozen idle threads, each
     // with its own stack and allocator cache, on a desktop.

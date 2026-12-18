@@ -228,7 +228,11 @@ impl<N: NavigatorBackend> NavigatorBackend for Rewriting<N> {
             }
             None => {
                 tracing::info!("Socket to {host}:{port}");
-                self.inner.connect_socket(host, port, timeout, handle, receiver, sender);
+                let tcp = crate::websocket::tcp(host, port, timeout, handle, receiver, sender);
+                self.inner.spawn_future(Box::pin(async move {
+                    tcp.await;
+                    Ok(())
+                }));
             }
         }
     }

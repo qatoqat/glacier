@@ -475,13 +475,13 @@ fn max_age(headers: &reqwest::header::HeaderMap) -> Option<u64> {
     control.split(',').find_map(|part| part.trim().strip_prefix("max-age=")?.parse().ok())
 }
 
+/// Its name lookups keep the address family chosen in the settings (`crate::net::Resolver`).
 pub fn client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    #[cfg(not(target_os = "android"))]
-    return CLIENT.get_or_init(reqwest::Client::new);
-    #[cfg(target_os = "android")]
     CLIENT.get_or_init(|| {
-        let builder = ruffle_frontend_utils::backends::navigator::with_tls_roots(reqwest::Client::builder());
+        let builder = reqwest::Client::builder().dns_resolver(crate::net::Resolver);
+        #[cfg(target_os = "android")]
+        let builder = ruffle_frontend_utils::backends::navigator::with_tls_roots(builder);
         builder.build().expect("HTTP client")
     })
 }

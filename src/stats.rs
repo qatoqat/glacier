@@ -87,6 +87,8 @@ impl Stats {
             let detail = Detail { seconds, redraws, before, gpu, longest: longest.as_secs_f64() * 1000.0, size, scale, renderer };
             self.last += "\n";
             self.last += &detail.lines();
+            self.last += "\n";
+            self.last += &crate::traffic::line();
         }
         Some(self.last.clone())
     }

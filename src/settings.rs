@@ -66,6 +66,9 @@ pub struct Settings {
     pub game_border: bool,
     /// Downloaded releases: look for a newer one at the start (see `update.rs`).
     pub check_updates: bool,
+    /// Which internet addresses to connect to: "auto" (both, whichever answers first), "ipv4" or
+    /// "ipv6" (`crate::net::Family`).
+    pub network: String,
     /// Phones: how the screen is held (see `ORIENTATIONS`), and whether the keyboard stays open.
     pub orientation: String,
     pub keyboard_always: bool,
@@ -177,6 +180,7 @@ impl Default for Settings {
             sides: "blue".into(),
             game_border: true,
             check_updates: true,
+            network: "auto".into(),
             orientation: "sideways".into(),
             keyboard_always: false,
             // Phones held sideways have room beside the game; most windows don't.
@@ -216,6 +220,8 @@ impl Settings {
 pub const SIDES: [(&str, u32); 4] = [("blue", 0x22A4F3), ("navy", 0x00325F), ("grey", 0x202225), ("black", 0x000000)];
 
 const ORIENTATIONS: [&str; 3] = ["sideways", "upright", "auto"];
+
+const NETWORKS: [&str; 3] = ["auto", "ipv4", "ipv6"];
 
 /// How much of the game, at each edge, hides its border and corners: 6 of 480 pixels.
 const BORDER: f64 = 0.0125;
@@ -346,6 +352,7 @@ impl Settings {
         ]);
         map.insert("sides".to_owned(), Value::String(self.sides.clone()));
         map.insert("orientation".to_owned(), Value::String(self.orientation.clone()));
+        map.insert("network".to_owned(), Value::String(self.network.clone()));
         // For the launcher's connecting screen, which lays itself out.
         map.insert("side_color".to_owned(), Value::Number(f64::from(self.side_color())));
         map.insert("crop".to_owned(), Value::Number(self.crop()));
@@ -477,6 +484,11 @@ impl Settings {
             ("motion_hop", Value::Number(n)) => self.motion_hop = n.clamp(0.0, 50.0).round() as u8,
             ("sides", Value::String(name)) if SIDES.iter().any(|(n, _)| n == name) => self.sides = name.clone(),
             ("orientation", Value::String(name)) if ORIENTATIONS.contains(&name.as_str()) => self.orientation = name.clone(),
+            ("network", Value::String(name)) if NETWORKS.contains(&name.as_str()) => {
+                self.network = name.clone();
+                #[cfg(not(target_family = "wasm"))]
+                crate::net::Family::named(name).choose();
+            }
             ("quality", Value::String(q)) if ["low", "medium", "high", "best"].contains(&q.as_str()) => self.quality = q.clone(),
             (key, Value::Number(n)) if self.levels().iter().any(|(k, _)| *k == key) => {
                 let level = n.clamp(0.0, 100.0).round() as u8;
