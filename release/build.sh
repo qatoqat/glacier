@@ -66,7 +66,7 @@ Priority: optional
 Homepage: https://github.com/qatoqat/glacier
 Installed-Size: $(du -sk $root/usr | cut -f1)
 Depends: libc6 (>= 2.35), libssl3t64 | libssl3, libasound2t64 | libasound2 (>= 1.2), libgcc-s1
-Recommends: mesa-vulkan-drivers | libegl1, libsecret-tools
+Recommends: mesa-vulkan-drivers, libegl1, libgles2, libsecret-tools
 Description: Club Penguin private-server client on seaweed
  Plays Flash Club Penguin servers natively, without Flash Player, on the seaweed
  SWF engine. Installs beside Glacier on Ruffle (package glacier).

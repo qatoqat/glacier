@@ -94,7 +94,9 @@ fn build(here: &Path, dist: &Path) -> anyhow::Result<()> {
         .remove_name_section(true)
         .remove_producers_section(true)
         .generate(dist)?;
-    // The page's own policy lets no script in it run, so a file starts the module.
+    // The page's own policy lets no script in it run, so a file starts the module. Never take
+    // main's start script here in a merge: it goes on to `seaweed/`, from this page that is
+    // seaweed/seaweed/, a missing page.
     let start = format!("start-{:016x}.js", hasher.finish());
     std::fs::write(dist.join(&start), format!("import start from \"./{name}.js\";\nstart();\n"))?;
     // For the menu, in ms as scripts count time.

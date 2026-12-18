@@ -78,6 +78,9 @@
     /* A script that is gone (a page kept from before an update) leaves the first message up. */
     .loading::after { content: "\A Still nothing? Reload the page."; opacity: 0; animation: late 0s 20s forwards; }
     @keyframes late { to { opacity: 1; } }
+    /* The way back that needs no wasm: Ruffle's page stays when its address says so. */
+    #message a { color: inherit; pointer-events: auto; visibility: hidden; animation: back 0s 20s forwards; }
+    @keyframes back { to { visibility: visible; } }
     #about { visibility: hidden; font: 11px sans-serif; }
     .launcher #about { visibility: visible; }
     #about a { color: inherit; }
@@ -107,7 +110,8 @@
     <a href="https://github.com/qatoqat/glacier/releases/latest/download/glacier-seaweed-windows.zip">Windows <small>10 or newer</small></a>
     <a href="https://github.com/qatoqat/glacier" target="_blank" rel="noopener"><span>Source on GitHub<br><small>qatoqat/glacier</small></span></a>
   </div>
-  <div id="message"><span class="loading">Loading Glacier&hellip;</span></div>
+  <div id="message"><span class="loading">Loading Glacier&hellip;</span>
+<a href="../?player=ruffle">Or play with Ruffle</a></div>
   <noscript>Glacier needs JavaScript.</noscript>
   <script type="module" src="{script}"></script>
 </body>

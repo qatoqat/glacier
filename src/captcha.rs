@@ -18,7 +18,16 @@ pub fn request(url: String, _proxy: EventLoopProxy<UserEvent>) {
 #[cfg(not(target_os = "android"))]
 pub fn request(url: String, proxy: EventLoopProxy<UserEvent>) {
     std::thread::spawn(move || {
-        let output = std::env::current_exe().and_then(|exe| crate::command(helper(&exe)).arg(&url).stderr(Stdio::inherit()).output());
+        let output = std::env::current_exe().map(|exe| helper(&exe)).and_then(|path| {
+            match crate::command(&path).arg(&url).stderr(Stdio::inherit()).output() {
+                // Named as this program looks for it: glacier-seaweed-captcha when installed.
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(std::io::Error::other(format!(
+                    "the sign-in check helper ({}) is missing next to this program: build with the captcha feature",
+                    path.file_name().unwrap_or_default().to_string_lossy()
+                ))),
+                output => output,
+            }
+        });
         let result = match output {
             Ok(output) => {
                 let text = String::from_utf8_lossy(&output.stdout);
@@ -27,9 +36,6 @@ pub fn request(url: String, proxy: EventLoopProxy<UserEvent>) {
                     Some(token) => Ok(token.to_owned()),
                     None => Err(line.trim_start_matches("error:").to_owned()),
                 }
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                Err("the sign-in check helper (glacier-captcha) is missing next to glacier: build with the captcha feature".to_owned())
             }
             Err(e) => Err(e.to_string()),
         };
