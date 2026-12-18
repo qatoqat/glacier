@@ -70,7 +70,9 @@ pub async fn bridge(
         while let Ok(data) = receiver.recv().await {
             crate::traffic::sent(data.len());
             if write.send(Message::Binary(data.into())).await.is_err() {
-                break;
+                // The movie hears of it: the reading side, dropped with this, may not.
+                let _ = sender.send(SocketAction::Close(handle)).await;
+                return;
             }
         }
         let _ = write.close().await;
@@ -128,7 +130,9 @@ pub async fn tcp(
         while let Ok(data) = receiver.recv().await {
             crate::traffic::sent(data.len());
             if write.write_all(&data).await.is_err() {
-                break;
+                // The movie hears of it: the reading side, dropped with this, may not.
+                let _ = sender.send(SocketAction::Close(handle)).await;
+                return;
             }
         }
         let _ = write.shutdown().await;

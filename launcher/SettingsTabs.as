@@ -87,9 +87,8 @@ package {
                 if (s.release) row(rows, g++, "Look for updates at start", segments(ON_OFF, s.check_updates, 74, "check_updates"));
                 if (!s.phone) note(rows, g++, "Small is 712 x 450 (0.75x), Normal 950 x 600, Large 1425 x 900 (1.5x). "
                     + (web ? "Fill is the browser's window, Full the whole screen (F11, Esc goes back)." : "Full is the whole screen (also F11)."));
-                // The browser keeps the web version's files itself.
+                // The browser chooses the web version's addresses, and keeps its files, itself.
                 if (!web) {
-                    // The browser chooses the web version's addresses itself.
                     row(rows, g++, "Connect over", segments([["auto", "Auto"], ["ipv4", "IPv4"], ["ipv6", "IPv6"]], s.network, 74, "network"));
                     note(rows, g++, "Auto uses whichever answers first. Pick IPv4 if connections time out on a network whose IPv6 is broken.");
                     row(rows, g++, "Downloaded game files", cache(s.cache_size));
