@@ -170,15 +170,22 @@ impl App {
 
 }
 
-/// For the menu: a release's number, with the time of the build in others.
+/// For the menu: the version's number, and when it was built: a release's build sets GLACIER_BUILT
+/// (seconds since 1970, UTC), any other build is as old as the program's own file.
 #[cfg(not(target_os = "android"))]
 fn version() -> String {
     let number = env!("CARGO_PKG_VERSION");
-    // The program's own file is as old as its build.
-    let built = std::env::current_exe().and_then(|exe| exe.metadata()?.modified());
+    let built = match option_env!("GLACIER_BUILT").and_then(|seconds| seconds.trim().parse::<i64>().ok()) {
+        Some(seconds) => chrono::DateTime::from_timestamp(seconds, 0).map(|time| time.with_timezone(&chrono::Local)),
+        None => std::env::current_exe()
+            .and_then(|exe| exe.metadata()?.modified())
+            .ok()
+            .filter(|_| !crate::update::is_release())
+            .map(chrono::DateTime::<chrono::Local>::from),
+    };
     match built {
-        Ok(time) if !crate::update::is_release() => format!("{number} ({})", chrono::DateTime::<chrono::Local>::from(time).format("%y%m%d%H%M%S")),
-        _ => number.to_owned(),
+        Some(time) => format!("{number} ({})", time.format("%y%m%d%H%M%S")),
+        None => number.to_owned(),
     }
 }
 
